@@ -1,0 +1,52 @@
+
+LUMEN memory budget, derived from the build output
+==============================================================
+ELF: /local/home/paulcoh/workplace/lumen/lumen-diorama/build/firmware/firmware/lumen_m0_diagnostics.elf
+Map: /local/home/paulcoh/workplace/lumen/lumen-diorama/build/firmware/firmware/lumen_m0_diagnostics.elf.map
+
+FLASH (16 MB, XIP)
+  used                        76,180 B (74.4 KiB)
+  free                        16,701,036 B (15.93 MiB)
+  utilisation                 0.45%
+
+SRAM: main striped region (512 KiB, 0x20000000)
+  .bss                        464,904 B (454.0 KiB)
+  .data                       7,672 B (7.5 KiB)
+  .heap                       2,048 B (2.0 KiB)
+  .ram_vector_table           272 B
+  --------------------------------------------------------
+  total static                474,896 B (463.8 KiB)
+  of which framebuffer        460,800 B (450.0 KiB)
+  of which everything else    14,096 B (13.8 KiB)
+  free (heap + margin)        49,392 B (48.2 KiB)
+  utilisation                 90.58%
+
+SRAM: non-striped scratch banks (2 x 4 KiB) - the stacks
+  .stack_dummy                4,096 B (4.0 KiB) @ 0x20081000
+  core 0 stack (SCRATCH_Y)    4,096 B (4.0 KiB) reserved
+  core 1 stack (SCRATCH_X)    4,096 B (4.0 KiB) reserved
+
+Largest statically allocated objects
+   460,800 B (450.0 KiB)  _ZN5lumen2fb12_GLOBAL__N_119g_lumen_framebufferE
+       1,048 B (1.0 KiB)  _ZN5lumen4diag12_GLOBAL__N_114g_render_statsE
+       1,024 B (1.0 KiB)  hw_endpoints
+                   384 B  default_alarm_pool_entries
+                   312 B  __sf
+                   272 B  ram_vector_table
+                   200 B  _cdcd_itf
+                   192 B  _usbd_qdef_buf
+                   128 B  _cdcd_epbuf
+                   104 B  _ZN5lumen4diag12_GLOBAL__N_18g_readerE
+                    84 B  _usbd_dev
+                    64 B  _ctrl_epbuf
+
+Checks
+  framebuffer size            OK (460,800 B (450.0 KiB))
+  safety margin >= 16,384 B (16.0 KiB)  OK (actual free 49,392 B (48.2 KiB))
+
+RESULT: within budget.
+
+Note: these are STATIC allocations from the linked image. Runtime heap
+use and stack high-water marks can only be measured on the board; the
+firmware reports them through the `memory` serial command.
+
