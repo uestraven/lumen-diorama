@@ -52,10 +52,18 @@ shasum -a 256 lumen-m0.uf2
 ```
 
 Compare the result with the line for `lumen-m0.uf2` in `dist/SHA256SUMS.txt`.
-They must match exactly. If they do not, re-copy the file — a corrupted UF2 can
-brick the board until you repeat §8.
+They must match exactly for the file **as shipped to you**. If they do not,
+re-copy it — a corrupted UF2 can leave the board needing the recovery in §17.
 
 On Linux use `sha256sum` instead of `shasum -a 256`.
+
+> **If you rebuilt the firmware yourself and the checksum differs, that is
+> expected.** The firmware embeds its own source commit, so that a log you send
+> back can be traced to exactly the code that produced it — which means the
+> binary legitimately changes every time the commit does.
+> `dist/BUILD_METADATA.txt` names the commit its checksum refers to. What is
+> guaranteed is that two clean builds *at the same commit* are byte-identical,
+> which `scripts/verify_reproducible.sh` checks.
 
 ---
 
