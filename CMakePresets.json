@@ -1,0 +1,94 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 20,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}"
+    },
+    {
+      "name": "host",
+      "inherits": "base",
+      "displayName": "Host tests (release-ish, warnings as errors)",
+      "cacheVariables": {
+        "LUMEN_TARGET": "host",
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "LUMEN_WERROR": "ON",
+        "LUMEN_SANITIZE": "OFF"
+      }
+    },
+    {
+      "name": "host-asan",
+      "inherits": "base",
+      "displayName": "Host tests with AddressSanitizer and UndefinedBehaviorSanitizer",
+      "cacheVariables": {
+        "LUMEN_TARGET": "host",
+        "CMAKE_BUILD_TYPE": "Debug",
+        "LUMEN_WERROR": "ON",
+        "LUMEN_SANITIZE": "ON"
+      }
+    },
+    {
+      "name": "firmware",
+      "inherits": "base",
+      "displayName": "RP2350 diagnostic firmware (Cortex-M33)",
+      "cacheVariables": {
+        "LUMEN_TARGET": "firmware",
+        "CMAKE_BUILD_TYPE": "Release",
+        "LUMEN_WERROR": "ON",
+        "PICO_BOARD": "lumen_rp2350_lcd_4",
+        "PICO_PLATFORM": "rp2350-arm-s"
+      }
+    },
+    {
+      "name": "firmware-debug",
+      "inherits": "firmware",
+      "displayName": "RP2350 diagnostic firmware, debug symbols and no optimisation",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "host",
+      "configurePreset": "host"
+    },
+    {
+      "name": "host-asan",
+      "configurePreset": "host-asan"
+    },
+    {
+      "name": "firmware",
+      "configurePreset": "firmware"
+    },
+    {
+      "name": "firmware-debug",
+      "configurePreset": "firmware-debug"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "host",
+      "configurePreset": "host",
+      "output": {
+        "outputOnFailure": true,
+        "verbosity": "default"
+      }
+    },
+    {
+      "name": "host-asan",
+      "configurePreset": "host-asan",
+      "output": {
+        "outputOnFailure": true,
+        "verbosity": "default"
+      }
+    }
+  ]
+}

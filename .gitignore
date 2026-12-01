@@ -1,0 +1,78 @@
+# Project LUMEN
+
+# --- Build output --------------------------------------------------------
+# All build trees. CMake presets place them under build/<preset>.
+/build/
+
+# --- Release artifacts ---------------------------------------------------
+# dist/ holds reproducible build output, so the binaries are not committed.
+# SHA256SUMS.txt and BUILD_METADATA.txt ARE committed, so that a rebuild can be
+# compared against the artifact the owner was given.
+/dist/*
+!/dist/.gitkeep
+!/dist/SHA256SUMS.txt
+!/dist/BUILD_METADATA.txt
+!/dist/SIZE_REPORT.txt
+!/dist/MEMORY_BUDGET.txt
+!/dist/memory_budget.json
+
+# --- Toolchain ----------------------------------------------------------
+# Installed by scripts/setup_toolchain.sh outside the repository by default; the
+# entries below catch the case where someone points LUMEN_TOOLCHAIN_DIR here.
+/toolchain/
+/.lumen-toolchain/
+
+# --- Vendor reference material ------------------------------------------
+# Manufacturer datasheets, schematics and demo code are downloaded on demand by
+# scripts and recorded in docs/hardware/SOURCES.md with checksums. They are
+# third-party redistributable material of uncertain licence, so they are not
+# committed.
+/third_party/vendor/
+/third_party/downloads/
+
+# --- Editor and OS ------------------------------------------------------
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# --- CMake --------------------------------------------------------------
+CMakeUserPresets.json
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+compile_commands.json
+.cache/
+
+# --- Compiler and linker output -----------------------------------------
+*.o
+*.obj
+*.a
+*.so
+*.elf
+*.uf2
+*.bin
+*.hex
+*.dis
+*.map
+*.lst
+
+# --- Python -------------------------------------------------------------
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# --- Logs ---------------------------------------------------------------
+*.log
+/build.log
+
+# --- Owner-supplied validation evidence ---------------------------------
+# Photographs, videos and serial captures from physical testing can be large
+# and are referenced from docs/milestones/M0_PHYSICAL_VALIDATION.md rather than
+# committed wholesale. Remove this rule if evidence should live in-repo.
+/docs/milestones/evidence/*
+!/docs/milestones/evidence/.gitkeep
