@@ -1,18 +1,17 @@
 LUMEN M0 diagnostic firmware - build metadata
 =============================================
 
-Generated:            2026-12-01T04:12:30Z (packaging time, not build time)
+Generated:            2026-12-01T04:13:14Z (packaging time, not build time)
 
 Source
 ------
-git commit:           ef45342d3e9d437d0f5d90e4ec287eaa73f38425
+NOTE: the commit below is the source the firmware was BUILT from.
+      This file is itself committed afterwards, so the commit that
+      contains it is one later. That offset is expected; a checksum
+      manifest cannot contain its own commit hash.
+git commit:           68b305d5813dac0839120c0e2b63161fc2276620
 git branch:           main
-working tree:         DIRTY - this artifact does not correspond to a commit
-
-uncommitted changes (excluding dist/):
-   M scripts/check_memory.py
-   M scripts/package_release.sh
-   M scripts/report_size.sh
+working tree:         clean (excluding dist/, which is build output)
 
 Toolchain
 ---------
