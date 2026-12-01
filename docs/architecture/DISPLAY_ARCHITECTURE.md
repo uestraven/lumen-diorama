@@ -215,16 +215,16 @@ Measured for the M0 diagnostic firmware (`scripts/check_memory.py`):
 
 | | Bytes | KiB |
 |---|---|---|
-| `.bss` (incl. framebuffer) | 464,904 | 454.0 |
-| `.data` | 7,672 | 7.5 |
+| `.bss` (incl. framebuffer) | 464,920 | 454.0 |
+| `.data` | 7,704 | 7.5 |
 | `.heap` (reserved minimum) | 2,048 | 2.0 |
 | `.ram_vector_table` | 272 | 0.3 |
-| **Total static** | **474,896** | **463.8** |
+| **Total static** | **474,944** | **463.8** |
 | of which framebuffer | 460,800 | 450.0 |
-| of which everything else | 14,096 | 13.8 |
-| **Free** | **49,392** | **48.2** |
+| of which everything else | 14,144 | 13.8 |
+| **Free** | **49,344** | **48.2** |
 
-Against a required 16 KiB safety margin, that leaves **33,008 bytes (32.2 KiB)**
+Against a required 16 KiB safety margin, that leaves **32,960 bytes (32.2 KiB)**
 of genuinely uncommitted SRAM for runtime heap growth and future simulation
 state. Full breakdown: `MEMORY_BUDGET.md`.
 
@@ -402,13 +402,134 @@ shift the image — it would only blank the first pixels of the first line.
 
 Both numbers are asserted at compile time in `firmware/hal/display_timing.h`.
 
-One subtlety, for the record: the interrupt fires when the DMA's *transfer count*
-reaches zero, which is up to 8 pixels (500 ns) before those pixels have actually
-been shifted out of the FIFO. The handler re-arms immediately and pushes the next
-frame's first pixels into the FIFO behind them. This is harmless — the state
-machine consumes exactly 480 per line and waits for DE — but it does mean the
-interrupt timestamp leads true vblank by up to 500 ns. Irrelevant at the
-microsecond resolution we report.
+### 6.1 The 925 µs figure, stated precisely
+
+**Reviewed and confirmed: 925 µs is the real re-arm window, with no caveat.**
+
+An earlier revision of this document implied the ~500 ns FIFO depth was a
+constraint on the re-arm. It is not, and the distinction matters:
+
+- The completion interrupt fires when the DMA's **transfer count** reaches zero,
+  i.e. when all 230,400 words have been *written into the FIFO*. At that moment
+  up to 8 words are still queued in the FIFO, so the last 8 pixels of the frame
+  have not yet been displayed — the interrupt therefore **leads** the true end
+  of active video by up to 500 ns.
+- Those 8 pixels are already in the FIFO. The state machine **cannot stall
+  waiting for them**, so a late re-arm has no effect on the frame that just
+  ended.
+- After its last line the `rgb` program wraps to `wait 1 pin 4` and **parks
+  until DE rises again**, which does not happen until the first active line of
+  the next frame — 29 blanking lines later.
+
+So the deadline is: re-arm before the next frame's first DE. That is the **full
+vertical blanking interval, 925 µs (~138,750 cycles at 150 MHz)**. The 500 ns is
+a measurement-lead, not a deadline.
+
+### 6.2 Transfer-count reload — confirmed from the datasheet
+
+The re-arm is `dma_channel_set_read_addr(chan, framebuffer, true)`, which writes
+`READ_ADDR_TRIG` (alias 3) and does **not** rewrite the transfer count. That is
+correct, per RP2350 datasheet §12.6.2:
+
+> "Each time the channel starts a new transfer sequence, the most recent value
+> written to TRANS_COUNT is copied to the live [counter]... If the channel is
+> triggered multiple times without intervening writes to TRANS_COUNT, it
+> performs the same number of transfers."
+
+Units confirmed too: TRANS_COUNT counts **transfers, not bytes** — "the total
+number of bytes transferred is TRANS_COUNT × [transfer size]". With
+`DMA_SIZE_16`, 230,400 transfers = 460,800 bytes = one frame. And 230,400 =
+`0x38400`, whose top four bits are zero, so the `MODE` field in the upper nibble
+of TRANS_COUNT is left at 0 (normal decrementing behaviour) rather than being
+set accidentally.
+
+### 6.3 Can the DMA progressively lose synchronisation? No — and here is why
+
+Per frame, the `rgb` state machine consumes **exactly** 480 words per DE
+assertion, and `rgb_de` asserts DE **exactly** 480 times (its active loop is a
+`jmp y--` over `height - 1`). So 230,400 words are consumed per frame and
+230,400 are delivered per DMA transaction. The two are locked by construction,
+not by timing.
+
+More importantly there is a **positive resynchronisation mechanism**: `rgb_de`
+begins every frame with
+
+```
+wait 0 pin 5    ; wait for VSYNC to go low
+wait 1 pin 5    ; wait for it to come back high
+```
+
+so it re-locks to the trailing edge of the VSYNC pulse **once per frame**,
+independently of anything the DMA or the CPU did. Drift cannot accumulate across
+frames: at worst one frame is misaligned and the next is correct.
+
+**Known consequence at startup**, documented rather than fixed: when the state
+machines are enabled, the VSYNC pin is still low, so `rgb_de`'s
+`wait 0`/`wait 1` pair is satisfied immediately by the vsync program's first
+`pull block side 1`. `rgb_de` therefore begins counting its 18-line back porch
+while the vsync program is actually in its *front* porch, leaving the **first
+frame misaligned by 11 lines**. From the second frame the VSYNC resync corrects
+it. This is also the vendor driver's behaviour. It is invisible in practice —
+one 16 ms frame during panel bring-up, before the backlight is enabled.
+
+### 6.4 Bus-error recovery — a material defect was found here
+
+RP2350 datasheet §12.6.7.1:
+
+> "the DMA **refuses to restart the offending channel until its error status is
+> cleared** by writing 1 to the relevant error flag."
+
+The original implementation counted DMA errors but **never cleared them**. The
+consequence was not a cosmetic counting issue: after a single bus error the
+channel would have been permanently unrestartable, the re-arm in the interrupt
+handler would have silently done nothing, and **the display would have stayed
+frozen for good while the firmware carried on reporting healthy frame counts.**
+
+The handler now follows the documented recovery procedure from §12.6.7.2
+exactly:
+
+1. poll for `BUSY` low, so in-flight transfers have drained (bounded spin — an
+   unbounded wait inside an interrupt handler would be worse than a dropped
+   frame);
+2. clear the error flags by writing 1 to **each** set flag, because read and
+   write errors can be set simultaneously and "You must clear both";
+3. only then restart the channel.
+
+§12.6.7.1 also guarantees "bus errors always cause the channel's interrupt
+request to be asserted", so the handler is reached on an error and this path can
+run at all.
+
+**Second-line defence.** If recovery in the handler ever fails, no further
+interrupt is raised and the display is dead with no report.
+`hal::scanout_health_check()`, called from the main loop, detects a frame counter
+that has not advanced for ~15 frame times, applies the same documented recovery,
+and restarts the channel. Recoveries are counted and reported by `status` and
+`report`; a non-zero count is a finding worth investigating even if the display
+looks fine afterwards. For an ornament intended to run unattended for weeks, a
+failure mode with no recovery and no report was not acceptable.
+
+### 6.5 FIFO joining, reviewed against the program
+
+`PIO_FIFO_JOIN_TX` is applied to all four state machines. Checked against what
+each program actually does: **none of them uses `in`, `push`, or the RX FIFO**.
+`rgb` uses only `pull`; the other three are primed once with a single word via
+`pio_sm_put_blocking` and reuse it with `mov x, osr`. Joining is therefore safe,
+and on `rgb` it doubles the queue the DMA is filling from 4 to 8 words.
+
+The benefit is modest given §6.1 — the deadline is the blanking interval, not the
+FIFO depth — but it costs nothing and gives more tolerance to bus contention
+during active lines, which is where the DMA has to keep up with a 16 MHz
+consumer.
+
+### 6.6 Startup ordering
+
+`rgb` and `rgb_de` are enabled as a pair with `pio_enable_sm_mask_in_sync`
+**before** the `hsync`/`vsync` pair, so `rgb_de` is already parked waiting on
+VSYNC when the first VSYNC edge arrives. The DMA is started last, after all four
+state machines are running and all four have been primed with their dimensions.
+The panel's own initialisation (`0x11` Sleep Out, `0x29` Display On) completes
+before any of this, because the ST7701S ignores RGB data until it has been
+brought out of sleep.
 
 ---
 
@@ -509,8 +630,8 @@ answer when 48 KiB is free.
 The brief requires this question be answered honestly, and that a negative
 answer be reported rather than concealed.
 
-Measured free SRAM after the M0 firmware: **49,392 B**. Required safety margin:
-16,384 B. **Uncommitted: 33,008 B.**
+Measured free SRAM after the M0 firmware: **49,344 B**. Required safety margin:
+16,384 B. **Uncommitted: 32,960 B.**
 
 Estimated M1–M5 simulation state:
 
@@ -530,7 +651,7 @@ Estimated M1–M5 simulation state:
 | Contingency, 50% | 7,000 B | |
 | **Total projected** | **≈ 21,000 B** | |
 
-Against 33,008 B uncommitted: **the budget supports the planned simulation with
+Against 32,960 B uncommitted: **the budget supports the planned simulation with
 roughly 12 KiB to spare**, on top of the 16 KiB safety margin.
 
 Caveats, stated rather than buried:

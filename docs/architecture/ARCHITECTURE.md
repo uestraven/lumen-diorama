@@ -23,7 +23,7 @@ Project LUMEN, as of M0. Companion documents:
               │                                         │
    ┌──────────▼──────────┐                 ┌───────────▼───────────┐
    │   tests/            │                 │   firmware/           │
-   │   217 host tests    │                 │   RP2350, Cortex-M33  │
+   │   224 host tests    │                 │   RP2350, Cortex-M33  │
    │   gcc-16, ASan/UBSan│                 │   arm-none-eabi-gcc   │
    └─────────────────────┘                 └───────────┬───────────┘
                                                         │
@@ -50,7 +50,7 @@ exists.
 **`engine/` must not include a single Pico SDK header.**
 
 This is the most important structural decision in the project, and it is
-load-bearing rather than stylistic. The consequence is that 217 host tests and
+load-bearing rather than stylistic. The consequence is that 224 host tests and
 2.46 million assertions exercise the *same binary logic* that runs on the board:
 
 | Pure logic, host-tested | Hardware-only, physically tested |
@@ -283,7 +283,7 @@ so the published SHA-256 identifies the source rather than the build run.
 | Whole-frame DMA, not vendor chunking | 925 µs re-arm slack instead of ~500 ns. `DISPLAY_ARCHITECTURE.md` §6. |
 | 150 MHz, not Waveshare's 240 MHz | Constraint 3. The PIO divider is exact at 150 MHz. §7. |
 | Static framebuffer, not `malloc` | Cannot fail at run time; visible in the map; makes free SRAM a compile-time quantity. |
-| Engine must not include SDK headers | Enables 217 host tests over the same code the board runs. §2. |
+| Engine must not include SDK headers | Enables 224 host tests over the same code the board runs. §2. |
 | 240×240 logical with compile-time 2× | Integer scaling has one correct answer; lets D04 assert exactness. §3. |
 | Indexed assets in flash, not SRAM | Assets cost zero SRAM; palette indirection makes lighting a 32-entry operation. §4. |
 | ST7701 init sequence verbatim | Panel-module-specific gamma and charge-pump values, not derivable, not testable without hardware. |

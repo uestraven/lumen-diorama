@@ -23,16 +23,16 @@ Entirely offline.
 | **Gate B** (physical validation complete) | **PENDING** |
 | **Next action** | **The board's owner runs [`docs/milestones/M0_PHYSICAL_VALIDATION.md`](docs/milestones/M0_PHYSICAL_VALIDATION.md)** |
 
-Nothing in this repository has been run on hardware. 217 host-side tests pass
+Nothing in this repository has been run on hardware. 224 host-side tests pass
 and the firmware compiles cleanly, which is a necessary but entirely
 insufficient condition for anything. Every hardware-dependent claim is marked
 PENDING.
 
 | Measured so far | |
 |---|---|
-| Host tests | 217 passing, 2,456,091 assertions, clean under ASan/UBSan/LSan |
-| Firmware flash | 76,172 B (0.45% of 16 MB) |
-| Firmware SRAM | 474,896 B of 512 KiB (90.58%), **48.2 KiB free** |
+| Host tests | 224 passing, 2,590,121 assertions, clean under ASan/UBSan/LSan |
+| Firmware flash | 78,148 B (0.47% of 16 MB) |
+| Firmware SRAM | 474,944 B of 512 KiB (90.59%), **48.2 KiB free** |
 | Framebuffer | 460,800 B (450 KiB) — 97% of static SRAM use |
 | Computed refresh rate | 61.57 Hz |
 | Actual frame rate | **unknown — needs hardware** |
@@ -44,7 +44,7 @@ PENDING.
 ```bash
 scripts/setup_toolchain.sh      # install the pinned toolchain and SDK (~5 min)
 scripts/verify_deps.sh          # confirm everything is present and pinned
-scripts/run_tests.sh --asan     # 217 host tests, with sanitizers
+scripts/run_tests.sh --asan     # 224 host tests, with sanitizers
 scripts/build_firmware.sh       # build lumen-m0.uf2
 scripts/package_release.sh      # assemble dist/ with checksums
 ```
@@ -125,7 +125,7 @@ alternatives, in
 
 ### The two-tier source rule
 
-`engine/` contains no Pico SDK headers at all. That is what lets 217 host tests
+`engine/` contains no Pico SDK headers at all. That is what lets 224 host tests
 exercise the same code the board runs — colour conversion, integer scaling,
 clipping, sprite transparency, calendar arithmetic, RTC register packing,
 command parsing, benchmark statistics and the microSD safety policy are all
@@ -141,7 +141,7 @@ points one way.
 ```
 engine/      Platform-independent logic. No SDK. Host-testable.
 firmware/    RP2350 code: hal/ renderer/ diagnostics/ storage/ boards/
-tests/       217 host-native tests
+tests/       224 host-native tests
 scripts/     setup, build, test, package, verify
 docs/        architecture/ hardware/ milestones/
 simulator/   future: desktop preview
@@ -171,6 +171,7 @@ third_party/ vendored dependencies and licences
 | [`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md) | System structure, layering, and every decision with its rationale |
 | [`docs/architecture/MEMORY_BUDGET.md`](docs/architecture/MEMORY_BUDGET.md) | SRAM and flash, derived from the linker map rather than estimated |
 | [`docs/hardware/HARDWARE_REFERENCE.md`](docs/hardware/HARDWARE_REFERENCE.md) | Board audit: full GPIO map, resource allocation, four discrepancies, ten open questions |
+| [`docs/hardware/GPIO_SAFETY_AUDIT.md`](docs/hardware/GPIO_SAFETY_AUDIT.md) | Per-pin electrical safety audit: can this firmware harm the non-touch board? |
 | [`docs/hardware/SOURCES.md`](docs/hardware/SOURCES.md) | Every source consulted, with URL, date and SHA-256 |
 | [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md) | Toolchain installation and build instructions |
 | [`docs/RISKS.md`](docs/RISKS.md) | 15 risks and the known limitations |

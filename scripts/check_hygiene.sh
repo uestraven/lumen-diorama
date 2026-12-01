@@ -161,6 +161,7 @@ fi
 section "Required documentation"
 for d in CLAUDE.md README.md docs/PROJECT_PLAN.md docs/PROJECT_STATUS.md \
          docs/hardware/HARDWARE_REFERENCE.md docs/hardware/SOURCES.md \
+         docs/hardware/GPIO_SAFETY_AUDIT.md \
          docs/architecture/ARCHITECTURE.md docs/architecture/DISPLAY_ARCHITECTURE.md \
          docs/architecture/MEMORY_BUDGET.md docs/milestones/M0.md \
          docs/milestones/M0_PHYSICAL_VALIDATION.md docs/RISKS.md; do

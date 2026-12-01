@@ -119,7 +119,7 @@ lumen-diorama/
 ### The two-tier source rule
 
 **`engine/` must not include a single Pico SDK header.** This is load-bearing,
-not stylistic. It is what lets 217 host tests exercise the same code that runs
+not stylistic. It is what lets 224 host tests exercise the same code that runs
 on the board: colour conversion, coordinate transforms, integer scaling,
 clipping, sprite transparency, animation indexing, calendar arithmetic, RTC
 register packing, command parsing, benchmark statistics and the storage safety
@@ -190,6 +190,9 @@ alternatives rejected. The existing ones:
 
 | Decision | Where |
 |---|---|
+| GPIO47 driven high to deselect the PSRAM footprint | `firmware/hal/psram_guard.h` |
+| Depth ordering extracted as `depth_order()` so it is testable | `engine/include/lumen/scene.h` |
+| Heap probe moved behind `memory probe` | `firmware/hal/sysinfo.h` |
 | Single native framebuffer in SRAM (Architecture B) | `docs/architecture/DISPLAY_ARCHITECTURE.md` |
 | Whole-frame DMA instead of the vendor's mid-frame chunking | `DISPLAY_ARCHITECTURE.md` §6 |
 | 150 MHz, not Waveshare's 240 MHz | `DISPLAY_ARCHITECTURE.md` §7 |

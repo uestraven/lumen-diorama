@@ -26,10 +26,18 @@ two signals.
 **If the assumption is wrong**, the display may not initialise at all, or may
 initialise with scrambled colour channels.
 
-**Mitigation.** The firmware scans the whole I2C bus on `info`/`report` and lists
-every device found, including whether a GT911 is present. A board that differs
-from the assumption announces itself on the first boot rather than failing
-mysteriously. Physical tests P01–P07 settle it.
+**Mitigation.** A focused electrical-safety audit of every pin the firmware
+configures is in `docs/hardware/GPIO_SAFETY_AUDIT.md`. Its conclusion: **no path
+to electrical damage can be constructed from the available documentation**, and
+the realistic failure mode across every category is a non-functional display
+with a diagnostic serial log. Three concrete changes came out of it — GPIO47
+driven high, microSD bus init made lazy, backlight off until scanout runs.
+
+The firmware also scans I2C1 and reports every device found. **That is a hint
+about one bus, not proof of pinout equivalence**: it covers GPIO6 and GPIO7 and
+says nothing about the other 23 configured pins. An earlier revision of this
+register claimed a differing board would "announce itself"; that over-claimed.
+Physical tests P03–P07 are the actual evidence.
 
 **If it fails.** Compare against Waveshare's own prebuilt `lcd_image.uf2`
 (§17 of the validation guide). If theirs works and ours does not, the fault is
@@ -47,7 +55,7 @@ by hand — or Waveshare support asked for the non-touch schematic.
 
 The entire scanout chain — four PIO programs, the DMA configuration, the ST7701S
 initialisation sequence, the clock divider, the porch timing — is unverifiable
-on a host. 217 passing tests say nothing about it.
+on a host. 224 passing tests say nothing about it.
 
 **Mitigation, in order of weight:**
 
@@ -352,6 +360,64 @@ error flags.
 
 ---
 
+## R16 — Scanout recovery depends on code that has never run
+
+| | |
+|---|---|
+| **Severity** | Medium |
+| **Status** | Open |
+
+The pre-validation review found that the original implementation counted DMA bus
+errors but never cleared them — and RP2350 datasheet §12.6.7.1 states the DMA
+"refuses to restart the offending channel until its error status is cleared".
+A single bus error would therefore have frozen the display permanently while the
+firmware carried on reporting healthy frame counts.
+
+That is fixed: the handler now follows the documented recovery procedure, and
+`scanout_health_check()` provides a second line of defence for a stall the
+handler fails to clear.
+
+**The residual risk is that none of this recovery code has ever executed.** A
+bus error on a correctly configured channel reading from SRAM should not happen
+at all, which means the path is both unlikely to be needed and unlikely to have
+been exercised by the time it is. It cannot be tested without deliberately
+inducing a fault, which is not worth doing on the owner's only board.
+
+**Mitigation:** `stall recoveries` is reported by `status` and `report`, so if
+the path ever runs it is visible rather than silent. A non-zero count is a
+finding even when the display looks fine.
+
+---
+
+## R17 — The published display geometry belongs to a different product
+
+| | |
+|---|---|
+| **Severity** | Medium (M6 only) |
+| **Status** | Open, documented |
+
+The wiki's `Display Size` (`Φ53.28mm`) and `Pixel Pitch` (`0.111mm`) rows for
+the 4-inch board are **byte-identical to the 2.1-inch product's**, where
+Φ53.28 mm is the diameter of a round panel (2.1 inch = 53.34 mm, and
+53.28 / 480 = 0.111 exactly). Both rows are copy-pasted and do not describe this
+board. A 53.28 mm square would have a 2.97-inch diagonal, contradicting the
+four-inch designation on its own.
+
+An earlier revision of `HARDWARE_REFERENCE.md` **derived a 53.28 mm square
+active area from these figures**. That was a fabricated dimension and has been
+withdrawn. No display or board dimension is now recorded anywhere in this
+project.
+
+**Not a blocker for firmware validation** — the firmware addresses the panel in
+pixels, and 480 × 480 is independently corroborated by the schematic and by
+`0xC0` LNESET in the initialisation sequence. **It is a blocker for M6**, and
+compounds R7.
+
+**Resolution:** physical measurement, or a mechanical drawing from Waveshare
+support. The pixel pitch cannot be used as a shortcut.
+
+---
+
 ## Known limitations summary
 
 Not risks — things that are simply true and should not surprise anyone.
@@ -366,4 +432,4 @@ Not risks — things that are simply true and should not surprise anyone.
 | Stack high water is a lower bound | Paint-pattern scanning cannot see a write that happened to match the pattern. |
 | D06 approximates, not replicates, the eventual workload | Geometric placeholders with the right *shape* of cost (tile count, sprite count, transparency, animation, palette work), not the real artwork. |
 | The firmware contains no touch support at all | Intentional. The non-touch board is the target. |
-| Flash is 0.45% used | Not a limitation; recorded so nobody optimises flash. |
+| Flash is 0.47% used | Not a limitation; recorded so nobody optimises flash. |

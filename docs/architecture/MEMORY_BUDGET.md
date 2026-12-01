@@ -48,9 +48,9 @@ Flash: 16 MB external QSPI, XIP at `0x10000000`.
 | `.rodata` | 19,056 | 18.6 |
 | `.binary_info` | 32 | 0.0 |
 | `.ARM.exidx` | 8 | 0.0 |
-| **Total** | **76,172** | **74.4** |
+| **Total** | **78,148** | **74.4** |
 
-**Utilisation: 0.45% of 16 MB. 15.93 MiB free.**
+**Utilisation: 0.47% of 16 MB. 15.93 MiB free.**
 
 Flash is not a constraint and will not become one. For scale, the entire
 projected Willowbrook asset set — tilesets, all character sprites at four
@@ -78,14 +78,14 @@ stays in flash and is read directly by the blitter.
 
 | Section | Bytes | KiB |
 |---|---|---|
-| `.bss` | 464,904 | 454.0 |
-| `.data` | 7,672 | 7.5 |
+| `.bss` | 464,920 | 454.0 |
+| `.data` | 7,704 | 7.5 |
 | `.heap` (reserved minimum) | 2,048 | 2.0 |
 | `.ram_vector_table` | 272 | 0.3 |
-| **Total static** | **474,896** | **463.8** |
-| **Free** | **49,392** | **48.2** |
+| **Total static** | **474,944** | **463.8** |
+| **Free** | **49,344** | **48.2** |
 
-**Utilisation: 90.58%.**
+**Utilisation: 90.59%.**
 
 ### Largest statically allocated objects
 
@@ -115,10 +115,10 @@ stays in flash and is read directly by the blitter.
 | SDK (timers, vectors, spinlocks) | ≈ 700 | 0.7 |
 | LUMEN diagnostics (scene, sequencer, console, SD state) | ≈ 400 | 0.4 |
 | Reserved minimum heap | 2,048 | 2.0 |
-| `.data` initialised, incl. newlib tables | 7,672 | 7.5 |
-| **Total** | **474,896** | **463.8** |
+| `.data` initialised, incl. newlib tables | 7,704 | 7.5 |
+| **Total** | **474,944** | **463.8** |
 
-**Everything other than the framebuffer is 14,096 bytes (13.8 KiB).** The
+**Everything other than the framebuffer is 14,144 bytes (13.8 KiB).** The
 framebuffer is 97.0% of static SRAM use, which is the expected shape for
 Architecture B and is the single fact the whole architecture turns on.
 
@@ -161,15 +161,40 @@ never started — "0 bytes used" would imply we had measured it.
 **[RUNTIME]** — reported by the `memory` serial command.
 
 The heap occupies the gap between the end of `.bss` and the top of RAM, so its
-*maximum* extent is the 49,392 free bytes above. The `.heap` section reserves a
+*maximum* extent is the 49,344 free bytes above. The `.heap` section reserves a
 2,048-byte minimum; growth beyond that is via `sbrk`.
 
-| Metric | Source |
-|---|---|
-| Heap region size | `__HeapLimit − __end__`, linker symbols |
-| Heap used | `sbrk(0) − __end__` |
-| Heap free | region − used |
-| Largest allocatable block | binary search on `malloc`, on demand only |
+| Metric | Source | Perturbing? |
+|---|---|---|
+| Heap region size | `__HeapLimit − __end__`, linker symbols | No |
+| Heap used | `sbrk(0) − __end__` | No |
+| Heap free | region − used | No |
+| Largest allocatable block | binary search on `malloc`, **`memory probe` only** | **Yes — see below** |
+
+### The largest-allocatable-block measurement perturbs the heap
+
+**A defect found in the pre-validation review.** The probe binary-searches with
+`malloc`/`free`, and **newlib's `free()` does not return address space to the
+system — `sbrk` never retreats.** Probing therefore advances the heap break
+permanently to roughly the largest size that succeeded, so every later
+`heap used`/`heap free` reading reflects it.
+
+The original implementation called the probe from the routine `memory` and
+`report` output. The consequence would have been severe for exactly the
+measurement physical test P09 asks for: running `memory` once would have made
+the heap look nearly exhausted from then on, and the before/after comparison
+over the 30-minute soak would have shown what looked like a catastrophic leak
+that was entirely an artifact of measuring.
+
+**Fixed.** The probe is now reachable only through an explicit `memory probe`
+command, which prints a warning and reports the heap break before and after so
+the perturbation is visible rather than silent. The routine `memory` report says
+`not probed` for that field. The validation guide instructs the owner to run
+`memory probe`, if at all, only after recording the P09 figures and finishing
+the soak test.
+
+This is why "if safely measurable" is the right qualifier for this metric: it is
+measurable, but not for free, and not without saying so.
 
 **Expected consumers:** newlib's stdio buffers on first `printf`, and the
 4 KiB storage-test scratch *if* the microSD read/write test is ever run (it is
@@ -189,10 +214,10 @@ next to.
 | | Bytes | KiB |
 |---|---|---|
 | Main striped SRAM | 524,288 | 512.0 |
-| Static allocations **[STATIC]** | 474,896 | 463.8 |
-| **Free** | **49,392** | **48.2** |
+| Static allocations **[STATIC]** | 474,944 | 463.8 |
+| **Free** | **49,344** | **48.2** |
 | Required safety margin | 16,384 | 16.0 |
-| **Uncommitted after the margin** | **33,008** | **32.2** |
+| **Uncommitted after the margin** | **32,960** | **32.2** |
 
 Plus, outside this region: 4 KiB core 0 stack and 4 KiB core 1 stack reserved in
 their own banks.
@@ -213,8 +238,8 @@ The brief asks that these be distinguished, and the difference is instructive.
 | Total SRAM | 520 KiB | 520 KiB | — |
 | Usable for the framebuffer | 520 − 70 = 450 KiB "remaining 70 KiB" | 512 KiB region, 62 KiB left after the framebuffer | The brief's 70 KiB counts all 520 KiB; the framebuffer can only use the 512 KiB striped region, so the real figure is **62 KiB**, with 8 KiB available only as stacks |
 | Framebuffer | 460,800 B | 460,800 B | exact |
-| Everything else | unknown in advance | 14,096 B | — |
-| Free | ~70 KiB optimistic | 49,392 B | 8 KiB of the difference is the scratch banks; the rest is `.data`, the USB stack and the reserved heap |
+| Everything else | unknown in advance | 14,144 B | — |
+| Free | ~70 KiB optimistic | 49,344 B | 8 KiB of the difference is the scratch banks; the rest is `.data`, the USB stack and the reserved heap |
 
 The 8 KiB point is the one worth remembering: **70 KiB was never available as
 one block.** 62 KiB is, of which 48.2 KiB survives the firmware.
@@ -241,7 +266,7 @@ one block.** 62 KiB is, of which 48.2 KiB survives the firmware.
 | Contingency, 50% | 7,000 B |
 | **Projected total** | **≈ 21,000 B** |
 
-Against 33,008 B uncommitted: **≈ 12 KiB spare on top of the 16 KiB margin.**
+Against 32,960 B uncommitted: **≈ 12 KiB spare on top of the 16 KiB margin.**
 
 **Conclusion: the projected memory budget supports the planned simulation.**
 

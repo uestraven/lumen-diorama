@@ -39,9 +39,19 @@ apart from the absence of the GT911 controller and its two signals (GPIO16
 TP_RST, GPIO17 TP_INT).
 
 **This is an assumption, not a fact.** It is the single largest documentation
-risk in M0 (see `docs/RISKS.md`, R1). The diagnostic firmware mitigates it by
-scanning the I2C bus and reporting every device found, so a board that differs
-from the assumption announces itself on the first boot.
+risk in M0 (see `docs/RISKS.md`, R1).
+
+The firmware scans I2C1 and reports every device found, including whether a
+GT911 is unexpectedly present. **That is a hint about one bus, not proof of
+pinout equivalence** — it establishes only that GPIO6 and GPIO7 work as I2C with
+the expected devices, and says nothing about the other 23 pins the firmware
+configures. An earlier revision of this document claimed a differing board would
+"announce itself on the first boot"; that over-claimed and has been corrected.
+
+The actual evidence for the display pinout is physical tests P03–P07. A focused
+electrical-safety analysis of every configured pin is in
+`docs/hardware/GPIO_SAFETY_AUDIT.md`, which concludes that no path to damage can
+be constructed from the available documentation.
 
 ---
 
@@ -147,17 +157,57 @@ selected architecture does not. GPIO47 is left unconfigured.
 | Pixel pitch | 0.111 mm × 0.111 mm |
 | Colours | 65 K (RGB565) |
 
-### Discrepancy D2 — "Display Size Φ53.28mm"
+### Discrepancy D2 — the display geometry rows belong to a different product
 
-The wiki gives the display size as **Φ53.28 mm**. "Φ" denotes a diameter, which
-would imply a round panel. It is not round: it is a 480 × 480 square.
+**CORRECTED 2026-12-01.** An earlier revision of this document resolved this
+discrepancy by deriving a 53.28 mm × 53.28 mm square active area from the stated
+pixel pitch. **That conclusion was wrong and the derived dimension has been
+withdrawn.** It was a fabricated measurement, and the reasoning that produced it
+is worth recording so the mistake is not repeated.
 
-0.111 mm × 480 = 53.28 mm, so the figure is the **side length** of the square
-active area (and, incidentally, also its width and height). The "Φ" is a
-Waveshare typo carried over from their round-display product line.
+The wiki's specification table gives:
 
-**Resolution:** the active area is 53.28 mm × 53.28 mm. **[DERIVED]** from the
-stated pixel pitch and resolution, which agree exactly.
+| Row | Value |
+|---|---|
+| Display Size | **Φ53.28mm** |
+| Pixel Pitch | **0.111mm × 0.111mm** |
+
+"Φ" denotes a *diameter*. The original reasoning assumed a square panel, noted
+that 0.111 × 480 = 53.28, and concluded the figure must be the side length with
+the Φ a typo. Both halves of that were wrong.
+
+**What the evidence actually shows.** The specification table on the
+**RP2350-Touch-LCD-2.1** wiki page is **byte-identical** for these rows: same
+`Φ53.28mm`, same `0.111mm × 0.111mm`. The 2.1-inch product is a **round**
+480 × 480 panel, and 2.1 inch = 53.34 mm — so `Φ53.28mm` is that panel's
+*diameter*, and 0.111 mm is genuinely its pitch (53.28 / 480 = 0.111 exactly).
+
+**Both geometry rows on the 4-inch page are copy-pasted from the 2.1-inch
+product and do not describe this board.** Independent corroboration of
+copy-pasting on the same page: its C/C++ build instructions read
+`cd RP2350-Touch-LCD-2.1-Demo/C`.
+
+**The arithmetic also refutes the original conclusion on its own.** A 53.28 mm
+square has a diagonal of 53.28 × √2 = **75.35 mm = 2.97 inches**, which
+contradicts the advertised four-inch designation. A genuine 4-inch square
+480 × 480 panel would be about 71.8 mm on a side with a ~0.150 mm pitch — but
+that is a calculation from a marketing size, not a documented measurement, and
+**is deliberately not recorded here as a dimension either.**
+
+**Resolution: NO display or board dimension is recorded in this document.** The
+4-inch designation and the 480 × 480 resolution are independently corroborated
+(the product feature list, the schematic, and `0xC0` LNESET in the init sequence
+which configures 480 lines). The physical geometry is **[UNVERIFIED]** and
+requires physical measurement.
+
+**Not a blocker for display firmware validation** — the firmware addresses the
+panel in pixels, and 480 × 480 is corroborated. It **is** a blocker for the M6
+enclosure (risk R7).
+
+**What this says about the rest of the table.** Everything else in it is
+independently corroborated by the schematic or the vendor driver — ST7701
+controller, RGB interface, 480 × 480, IPS, QMI8658, GT911. Only the two geometry
+rows are uncorroborated, and only those two are discarded.
 
 ### Colour format — [FACT] with a consequence worth stating
 
@@ -572,13 +622,17 @@ picked up could react — but it is out of scope for M0 and is not initialised.
 | Board outline dimensions | **Not published as text.** The wiki has a dimensions *image* (`700px-RP2350-Touch-LCD-4-details-size.jpg`); no DXF, STEP or dimensioned drawing is available. |
 | Mounting hole positions | **Not published.** |
 | Board thickness | **Not published.** |
-| Display active area | 53.28 × 53.28 mm **[DERIVED]** from pixel pitch × resolution |
+| Display active area | **[UNVERIFIED]** — see discrepancy D2. The published figures belong to the 2.1-inch product and have been withdrawn. No dimension is asserted. |
 | Connector positions | **Not published.** |
 
-**No board dimensions or mounting-hole locations are recorded in this document,
-because guessing them would produce an enclosure that does not fit.** The
-enclosure milestone (M6) must begin with physical measurement of the owner's
-board, or with a mechanical drawing obtained from Waveshare support.
+**No board or display dimensions are recorded in this document, because
+guessing them would produce an enclosure that does not fit.** The enclosure
+milestone (M6) must begin with physical measurement of the owner's board, or
+with a mechanical drawing obtained from Waveshare support.
+
+The published pixel pitch cannot be used as a shortcut: it belongs to a
+different product (discrepancy D2), and the 4-inch designation is a marketing
+size rather than a measurement.
 
 This is tracked as risk R7.
 

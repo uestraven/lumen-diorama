@@ -16,7 +16,7 @@
 ## Where things stand
 
 The software side of M0 is complete. The firmware compiles with zero warnings
-under `-Werror`, 217 host tests pass with 2,456,091 assertions and are clean
+under `-Werror`, 224 host tests pass with 2,590,121 assertions and are clean
 under AddressSanitizer, UndefinedBehaviorSanitizer and LeakSanitizer, the memory
 budget is derived from the linker map with 48.2 KiB free against a 16 KiB
 requirement, and `lumen-m0.uf2` is built and checksummed.
@@ -38,7 +38,7 @@ all eighteen are PENDING.
 | Display architecture | 5 candidates evaluated, Architecture B selected with fallbacks per failure mode |
 | Memory budget | Derived from the ELF, enforced at build time |
 | Diagnostic firmware | D01–D07, benchmark, RTC, read-only microSD, 17-command serial console |
-| Host tests | 217 passing |
+| Host tests | 224 passing |
 | Validation package | 20-section owner guide, 18-test matrix |
 | Documentation | 12 documents |
 
@@ -46,16 +46,16 @@ all eighteen are PENDING.
 
 | Metric | Value | How |
 |---|---|---|
-| Host tests | 217 passing / 0 failing | `scripts/run_tests.sh --asan` |
-| Assertions | 2,456,091 | test harness |
-| Firmware flash | 76,172 B (0.45% of 16 MB) | `arm-none-eabi-size` |
-| Firmware SRAM, static | 474,896 B (90.58% of 512 KiB) | linker map |
+| Host tests | 224 passing / 0 failing | `scripts/run_tests.sh --asan` |
+| Assertions | 2,590,121 | test harness |
+| Firmware flash | 78,148 B (0.47% of 16 MB) | `arm-none-eabi-size` |
+| Firmware SRAM, static | 474,944 B (90.59% of 512 KiB) | linker map |
 | — framebuffer | 460,800 B | `nm`, symbol size |
-| — everything else | 14,096 B | derived |
-| Free SRAM | 49,392 B (48.2 KiB) | derived |
-| Uncommitted after the 16 KiB margin | 33,008 B (32.2 KiB) | derived |
+| — everything else | 14,144 B | derived |
+| Free SRAM | 49,344 B (48.2 KiB) | derived |
+| Uncommitted after the 16 KiB margin | 32,960 B (32.2 KiB) | derived |
 | Core 0 stack reserved | 4,096 B | `SCRATCH_Y`, raised from the SDK's 2 KiB default |
-| UF2 size | 168,448 B | build output |
+| UF2 size | 172,544 B | build output |
 | Computed refresh rate | 61.57 Hz | `display_timing.h`, from the PIO loop counts |
 | Computed scanout bandwidth | 28.4 MB/s | derived |
 | Vertical blanking window | 925 µs | derived |

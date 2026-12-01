@@ -14,9 +14,27 @@ looked uniform" is useful evidence; "PASS" alone is not.
 > **A note on honesty.** None of the tests below have been run. Nobody has had
 > this board in their hands. Every status in §18 says PENDING, and the firmware
 > was written entirely from Waveshare's published schematic, datasheets and
-> driver source. It compiles cleanly and 217 host-side tests pass, but that
+> driver source. It compiles cleanly and 224 host-side tests pass, but that
 > says nothing about whether it drives your panel. If something does not work,
 > that is useful information, not a failure on your part.
+
+---
+
+## 0. Two kinds of command — please read this first
+
+This guide asks you to type into **two different places**, and mixing them up is
+the most likely way to get confused. Every code block is labelled.
+
+| Label | Where you type it | Looks like |
+|---|---|---|
+| **HOST** | Your Mac's Terminal | `shasum -a 256 lumen-m0.uf2` |
+| **BOARD** | The serial console connected to the board (after §9) | `bench start` |
+
+**HOST** commands are ordinary macOS/Linux shell commands. **BOARD** commands go
+to the diagnostic firmware running on the RP2350 and only work once you have a
+serial connection open. The board's console has no shell, no files and no
+directories — if you type `ls` at it, it will tell you it does not know that
+command.
 
 ---
 
@@ -46,6 +64,8 @@ additional electronics.
 ## 2. Check the firmware file
 
 In Terminal, `cd` to the `dist` directory of this repository and run:
+
+**HOST** (your Mac's Terminal):
 
 ```bash
 shasum -a 256 lumen-m0.uf2
@@ -161,6 +181,8 @@ Waveshare's wiki documents this for RP2350 boards specifically:
 A removable drive should appear. On macOS it will mount and show in Finder; in
 Terminal:
 
+**HOST:**
+
 ```bash
 ls /Volumes/
 ```
@@ -168,6 +190,8 @@ ls /Volumes/
 You are looking for a volume named **`RP2350`** or **`RPI-RP2`**.
 
 On Linux:
+
+**HOST** (Linux):
 
 ```bash
 lsblk -o NAME,LABEL,SIZE,MOUNTPOINT | grep -i rp2
@@ -188,6 +212,8 @@ Record which method worked, and which button is `BOOT`, in §18.
 ## 7. Install the firmware (P02)
 
 Copy the UF2 onto the drive. In Terminal on macOS:
+
+**HOST:**
 
 ```bash
 cp dist/lumen-m0.uf2 /Volumes/RP2350/
@@ -238,6 +264,8 @@ Leave it running and move on to §9.
 
 On macOS:
 
+**HOST:**
+
 ```bash
 ls /dev/cu.usbmodem*
 ```
@@ -256,6 +284,8 @@ ls /dev/ttyACM*
 ### Open it
 
 macOS has `screen` built in:
+
+**HOST:**
 
 ```bash
 screen /dev/cu.usbmodem14201
@@ -277,6 +307,8 @@ commit it was built from, the SDK version and the compiler.
 
 Then type:
 
+**BOARD:**
+
 ```
 help
 ```
@@ -296,6 +328,8 @@ Record the result in §18 under P11.
 
 With the serial console open, run:
 
+**BOARD:**
+
 ```
 report
 ```
@@ -308,6 +342,8 @@ timing, memory figures, RTC state, microSD state, and benchmark results.
 
 1. Quit `screen` (`Ctrl-A`, `K`, `y`).
 2. Restart it logging to a file:
+
+**HOST:**
 
 ```bash
 screen -L -Logfile ~/lumen-report.txt /dev/cu.usbmodem14201
@@ -345,6 +381,8 @@ Photograph the screen straight on, and try to avoid your own reflection.
 
 ### D01 — Solid colours (P03)
 
+**BOARD:**
+
 ```
 display test D01
 ```
@@ -365,6 +403,8 @@ point at different faults.
 
 ### D02 — Gradients and colour bars (P04)
 
+**BOARD:**
+
 ```
 display test D02
 ```
@@ -384,6 +424,8 @@ Three phases:
    being swapped somewhere and we need to know.
 
 ### D03 — Pixel addressing (P05)
+
+**BOARD:**
 
 ```
 display test D03
@@ -407,6 +449,8 @@ Three phases:
 
 ### D04 — 2× scaling (P06)
 
+**BOARD:**
+
 ```
 display test D04
 ```
@@ -423,6 +467,8 @@ Two phases:
 the size of D03's. If they look the same size, the scaling is not working.
 
 ### D05 — Motion and tearing (P07)
+
+**BOARD:**
 
 ```
 display test D05
@@ -454,6 +500,8 @@ That last question is a design input, not a pass/fail criterion.
 
 ### D07 — Backlight (P15)
 
+**BOARD:**
+
 ```
 display test D07
 ```
@@ -478,6 +526,8 @@ If nothing changes at all, note that — brightness control is not essential.
 
 This is the test that decides whether the board can run LUMEN at all.
 
+**BOARD:**
+
 ```
 bench start
 ```
@@ -498,6 +548,8 @@ While it runs, look at the screen:
 - Is the motion smooth, or noticeably jerky?
 
 Then:
+
+**BOARD:**
 
 ```
 bench stop
@@ -534,8 +586,19 @@ Then capture the memory figures:
 memory
 ```
 
-Record `heap free`, `largest free block` and `core0 stack high water` in §18
-under P09.
+Record `heap free` and `core0 stack high water` in §18 under P09.
+
+> **Order matters here.** `memory` is non-intrusive and can be run as often as
+> you like. There is also a **`memory probe`** command that measures the largest
+> single allocation possible — but it **permanently raises the heap usage
+> figure**, because the C library never returns memory to the system once it has
+> asked for it. It is not run automatically for that reason.
+>
+> If you want that number, run **`memory probe`** only **after** you have
+> recorded the plain `memory` figures for P09 and finished the 30-minute test in
+> §16. The command prints a warning and shows how far it moved the heap, so the
+> effect is visible rather than hidden. Rebooting the board restores the original
+> state.
 
 ### Interpreting the headline number
 
@@ -550,6 +613,8 @@ under P09.
 ## 13. Set and check the clock (P10)
 
 Read the clock first:
+
+**BOARD:**
 
 ```
 rtc get
@@ -566,6 +631,8 @@ Likely responses:
 
 Now set it. **The firmware uses UTC**, not your local time. Get the current UTC
 timestamp:
+
+**HOST:**
 
 ```bash
 date -u +%Y-%m-%dT%H:%M:%SZ
@@ -614,6 +681,8 @@ above ran without one.
 
 Confirm explicitly:
 
+**BOARD:**
+
 ```
 sd status
 ```
@@ -651,6 +720,8 @@ figure means the capacity decode is wrong.
 
 3. Then:
 
+**BOARD:**
+
 ```
 sd test
 ```
@@ -680,6 +751,8 @@ status
 Note `heap free`, `core0 stack high water`, `panel frames` and `dma errors`.
 
 2. Return to automatic cycling:
+
+**BOARD:**
 
 ```
 display cycle
@@ -759,6 +832,121 @@ hardware is fine: download the demo package listed in
 `docs/hardware/SOURCES.md` and copy `firmware/lcd_image.uf2` from it. If that
 works and ours does not, the problem is our firmware — which is exactly what we
 need to know.
+
+---
+
+## 17a. If something goes wrong
+
+Work down the row that matches what you see. **In every case, please report what
+you saw rather than trying to fix it** — a clear description is more useful than
+a guess at the cause.
+
+### The screen stays completely black (no backlight glow at all)
+
+The firmware turns the backlight on *after* starting the display, and turns it on
+**even if the display failed**, specifically so that a black screen and a lit
+blank screen mean different things.
+
+1. **Suspect the cable first.** Try a different USB-C cable — many are
+   charge-only. Then a different port, directly on the computer rather than
+   through a hub.
+2. Did the board show Waveshare's demo *before* you flashed (§5)? If not, the
+   problem predates LUMEN.
+3. Connect serial (§9). If you get a banner, the board is alive and only the
+   panel or backlight is not — go to the next row.
+4. **BOARD:** `report` and look for `scanout`. If it says `NOT RUNNING`, there
+   will be a `FATAL` line naming the reason. Send it.
+5. If serial gives nothing either, re-flash (§6–§7). If that fails, try one of
+   Waveshare's own prebuilt images (§17) to separate a hardware fault from ours.
+
+### The backlight comes on but there is no image (grey/white/black glow)
+
+This is a useful, specific symptom: power and backlight work, the pixel stream
+does not.
+
+1. **BOARD:** `report`. Check `scanout` (`running`?), `dma errors` (should be 0),
+   `stall recoveries` (should be 0), and `frames scanned out` (should be climbing
+   — run `report` twice and compare).
+2. If `frames scanned out` is climbing but the panel shows nothing, the pixel
+   stream is being generated but the panel is not accepting it — most likely the
+   ST7701S initialisation. Send the `st7701 init commands` and `st7701 colmod`
+   lines.
+3. If `frames scanned out` is **not** climbing, the DMA has stopped. Send
+   `dma errors` and `stall recoveries`.
+4. Try Waveshare's prebuilt `lcd_image.uf2` (§17). **If theirs works and ours
+   does not, the fault is ours** — which is exactly what we need to know.
+
+### The colours are wrong
+
+Be specific; different faults look different.
+
+| What you see | Likely meaning |
+|---|---|
+| Red and blue swapped | Channel ordering — report D01 and D02 photos |
+| One primary missing entirely | A broken or mis-assigned data line |
+| Everything tinted one colour | A data line stuck high |
+| Colours look posterised or banded in D02 | May be normal — RGB565 has only 32/64 levels per channel |
+| D02's REF and SWAPPED halves look **identical** | Byte ordering is wrong. Important — report it. |
+
+**BOARD:** run `display test D01` and photograph all five colours, then
+`display test D02` for all three phases.
+
+### Tearing, flicker or corruption
+
+Some tearing in D05 is **expected** and we want it characterised, not hidden.
+
+1. **BOARD:** `display test D05`, watch for 30 s, and ideally record a video.
+2. Describe: how often, at a fixed height or moving, a thin seam or an obvious
+   break.
+3. **BOARD:** `report` — check `dma errors` and `stall recoveries`. Non-zero
+   values turn "tearing" into something much more specific.
+4. Answer the design question: **would it bother you on an ornament on your
+   desk?** That is a judgement only you can make and it affects what we build.
+
+### USB serial does not appear
+
+1. The display tests should still be running — that is test **P12**, and it
+   passing is useful information. Note it.
+2. **HOST:** `ls /dev/cu.*` before and after plugging in; take whichever entry is
+   new. On Linux, `ls /dev/ttyACM*`.
+3. Press **Enter** a few times. The banner prints when a terminal attaches, so an
+   apparently dead console may just be waiting.
+4. Try `minicom -D <device>` or the Arduino IDE's Serial Monitor instead of
+   `screen`, in case `screen` is the problem.
+5. If nothing works, **do the visual tests anyway** — D01–D07 cycle
+   automatically with no console at all. Photograph them and report that serial
+   failed.
+
+### The RTC cannot be read
+
+**BOARD:** `rtc get`.
+
+| Response | Meaning | Action |
+|---|---|---|
+| `VALID` | Working, clock already set | Nothing |
+| `OSCILLATOR_STOPPED` | Chip lost power; time untrustworthy | Normal for a fresh board. Set it (§13). |
+| `INVALID_REGISTERS` | Registers do not decode to a real date | Also normal for a fresh board. Set it. |
+| `ABSENT` | Nothing answered at address 0x51 | **Report this.** Also send the `i2c1 scan` line from `report`. |
+
+If `ABSENT`, check the `i2c1 scan` line: if it lists **no** devices, the I2C bus
+itself is not working; if it lists `0x6A` or `0x6B` (the IMU) but not `0x51`, the
+bus works and the RTC specifically does not.
+
+### The benchmark reports below 10 FPS
+
+**This is a result, not a failure on your part, and the requirement will not be
+quietly lowered to make it pass.**
+
+1. Send the **complete** `bench stop` output — the percentiles and
+   `missed deadlines` matter as much as the headline rate.
+2. **BOARD:** `report`, and send `dma errors` and `stall recoveries`.
+3. Note whether the motion looked merely slow (fewer updates per second) or
+   actually broken (stuttering, tearing, corruption). Those point at different
+   causes.
+4. Confirm `sys clock` reads **150 MHz** and `overclocked` reads **no**.
+
+We will investigate from the evidence and propose a corrective sub-milestone.
+The renderer has had no optimisation at all yet, so there is known headroom.
 
 ---
 
