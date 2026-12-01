@@ -1,12 +1,12 @@
 
 LUMEN memory budget, derived from the build output
 ==============================================================
-ELF: /local/home/paulcoh/workplace/lumen/lumen-diorama/build/firmware/firmware/lumen_m0_diagnostics.elf
-Map: /local/home/paulcoh/workplace/lumen/lumen-diorama/build/firmware/firmware/lumen_m0_diagnostics.elf.map
+ELF: build/firmware/firmware/lumen_m0_diagnostics.elf
+Map: build/firmware/firmware/lumen_m0_diagnostics.elf.map
 
 FLASH (16 MB, XIP)
-  used                        76,180 B (74.4 KiB)
-  free                        16,701,036 B (15.93 MiB)
+  used                        76,188 B (74.4 KiB)
+  free                        16,701,028 B (15.93 MiB)
   utilisation                 0.45%
 
 SRAM: main striped region (512 KiB, 0x20000000)

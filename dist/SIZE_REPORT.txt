@@ -1,12 +1,12 @@
 
 Section sizes
 -------------
-/local/home/paulcoh/workplace/lumen/lumen-diorama/build/firmware/firmware/lumen_m0_diagnostics.elf  :
+build/firmware/firmware/lumen_m0_diagnostics.elf  :
 section                  size        addr
 .text                   57008   268435456
-.rodata                 19112   268492464
-.ARM.exidx                  8   268511576
-.binary_info               32   268511584
+.rodata                 19120   268492464
+.ARM.exidx                  8   268511584
+.binary_info               32   268511592
 .psram_load                 0   285212672
 .psram_noload               0   285212672
 .xip_ram                    0   335527936
@@ -25,7 +25,7 @@ section                  size        addr
 .scratch_x                  0   537395200
 .scratch_y                  0   537399296
 .stack_dummy             4096   537399296
-.flash_end                 20   268519288
+.flash_end                 20   268519296
 .debug_info            429083           0
 .debug_abbrev           68993           0
 .debug_loclists        185837           0
@@ -37,23 +37,23 @@ section                  size        addr
 .ARM.attributes            54           0
 .debug_frame            22184           0
 .debug_line_str           673           0
-Total                 1628791
+Total                 1628799
 
 
 
 Berkeley summary
 ----------------
    text	   data	    bss	    dec	    hex	filename
-  89996	      0	 465176	 555172	  878a4	/local/home/paulcoh/workplace/lumen/lumen-diorama/build/firmware/firmware/lumen_m0_diagnostics.elf
+  90004	      0	 465176	 555180	  878ac	build/firmware/firmware/lumen_m0_diagnostics.elf
 
 LUMEN memory budget, derived from the build output
 ==============================================================
-ELF: /local/home/paulcoh/workplace/lumen/lumen-diorama/build/firmware/firmware/lumen_m0_diagnostics.elf
-Map: /local/home/paulcoh/workplace/lumen/lumen-diorama/build/firmware/firmware/lumen_m0_diagnostics.elf.map
+ELF: build/firmware/firmware/lumen_m0_diagnostics.elf
+Map: build/firmware/firmware/lumen_m0_diagnostics.elf.map
 
 FLASH (16 MB, XIP)
-  used                        76,180 B (74.4 KiB)
-  free                        16,701,036 B (15.93 MiB)
+  used                        76,188 B (74.4 KiB)
+  free                        16,701,028 B (15.93 MiB)
   utilisation                 0.45%
 
 SRAM: main striped region (512 KiB, 0x20000000)
@@ -101,14 +101,14 @@ Artifacts
 ---------
   lumen-m0.uf2                           168448 bytes
   lumen_m0_diagnostics.uf2               168448 bytes
-  lumen_m0_diagnostics.elf              1220196 bytes
+  lumen_m0_diagnostics.elf              1220204 bytes
   lumen_m0_diagnostics.elf.map          1004180 bytes
-  lumen_m0_diagnostics.bin                83852 bytes
-  lumen_m0_diagnostics.hex               235931 bytes
+  lumen_m0_diagnostics.bin                83860 bytes
+  lumen_m0_diagnostics.hex               235947 bytes
   lumen_m0_diagnostics.dis              1071589 bytes
 
 SHA-256
 -------
-  8f7b93a8dbf831dfa0d3b0bfbf07a95b54747caf95c5b64d3b4f62eed3b37893  lumen-m0.uf2
-  65670519292123e55fe0c7777fcb95333de501a9fbe67bd69f8b9b4d12db4c3f  lumen_m0_diagnostics.elf
+  d31f625878b36cb392e64b3e312abef9e4715ee9eb1d2402d13e3d1dcb7286b9  lumen-m0.uf2
+  8a830562c3cbed395f7cf42219501a4db9089ed1dd85d1dcc69554888ceb2e78  lumen_m0_diagnostics.elf
 

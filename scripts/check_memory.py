@@ -45,6 +45,22 @@ DEFAULT_MARGIN = 16 * 1024
 FRAMEBUFFER_SYMBOL = "g_lumen_framebuffer"
 
 
+def rel(path: str | None) -> str | None:
+    """Path relative to the repository root.
+
+    Reports in dist/ are committed, so an absolute build path baked into them
+    would leak the building user's home directory into version control - which
+    scripts/check_hygiene.sh correctly refuses.
+    """
+    if path is None:
+        return None
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    try:
+        return os.path.relpath(os.path.abspath(path), root)
+    except ValueError:
+        return path
+
+
 def human(n: int) -> str:
     if n >= 1024 * 1024:
         return f"{n:,} B ({n / (1024 * 1024):.2f} MiB)"
@@ -188,8 +204,8 @@ def main() -> int:
     top = sorted(symbols.items(), key=lambda kv: kv[1], reverse=True)[:12]
 
     result = {
-        "elf": elf,
-        "map": mapfile if os.path.isfile(mapfile) else None,
+        "elf": rel(elf),
+        "map": rel(mapfile) if os.path.isfile(mapfile) else None,
         "sram_total_bytes": TOTAL_SRAM,
         "main_ram_bytes": RAM_LENGTH,
         "main_ram_used_bytes": ram_used,
@@ -213,9 +229,9 @@ def main() -> int:
     print()
     print("LUMEN memory budget, derived from the build output")
     print("=" * 62)
-    print(f"ELF: {elf}")
+    print(f"ELF: {rel(elf)}")
     if result["map"]:
-        print(f"Map: {mapfile}")
+        print(f"Map: {rel(mapfile)}")
     print()
     print("FLASH (16 MB, XIP)")
     print(f"  used                        {human(flash_used)}")

@@ -78,7 +78,10 @@ printf '==> Recording build metadata\n'
     echo
     echo "Pico SDK"
     echo "--------"
-    echo "path:                 $PICO_SDK_PATH"
+    # Reported relative to $HOME: this file is committed, and an absolute path
+    # would leak the building user's home directory into version control. The
+    # tag and commit below identify the SDK exactly anyway.
+    echo "path:                 ${PICO_SDK_PATH/#$HOME/\$HOME}"
     echo "tag:                  $(git -C "$PICO_SDK_PATH" describe --tags --always 2>/dev/null || echo unknown)"
     echo "commit:               $(git -C "$PICO_SDK_PATH" rev-parse HEAD 2>/dev/null || echo unknown)"
     echo "tinyusb commit:       $(git -C "$PICO_SDK_PATH/lib/tinyusb" rev-parse HEAD 2>/dev/null || echo unknown)"

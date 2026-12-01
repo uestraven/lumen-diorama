@@ -21,15 +21,20 @@ fi
 SIZE="$PICO_TOOLCHAIN_PATH/bin/arm-none-eabi-size"
 [[ -x "$SIZE" ]] || SIZE=arm-none-eabi-size
 
+# Paths are reported relative to the repository root: this output is committed
+# as dist/SIZE_REPORT.txt, and an absolute build path would leak the building
+# user's home directory into version control.
+strip_root() { sed "s|$LUMEN_ROOT/||g"; }
+
 printf '\nSection sizes\n'
 printf -- '-------------\n'
-"$SIZE" -A "$ELF"
+"$SIZE" -A "$ELF" | strip_root
 
 printf '\nBerkeley summary\n'
 printf -- '----------------\n'
-"$SIZE" -B "$ELF"
+"$SIZE" -B "$ELF" | strip_root
 
-python3 -I "$SCRIPT_DIR/check_memory.py" --elf "$ELF"
+python3 -I "$SCRIPT_DIR/check_memory.py" --elf "$ELF" | strip_root
 
 printf 'Artifacts\n'
 printf -- '---------\n'
