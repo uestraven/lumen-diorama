@@ -51,13 +51,16 @@ printf '==> Recording build metadata\n'
     echo "------"
     echo "git commit:           $(git -C "$LUMEN_ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
     echo "git branch:           $(git -C "$LUMEN_ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
-    if [[ -n "$(git -C "$LUMEN_ROOT" status --porcelain 2>/dev/null)" ]]; then
+    # dist/ is this script's own output, so its state is excluded: it says
+    # nothing about whether the SOURCE the artifact was built from is committed.
+    dirty="$(git -C "$LUMEN_ROOT" status --porcelain -- . ':(exclude)dist' 2>/dev/null)"
+    if [[ -n "$dirty" ]]; then
         echo "working tree:         DIRTY - this artifact does not correspond to a commit"
         echo
-        echo "uncommitted changes:"
-        git -C "$LUMEN_ROOT" status --porcelain | sed 's/^/  /'
+        echo "uncommitted changes (excluding dist/):"
+        printf '%s\n' "$dirty" | sed 's/^/  /'
     else
-        echo "working tree:         clean"
+        echo "working tree:         clean (excluding dist/, which is build output)"
     fi
     echo
     echo "Toolchain"
