@@ -1,0 +1,243 @@
+# CLAUDE.md — Project LUMEN
+
+Instructions for any AI agent or engineer working in this repository. Read this
+before changing anything.
+
+---
+
+## 1. What LUMEN is
+
+LUMEN is a persistent, autonomous pixel-art diorama: a standalone desktop
+ornament that displays a miniature living fantasy village called **Willowbrook**
+on a 4-inch 480×480 IPS panel driven by a Waveshare RP2350-LCD-4 board.
+
+**LUMEN is not a game the user plays. It is a world the user observes.**
+
+That sentence is the design constraint behind most decisions in this project. It
+implies:
+
+- There is no input device and no menu. The owner's only interaction is to
+  supply power.
+- Nothing may ever require attention. No crash screens, no "press any key", no
+  state that needs clearing.
+- Latency does not matter; **stability over weeks does**. A frame that arrives
+  5 ms late is invisible. A reset after nine days is a product failure.
+- Visual quality is judged by whether the scene is pleasant to glance at, not by
+  frame rate. 20 FPS of calm village life beats 60 FPS of anything.
+
+The eventual product features original SNES-inspired pixel art, ten autonomous
+inhabitants with occupations and daily routines, real-world-synchronised day and
+night, simulated weather and seasons, travellers, wildlife, celebrations and
+rare events, world state persisted across power cycles, fully offline operation,
+continuous USB-C power, and a custom 3D-printed enclosure.
+
+## 2. Hardware, and what must not be assumed about it
+
+Target: **Waveshare RP2350-LCD-4, the non-touch variant.**
+
+| Component | Specification | Verified? |
+|---|---|---|
+| MCU | RP2350B, QFN-80, 48 GPIO, 8 ADC | Yes, datasheet + schematic |
+| Cores | 2 × Cortex-M33 **or** 2 × Hazard3 RISC-V, 150 MHz max | Yes, datasheet |
+| SRAM | 520 KiB (512 KiB striped + 2 × 4 KiB) | Yes, datasheet |
+| Flash | 16 MB W25Q128JVSIQ, external QSPI | Yes, schematic |
+| Display | 4" IPS, 480×480, ST7701S, 16-bit parallel RGB | Yes, schematic + vendor driver |
+| RTC | PCF85063A on I2C1 @ 0x51 | Yes, schematic |
+| IMU | QMI8658 on I2C1 | Yes, schematic |
+| Storage | microSD, 4-bit SDIO (SPI-mode aliases present) | Yes, schematic |
+| PSRAM | Footprint U11 on QSPI_SS2 (GPIO47), **population unknown** | Footprint yes, fitted no |
+
+**Do not assume the owner has:** a microSD card, an RTC backup cell, a main
+battery, an external PSRAM chip, a debug probe, or any additional electronics.
+The project targets the unmodified board on USB power.
+
+See `docs/hardware/HARDWARE_REFERENCE.md` for the full audit, including the
+complete GPIO map and the list of things that remain unverified.
+
+## 3. Engineering constraints
+
+These are not preferences. Violating one is a change to the project, not an
+implementation detail, and needs the owner's agreement.
+
+1. **C/C++ with the Raspberry Pi Pico SDK**, unless evidence establishes a
+   compelling reason to change.
+2. **Prefer Cortex-M33** for the initial implementation. (`PICO_PLATFORM` is
+   `rp2350-arm-s`. The Hazard3 RISC-V cores are not used.)
+3. **Do not overclock.** 150 MHz is the rated maximum and the ceiling. Note that
+   Waveshare's own examples run at 240 MHz; we do not. See
+   `docs/architecture/DISPLAY_ARCHITECTURE.md` §7 for why that is safe.
+4. **Do not require external PSRAM.**
+5. **Do not require additional electronics.**
+6. **Do not modify charging circuitry or battery configuration.**
+7. **Do not assume access to the physical board.** Nothing may be reported as
+   working on hardware without physical evidence.
+8. **Do not fabricate hardware measurements or validation results.** See §6.
+9. **Do not modify unrelated repositories.**
+10. **Do not push commits to a remote without explicit authorisation.**
+11. **Do not proceed to M1** without human approval and successful mandatory
+    physical validation.
+
+## 4. Milestone boundaries
+
+| Milestone | Scope |
+|---|---|
+| **M0** | Dev environment, hardware investigation, diagnostic firmware, host tests, physical validation package. **Current milestone.** |
+| M1 | Rendering engine and first Willowbrook scene. Requires M0 Gate B. |
+| M2 | Village construction and environment art. |
+| M3 | Inhabitant simulation: occupations, routines, needs. |
+| M4 | Time, weather, seasons, events. |
+| M5 | Persistence and long-run stability. |
+| M6 | Enclosure design and fabrication. |
+
+**While M0 is open, do not implement:** production artwork, village
+construction, character simulation, enclosure fabrication, or anything from M1
+onwards. Directories for future work exist and contain placeholder READMEs.
+Leave them that way.
+
+## 5. Repository layout
+
+```
+lumen-diorama/
+├── engine/        Platform-independent logic. NO SDK headers. Host-testable.
+├── firmware/      RP2350-specific code. Depends on engine, not vice versa.
+│   ├── hal/         board pins, display timing, PIO/DMA scanout, ST7701,
+│   │                RTC, I2C, backlight, system instrumentation
+│   ├── renderer/    the framebuffer
+│   ├── diagnostics/ test sequencer, benchmark, serial console
+│   ├── storage/     microSD
+│   └── boards/      Pico SDK board header
+├── tests/         Host-native tests, run on every change.
+├── simulator/     Future: desktop preview of the engine.
+├── assets/        Future: Willowbrook artwork and the asset pipeline.
+├── tools/         Future: asset conversion.
+├── enclosure/     Future: 3D-printable enclosure.
+├── third_party/   Vendored dependencies and their licences.
+├── scripts/       Setup, build, test, package, verification.
+└── docs/          architecture/, hardware/, milestones/
+```
+
+### The two-tier source rule
+
+**`engine/` must not include a single Pico SDK header.** This is load-bearing,
+not stylistic. It is what lets 217 host tests exercise the same code that runs
+on the board: colour conversion, coordinate transforms, integer scaling,
+clipping, sprite transparency, animation indexing, calendar arithmetic, RTC
+register packing, command parsing, benchmark statistics and the storage safety
+policy are all tested on the host because none of them know what an RP2350 is.
+
+When adding functionality, ask first: *can this be pure logic?* If yes, it goes
+in `engine/` with tests. Only the parts that genuinely must touch hardware
+belong in `firmware/`.
+
+## 6. Testing requirements
+
+### What the host tests establish
+- Arithmetic and logic correctness, exhaustively where feasible.
+- Memory safety, via AddressSanitizer and UndefinedBehaviorSanitizer.
+- Bounds and clipping behaviour, probed with deliberately out-of-range inputs.
+
+### What they cannot establish — ever
+- That the PIO timing drives this panel.
+- That 150 MHz is sufficient.
+- The real frame rate, refresh rate, or render time.
+- That the RTC, SD socket or backlight work.
+- That the board runs for 30 minutes without resetting.
+
+**Host-native tests, compilation and static analysis are not substitutes for
+physical hardware validation.** Any claim about hardware behaviour must cite
+physical evidence from `docs/milestones/M0_PHYSICAL_VALIDATION.md`.
+
+### Rules for reporting measurements
+- Never invent a number. If a metric cannot be measured, report it as
+  **unavailable** and say why.
+- Percentiles from the benchmark histogram are bucket **upper bounds**; they
+  never understate. Say so when quoting them.
+- Distinguish **LCD refresh rate** (counted in the scanout DMA interrupt) from
+  **application render rate** (counted in the render loop). They are different
+  numbers and conflating them hides the architecture's main property.
+- A target is not a result. `20 FPS` in a table is a target until a physical
+  test produces a figure.
+
+### Before every commit
+```bash
+scripts/verify_deps.sh      # dependencies present and pinned
+scripts/run_tests.sh --asan # host tests, including sanitizers
+scripts/build_firmware.sh   # firmware compiles, warnings are errors
+scripts/check_memory.py     # SRAM budget still has its safety margin
+scripts/check_hygiene.sh    # no absolute paths, secrets or build output
+```
+
+## 7. Human approval gates
+
+Progress stops and waits for the owner at each of these:
+
+| Gate | Requirement |
+|---|---|
+| **M0 Gate A** | Software ready for physical validation: hardware investigated, toolchain established, firmware compiles, host tests pass, memory analysed, UF2 packaged, validation instructions written. |
+| **M0 Gate B** | Physical validation complete: all mandatory tests pass on real hardware, ≥10 FPS achieved, memory measurements support the architecture, display stable, RTC works, USB diagnostics work, runs without a microSD card, 30-minute soak passes, rendering architecture formally approved, owner approves progression. |
+| M1 start | Gate B passed **and** the owner says so. |
+
+Passing Gate A does **not** mean M0 is complete.
+
+If the board cannot meet the performance or memory requirements, document the
+failure and propose a corrective sub-milestone. **Do not silently reduce product
+requirements to manufacture a passing result.**
+
+## 8. Decision records
+
+Every material architectural decision is recorded with its rationale and the
+alternatives rejected. The existing ones:
+
+| Decision | Where |
+|---|---|
+| Single native framebuffer in SRAM (Architecture B) | `docs/architecture/DISPLAY_ARCHITECTURE.md` |
+| Whole-frame DMA instead of the vendor's mid-frame chunking | `DISPLAY_ARCHITECTURE.md` §6 |
+| 150 MHz, not Waveshare's 240 MHz | `DISPLAY_ARCHITECTURE.md` §7 |
+| Static framebuffer, not `malloc` | `firmware/renderer/framebuffer.h` |
+| ST7701 init sequence copied verbatim | `firmware/hal/st7701.cpp` |
+| PIO0 left entirely free for a future SD driver | `firmware/hal/rgb_scanout.cpp` |
+| microSD filesystem write deferred to M0-F | `firmware/storage/sd_card.h` |
+| `-Wuseless-cast` not enabled | `cmake/LumenWarnings.cmake` |
+| Per-source strict warnings so SDK code does not break `-Werror` | `cmake/LumenWarnings.cmake` |
+| No build timestamp in the binary | `cmake/LumenVersion.cmake` |
+
+When you make a new one, add a row and write the rationale next to the code.
+
+## 9. Code conventions
+
+- C++17. `-std=c++17`, not `gnu++17`. No exceptions, no RTTI in firmware.
+- Four-space indent, no tabs, 100-column soft limit.
+- `snake_case` functions, `kPascalCase` constants, `PascalCase` types,
+  `g_` prefix for file-scope mutable state, trailing `_` for private members.
+- SPDX header on every project-owned source file.
+- No dynamic allocation after init. The one exception (storage scratch) is
+  documented at the allocation site.
+- Comments explain **why**, not what. A comment that restates the code is
+  noise; a comment recording a hardware quirk, a rejected alternative or a
+  non-obvious constraint is the most valuable thing in the file.
+- Every magic number from a datasheet carries a reference to where it came from.
+
+## 10. Things that will bite you
+
+- **The published schematic is for the *touch* variant.** No schematic exists
+  for the non-touch RP2350-LCD-4. Pin assignments are inherited and assumed
+  identical apart from the GT911. Treat that as an assumption, not a fact.
+- **`PICO_SMPS_MODE_PIN 23` in the vendor board header is wrong for this
+  board.** GPIO23 is LCD_PCLK. Our board header omits it deliberately.
+- **`bsp_battery.h` says the battery ADC is GPIO41; the schematic labels GPIO41
+  as IMU_INT1.** Unresolved. LUMEN does not use either.
+- **Both display PIO blocks are locked to GPIO base 16.** They cannot touch
+  GPIO 0–15, which is where the microSD lives. PIO0 must stay free.
+- **The RGB interface has no frame memory.** Pixels must be supplied
+  continuously, forever. There is no "stop drawing" state.
+- **The panel has no tearing-effect output.** The only vsync signal is the
+  scanout DMA completion interrupt.
+- **PIO has no TX-underrun status bit.** An underrun shows as a visible smear
+  and cannot be counted in software. Reported as unavailable, not as zero.
+- **`time_us_32()` wraps every ~71.6 minutes**, uncomfortably close to the
+  30-minute soak. Use `time_us_64()` for anything cumulative.
+- **The Pico SDK ships its sources as INTERFACE libraries**, so SDK `.c` files
+  compile with *your* target's warning flags. This is why strict warnings are
+  applied per source file.
+- **The SDK's TinyUSB submodule must be initialised** or the firmware builds
+  with no USB serial at all, with only a configure-time warning.
