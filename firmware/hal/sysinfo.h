@@ -31,10 +31,26 @@ std::size_t heap_total_bytes();    // address space between bss_end and heap_lim
 std::size_t heap_used_bytes();
 std::size_t heap_free_bytes();
 
-// Largest allocation that currently succeeds. Measured by trying and freeing,
-// which is the only way to get a true figure from this allocator. Cheap enough
-// to run on demand from the `memory` command but NOT during a benchmark.
-std::size_t largest_free_block_bytes();
+// Current heap break, i.e. sbrk(0). Non-perturbing.
+std::uintptr_t heap_break();
+
+// Largest allocation that currently succeeds, measured by binary search with
+// malloc/free.
+//
+// WARNING - THIS PERMANENTLY RAISES THE HEAP HIGH-WATER MARK.
+//
+// newlib's free() returns a block to its free list but does NOT return the
+// address space to the system: sbrk never retreats. Probing therefore advances
+// the heap break to roughly the largest size that succeeded, and every
+// subsequent heap_used_bytes()/heap_free_bytes() reading reflects that - which
+// would look exactly like a catastrophic leak in the before/after comparison
+// that physical test P09 asks for.
+//
+// For that reason this is NOT part of the routine `memory` report. It is
+// reachable only through the explicit `memory probe` command, which prints the
+// heap break before and after so the perturbation is visible rather than
+// silent. Never call it from the benchmark loop.
+std::size_t probe_largest_free_block_bytes();
 
 // --- Stacks -------------------------------------------------------------
 // Core 0's stack lives in SCRATCH_Y and core 1's in SCRATCH_X, each a 4 KiB

@@ -96,7 +96,16 @@ constexpr unsigned kRs485Tx = 8;
 constexpr unsigned kRs485Rx = 9;
 constexpr unsigned kUart0Rx = 45;
 constexpr unsigned kUart0Tx = 46;
-constexpr unsigned kQspiSs2 = 47;  // second QSPI chip select, PSRAM footprint
+// Second QSPI chip select, routed to the unpopulated PSRAM footprint U11.
+//
+// LUMEN does not use PSRAM. The pin is nonetheless driven HIGH (deselected) at
+// boot as a defensive measure - see hal/psram_guard.* for the reasoning. In
+// short: if a PSRAM chip IS fitted on the owner's board, an undriven chip
+// select shares QSPI_SCLK and SD0-3 with the 16 MB flash the firmware executes
+// from, and a spuriously asserted CS could contend on those data lines. Driving
+// it high costs one GPIO and removes that path entirely; if no chip is fitted it
+// drives an unconnected pad, which is harmless.
+constexpr unsigned kQspiSs2 = 47;
 
 // Touch-variant-only pins. Named so they can be explicitly left alone.
 constexpr unsigned kTouchResetTouchVariantOnly = 16;

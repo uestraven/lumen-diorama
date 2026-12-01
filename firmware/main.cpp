@@ -30,12 +30,12 @@
 #include "firmware/hal/backlight.h"
 #include "firmware/hal/display_timing.h"
 #include "firmware/hal/i2c_bus.h"
+#include "firmware/hal/psram_guard.h"
 #include "firmware/hal/rgb_scanout.h"
 #include "firmware/hal/rtc.h"
 #include "firmware/hal/st7701.h"
 #include "firmware/hal/sysinfo.h"
 #include "firmware/renderer/framebuffer.h"
-#include "firmware/storage/sd_card.h"
 
 namespace {
 
@@ -60,18 +60,36 @@ int main() {
     // 2. USB CDC. stdio_init_all() returns immediately; no host required.
     stdio_init_all();
 
-    // 3. A known framebuffer before any pixel can be scanned out.
+    // 3. Deselect the PSRAM footprint before anything else touches the QSPI
+    //    bus the firmware executes from. See hal/psram_guard.h.
+    hal::psram_guard_deselect();
+
+    //    A known framebuffer before any pixel can be scanned out.
     fb::clear(kBlack);
 
-    // 4. Panel configuration, then scanout.
+    // 4. Panel configuration, then scanout, then light.
+    //
+    // The backlight is brought up OFF and only enabled once scanout is
+    // running, so the first thing the owner ever sees is a valid black frame
+    // rather than whatever the panel makes of an absent pixel stream.
+    hal::backlight_init(0);
     g_st7701_commands = hal::st7701_configure();
-    hal::backlight_init(patterns::kOperatingBrightnessPercent);
     g_scanout_result = hal::scanout_start(fb::pixels());
+
+    // The backlight is enabled EVEN IF scanout failed. A lit but blank panel
+    // and a dark panel are different diagnoses - "backlight illuminates but no
+    // image appears" versus "the screen remains black" - and the physical
+    // validation guide asks the owner to tell us which one they see.
+    hal::backlight_set(patterns::kOperatingBrightnessPercent);
 
     // 5. Optional peripherals. Each failure is recorded, none is fatal.
     hal::i2c_bus_init();
     hal::rtc_configure();
-    sd::init_bus();
+    // The microSD bus is deliberately NOT brought up here. Nothing needs it
+    // until `sd status` or `sd test` is run, and sd::init_card() initialises it
+    // lazily. Not configuring SPI1 and driving three pins at boot keeps the
+    // set of pins this firmware touches as small as the diagnostics allow,
+    // which matters while the non-touch board's pinout is still an assumption.
 
     diag::bench_init();
     diag::runner_init();
@@ -121,6 +139,9 @@ int main() {
         // when the benchmark is running. Nothing extra to do here; stepping the
         // scene a second time would double-count frames.
         (void)kSceneStepMs;
+
+        // Cheap in the normal case; recovers a scanout that has stopped.
+        hal::scanout_health_check();
 
         diag::console_poll();
         diag::console_periodic(to_ms_since_boot(get_absolute_time()));

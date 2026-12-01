@@ -22,6 +22,7 @@
 #include "firmware/hal/board_pins.h"
 #include "firmware/hal/display_timing.h"
 #include "firmware/hal/i2c_bus.h"
+#include "firmware/hal/psram_guard.h"
 #include "firmware/hal/rgb_scanout.h"
 #include "firmware/hal/rtc.h"
 #include "firmware/hal/st7701.h"
@@ -97,6 +98,10 @@ void report_hardware() {
     print_kv_str("overclocked", hal::sys_clock_hz() > 150000000u ? "YES (UNEXPECTED)" : "no");
     print_kv_u32("flash", board::kFlashBytes / (1024u * 1024u), "MB");
     print_kv_u32("sram total", board::kTotalSramBytes / 1024u, "KiB");
+    print_kv_str("psram footprint (GPIO47)",
+                 hal::psram_guard_applied()
+                     ? "driven high (deselected); PSRAM not used and not required"
+                     : "NOT DESELECTED");
 
     print_kv_u32("st7701 init commands", static_cast<std::uint32_t>(hal::st7701_command_count()),
                  "");
@@ -160,6 +165,8 @@ void report_display() {
     print_kv_u32("scanout bandwidth", timing::kScanoutBytesPerSecond / 1024u, "KiB/s");
     print_kv_u32("frames scanned out", hal::scanout_frame_count(), "");
     print_kv_u32("dma errors", hal::scanout_dma_errors(), "");
+    print_kv_u32("stall recoveries", hal::scanout_stall_recoveries(),
+                 "(non-zero is a finding)");
     print_kv_str("fifo underruns", hal::scanout_underruns_observable()
                                        ? "counted"
                                        : "UNAVAILABLE (no PIO underrun status bit)");
@@ -179,8 +186,8 @@ void report_memory() {
     print_kv_u32("heap region", static_cast<std::uint32_t>(hal::heap_total_bytes()), "bytes");
     print_kv_u32("heap used", static_cast<std::uint32_t>(hal::heap_used_bytes()), "bytes");
     print_kv_u32("heap free", static_cast<std::uint32_t>(hal::heap_free_bytes()), "bytes");
-    print_kv_u32("largest free block", static_cast<std::uint32_t>(hal::largest_free_block_bytes()),
-                 "bytes");
+    std::printf("%-28s %s\n", "largest free block",
+                "not probed - use `memory probe` (it raises the heap high water)");
     print_kv_u32("core0 stack size", static_cast<std::uint32_t>(hal::core0_stack_total_bytes()),
                  "bytes");
     if (hal::stack_painting_active()) {
@@ -329,6 +336,34 @@ void report_bench() {
     print_kv_str("fifo underruns", s.underruns_observable ? "counted" : "UNAVAILABLE");
 }
 
+// Explicit, opt-in heap probe.
+//
+// Kept out of the routine report because newlib's free() never returns address
+// space to the system: probing advances the heap break permanently, and every
+// later heap reading would reflect that. Printing the break before and after
+// makes the cost visible instead of silently corrupting the next measurement.
+void cmd_memory_probe() {
+    print_rule();
+    std::printf("HEAP PROBE\n");
+    print_rule();
+    std::printf("WARNING: this permanently raises the heap high-water mark, because\n");
+    std::printf("newlib's free() does not return address space to the system. Run it\n");
+    std::printf("AFTER recording heap figures for P09, not before.\n\n");
+
+    const std::uintptr_t before = hal::heap_break();
+    const std::size_t largest = hal::probe_largest_free_block_bytes();
+    const std::uintptr_t after = hal::heap_break();
+
+    print_kv_u32("largest free block", static_cast<std::uint32_t>(largest), "bytes");
+    std::printf("%-28s 0x%08lX\n", "heap break before",
+                static_cast<unsigned long>(before));
+    std::printf("%-28s 0x%08lX\n", "heap break after",
+                static_cast<unsigned long>(after));
+    print_kv_u32("heap break moved by", static_cast<std::uint32_t>(after - before), "bytes");
+    print_kv_u32("heap free now", static_cast<std::uint32_t>(hal::heap_free_bytes()), "bytes");
+    std::printf("\nReboot the board to restore the original heap state.\n");
+}
+
 void report_uptime() {
     char buf[32];
     hal::format_uptime(hal::uptime_us(), buf, sizeof buf);
@@ -355,6 +390,7 @@ void print_help() {
     std::printf("  sd status                   report microSD card state\n");
     std::printf("  sd test                     non-destructive storage test\n");
     std::printf("  memory                      memory instrumentation\n");
+    std::printf("  memory probe                largest allocatable block (PERTURBS the heap)\n");
     std::printf("  uptime                      operating time\n");
     std::printf("  report                      consolidated diagnostic report\n");
     print_rule();
@@ -370,6 +406,7 @@ void cmd_status() {
     print_kv_str("scanout", hal::scanout_running() ? "running" : "NOT RUNNING");
     print_kv_u32("panel frames", hal::scanout_frame_count(), "");
     print_kv_u32("dma errors", hal::scanout_dma_errors(), "");
+    print_kv_u32("stall recoveries", hal::scanout_stall_recoveries(), "");
     print_kv_str("current test", runner_current_name());
     print_kv_str("benchmark", bench_running() ? "running" : "idle");
     const hal::RtcStatus rtc = hal::rtc_read();
@@ -472,7 +509,16 @@ bool dispatch(const Tokens& t) {
         return true;
     }
     if (iequals(c0, "memory")) {
-        report_memory();
+        const char* c1 = t.arg(1);
+        if (c1 == nullptr) {
+            report_memory();
+            return true;
+        }
+        if (iequals(c1, "probe")) {
+            cmd_memory_probe();
+            return true;
+        }
+        std::printf("memory ERROR unknown subcommand '%s'; expected 'probe'\n", c1);
         return true;
     }
     if (iequals(c0, "uptime")) {

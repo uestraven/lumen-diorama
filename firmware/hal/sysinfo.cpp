@@ -72,10 +72,14 @@ std::size_t heap_free_bytes() {
     return total > used ? total - used : 0u;
 }
 
-std::size_t largest_free_block_bytes() {
-    // Binary search on malloc size. Allocating and freeing immediately is
-    // intrusive, which is why this is on-demand only and never called from the
-    // benchmark loop.
+std::uintptr_t heap_break() {
+    return reinterpret_cast<std::uintptr_t>(sbrk(0));
+}
+
+std::size_t probe_largest_free_block_bytes() {
+    // Binary search on malloc size. See the warning in the header: this
+    // permanently advances the heap break, because newlib's free() never
+    // returns address space to the system.
     std::size_t lo = 0;
     std::size_t hi = heap_total_bytes() + 1;
     while (lo + 1 < hi) {

@@ -46,6 +46,7 @@ Rgb565* g_framebuffer = nullptr;
 volatile std::uint32_t g_frame_count = 0;
 volatile std::uint32_t g_last_vblank_us = 0;
 volatile std::uint32_t g_dma_errors = 0;
+volatile std::uint32_t g_stall_recoveries = 0;
 VBlankCallback g_vblank_cb = nullptr;
 bool g_running = false;
 ScanoutResources g_resources;
@@ -64,16 +65,52 @@ void __no_inline_not_in_flash_func(dma_vblank_handler)() {
     }
     dma_channel_acknowledge_irq1(static_cast<uint>(chan));
 
-    // A bus error on this channel would mean the framebuffer address went bad;
-    // record it rather than silently restarting into the same fault.
-    if (dma_channel_hw_addr(static_cast<uint>(chan))->al1_ctrl &
-        (DMA_CH0_CTRL_TRIG_READ_ERROR_BITS | DMA_CH0_CTRL_TRIG_WRITE_ERROR_BITS)) {
+    // Bus error recovery.
+    //
+    // This is not optional bookkeeping. RP2350 datasheet 12.6.7.1: "the DMA
+    // refuses to restart the offending channel until its error status is
+    // cleared by writing 1 to the relevant error flag." Without the clear
+    // below, the re-arm at the end of this handler would silently do nothing
+    // and the display would stay frozen for good - with the firmware still
+    // happily counting frames.
+    //
+    // 12.6.7.2 gives the required order, which is followed exactly:
+    //   1. poll for BUSY low, so in-flight transfers have drained,
+    //   2. clear the error flags by writing 1 to EACH set flag (both READ and
+    //      WRITE can be set simultaneously and both must be cleared),
+    //   3. only then restart the channel.
+    //
+    // al1_ctrl is the non-triggering CTRL alias, so writing it cannot itself
+    // restart the channel; writing back the value just read clears exactly the
+    // error bits that were set and leaves every other field as it was.
+    //
+    // 12.6.7.1 also guarantees "bus errors always cause the channel's interrupt
+    // request to be asserted", so this handler is reached on an error and the
+    // recovery path can run at all.
+    constexpr std::uint32_t kErrBits =
+        DMA_CH0_CTRL_TRIG_READ_ERROR_BITS | DMA_CH0_CTRL_TRIG_WRITE_ERROR_BITS;
+    const std::uint32_t ctrl = dma_channel_hw_addr(static_cast<uint>(chan))->al1_ctrl;
+    if ((ctrl & kErrBits) != 0u) {
         g_dma_errors = g_dma_errors + 1;
+        // Bounded spin: the datasheet notes BUSY is normally already low by the
+        // time the handler runs, but that it can overlap. An unbounded wait in
+        // an interrupt handler would be worse than a missed frame, so give up
+        // after a short while and let the next completion try again.
+        for (int i = 0; i < 1000 && dma_channel_is_busy(static_cast<uint>(chan)); ++i) {
+            tight_loop_contents();
+        }
+        dma_channel_hw_addr(static_cast<uint>(chan))->al1_ctrl = ctrl;
     }
 
-    // Re-arm for the next frame. The read address is reset to the start of the
-    // framebuffer; the transfer count was latched when the channel was
-    // configured and is restored by dma_channel_set_read_addr(..., true).
+    // Re-arm for the next frame.
+    //
+    // The read address is reset to the start of the framebuffer. The transfer
+    // count does NOT need rewriting: RP2350 datasheet 12.6.2 - "Each time the
+    // channel starts a new transfer sequence, the most recent value written to
+    // TRANS_COUNT is copied to the live [counter]... If the channel is
+    // triggered multiple times without intervening writes to TRANS_COUNT, it
+    // performs the same number of transfers." dma_channel_set_read_addr with
+    // trigger=true writes READ_ADDR_TRIG (alias 3), which starts the channel.
     dma_channel_set_read_addr(static_cast<uint>(chan), g_framebuffer, true);
 
     g_frame_count = g_frame_count + 1;
@@ -190,7 +227,19 @@ ScanoutError scanout_start(Rgb565* framebuffer) {
     const int vsync_sm = pio_claim_unused_sm(kSyncPio, false);
     const int rgb_de_sm = pio_claim_unused_sm(kDataPio, false);
     const int rgb_sm = pio_claim_unused_sm(kDataPio, false);
+
+    // Release whatever was claimed, so a failure does not strand a state
+    // machine or a DMA channel that a later subsystem might need.
+    const auto release_all = [&](int dma_chan) {
+        if (hsync_sm >= 0) pio_sm_unclaim(kSyncPio, static_cast<uint>(hsync_sm));
+        if (vsync_sm >= 0) pio_sm_unclaim(kSyncPio, static_cast<uint>(vsync_sm));
+        if (rgb_de_sm >= 0) pio_sm_unclaim(kDataPio, static_cast<uint>(rgb_de_sm));
+        if (rgb_sm >= 0) pio_sm_unclaim(kDataPio, static_cast<uint>(rgb_sm));
+        if (dma_chan >= 0) dma_channel_unclaim(static_cast<uint>(dma_chan));
+    };
+
     if (hsync_sm < 0 || vsync_sm < 0 || rgb_de_sm < 0 || rgb_sm < 0) {
+        release_all(-1);
         return ScanoutError::kNoFreeStateMachine;
     }
 
@@ -201,6 +250,7 @@ ScanoutError scanout_start(Rgb565* framebuffer) {
     const int rgb_de_off = pio_add_program(kDataPio, &lumen_rgb_de_program);
     const int rgb_off = pio_add_program(kDataPio, &lumen_rgb_program);
     if (hsync_off < 0 || vsync_off < 0 || rgb_de_off < 0 || rgb_off < 0) {
+        release_all(-1);
         return ScanoutError::kPioProgramDidNotFit;
     }
 
@@ -208,11 +258,13 @@ ScanoutError scanout_start(Rgb565* framebuffer) {
         !init_vsync(static_cast<uint>(vsync_sm), static_cast<uint>(vsync_off)) ||
         !init_rgb_de(static_cast<uint>(rgb_de_sm), static_cast<uint>(rgb_de_off)) ||
         !init_rgb(static_cast<uint>(rgb_sm), static_cast<uint>(rgb_off))) {
+        release_all(-1);
         return ScanoutError::kStateMachineConfigRejected;
     }
 
     const int dma_chan = dma_claim_unused_channel(false);
     if (dma_chan < 0) {
+        release_all(-1);
         return ScanoutError::kNoFreeDmaChannel;
     }
 
@@ -286,6 +338,59 @@ std::uint32_t scanout_last_vblank_us() { return g_last_vblank_us; }
 
 std::uint32_t scanout_dma_errors() { return g_dma_errors; }
 
+bool scanout_health_check() {
+    if (!g_running) {
+        return false;
+    }
+    // A frame takes ~16.2 ms. Allow a generous multiple before concluding the
+    // scanout has stopped, so a long interrupt-disabled section or a slow
+    // console command cannot trigger a spurious "recovery".
+    constexpr std::uint32_t kStallTimeoutUs = 250000;  // ~15 frames
+
+    const std::uint32_t frames = g_frame_count;
+    const std::uint32_t now = time_us_32();
+
+    static std::uint32_t last_seen_frames = 0;
+    static std::uint32_t last_progress_us = 0;
+    static bool initialised = false;
+
+    if (!initialised) {
+        initialised = true;
+        last_seen_frames = frames;
+        last_progress_us = now;
+        return false;
+    }
+    if (frames != last_seen_frames) {
+        last_seen_frames = frames;
+        last_progress_us = now;
+        return false;
+    }
+    if ((now - last_progress_us) < kStallTimeoutUs) {
+        return false;
+    }
+
+    // The frame counter has not advanced for ~15 frame times. Apply the same
+    // documented recovery the interrupt handler uses, then restart.
+    const int chan = g_resources.dma_channel;
+    if (chan >= 0) {
+        constexpr std::uint32_t kErrBits =
+            DMA_CH0_CTRL_TRIG_READ_ERROR_BITS | DMA_CH0_CTRL_TRIG_WRITE_ERROR_BITS;
+        const std::uint32_t ctrl = dma_channel_hw_addr(static_cast<uint>(chan))->al1_ctrl;
+        if ((ctrl & kErrBits) != 0u) {
+            for (int i = 0; i < 1000 && dma_channel_is_busy(static_cast<uint>(chan)); ++i) {
+                tight_loop_contents();
+            }
+            dma_channel_hw_addr(static_cast<uint>(chan))->al1_ctrl = ctrl;
+        }
+        dma_channel_set_read_addr(static_cast<uint>(chan), g_framebuffer, true);
+    }
+    g_stall_recoveries = g_stall_recoveries + 1;
+    last_progress_us = now;
+    return true;
+}
+
+std::uint32_t scanout_stall_recoveries() { return g_stall_recoveries; }
+
 bool scanout_underruns_observable() {
     // The PIO has no TX-underrun status bit, and because the `rgb` program uses
     // a blocking `pull` an underrun stalls the state machine rather than
@@ -312,21 +417,33 @@ bool scanout_wait_vblank(std::uint32_t timeout_us) {
     return true;
 }
 
-int scanout_estimated_line() {
+std::uint32_t scanout_us_since_vblank() {
+    if (!g_running) {
+        return 0;
+    }
+    return time_us_32() - g_last_vblank_us;
+}
+
+int scanout_estimated_active_row() {
     if (!g_running) {
         return -1;
     }
-    const std::uint32_t since_us = time_us_32() - g_last_vblank_us;
-    // Vertical blanking comes first after the interrupt, then the active lines.
+    const std::uint32_t since_us = scanout_us_since_vblank();
+    // The interrupt fires at the start of the vertical front porch, so the
+    // frame begins with kVBlankLines of blanking and only then the active rows.
     const std::uint32_t line =
         static_cast<std::uint32_t>((static_cast<std::uint64_t>(since_us) * 1000u) /
                                    timing::kLinePeriodNs);
-    if (line >= static_cast<std::uint32_t>(timing::kVTotalLines)) {
-        // Either the interrupt has not fired recently or the timestamp wrapped;
-        // report the last line rather than an out-of-range value.
-        return timing::kVTotalLines - 1;
+    if (line < static_cast<std::uint32_t>(timing::kVBlankLines)) {
+        return -1;  // still in vertical blanking: there is no active row
     }
-    return static_cast<int>(line);
+    const std::uint32_t row = line - static_cast<std::uint32_t>(timing::kVBlankLines);
+    if (row >= static_cast<std::uint32_t>(timing::kActiveHeight)) {
+        // Either the interrupt is overdue or the caller is being asked at the
+        // very end of a frame; clamp rather than return an out-of-range row.
+        return timing::kActiveHeight - 1;
+    }
+    return static_cast<int>(row);
 }
 
 }  // namespace hal

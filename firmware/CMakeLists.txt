@@ -15,6 +15,7 @@ add_executable(lumen_m0_diagnostics
     diagnostics/runner.cpp
     hal/backlight.cpp
     hal/i2c_bus.cpp
+    hal/psram_guard.cpp
     hal/rgb_scanout.cpp
     hal/rtc.cpp
     hal/st7701.cpp

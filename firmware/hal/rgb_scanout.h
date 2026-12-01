@@ -39,9 +39,14 @@ const char* scanout_error_name(ScanoutError e);
 // Start continuous scanout from `framebuffer`, which must hold
 // timing::kPixelsPerFrame RGB565 pixels and must remain valid forever.
 //
-// Returns kOk on success. On failure nothing is left running and no GPIO has
-// been reassigned, so the caller can report the fault over serial and still
-// run the non-display diagnostics.
+// Returns kOk on success. On failure, no state machine is left RUNNING and any
+// claimed state machine or DMA channel is released - but GPIOs that had already
+// been switched to their PIO function are left that way, because a failure late
+// in the sequence happens after pio_gpio_init() has run on some display pins.
+// Those pins are then driven low by an idle state machine rather than floating,
+// which is harmless and better than leaving the panel's control lines undriven.
+// The caller can report the fault over serial and still run every non-display
+// diagnostic.
 ScanoutError scanout_start(Rgb565* framebuffer);
 
 bool scanout_running();
@@ -63,6 +68,24 @@ std::uint32_t scanout_last_vblank_us();
 // inferred rather than counted (see scanout_underruns_observable()).
 std::uint32_t scanout_dma_errors();
 bool scanout_underruns_observable();
+
+// Detect and recover from a stalled scanout. Call periodically from the main
+// loop; it is cheap and does nothing in the normal case.
+//
+// Why this exists: a DMA bus error halts the channel, and the channel cannot be
+// restarted until its error flag is cleared (RP2350 datasheet 12.6.7.1). The
+// completion interrupt normally does that, but if recovery there ever fails the
+// channel stays halted, no further interrupt is raised, and the display is dead
+// permanently - while the rest of the firmware carries on reporting health. For
+// an ornament intended to run unattended for weeks, a failure mode with no
+// recovery and no report is not acceptable.
+//
+// Returns true if a stall was detected and a restart was attempted.
+bool scanout_health_check();
+
+// Number of stall recoveries attempted since boot. Non-zero is a finding worth
+// reporting even if the display looks fine afterwards.
+std::uint32_t scanout_stall_recoveries();
 
 // Which hardware the driver claimed, for the `info` report.
 struct ScanoutResources {
@@ -88,10 +111,20 @@ const ScanoutResources& scanout_resources();
 // scanout DMA to wrap", which this does.
 bool scanout_wait_vblank(std::uint32_t timeout_us);
 
-// Estimated scanline the panel is currently displaying, 0..kVTotalLines-1, from
-// the time since the last vertical blanking interrupt. Used by the renderer to
-// draw behind the beam. Returns -1 if scanout is not running.
-int scanout_estimated_line();
+// Microseconds since the last vertical-blanking interrupt. The raw quantity the
+// two helpers below are derived from.
+std::uint32_t scanout_us_since_vblank();
+
+// Estimated ACTIVE row the panel is currently displaying, 0..479.
+//
+// Returns -1 while the panel is in vertical blanking, and -1 if scanout is not
+// running. The distinction matters: the scanout interrupt fires at the START of
+// vertical blanking, so for the first ~925 us of every frame there is no active
+// row, and a function that returned 0 there would tell a renderer the beam was
+// at the top of the screen when it was not yet drawing at all.
+//
+// This is the primitive a future renderer uses to draw behind the beam.
+int scanout_estimated_active_row();
 
 }  // namespace hal
 }  // namespace lumen
