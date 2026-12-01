@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# Project LUMEN - assemble the release artifacts the owner needs.
+#
+# Collects the firmware image, debugging artifacts, size report, memory budget
+# and build metadata into dist/, with SHA-256 checksums for everything.
+#
+# Everything in dist/ is reproducible build output and is NOT committed; see
+# .gitignore. The checksum file is committed so a rebuild can be compared.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/lumen_env.sh
+source "$SCRIPT_DIR/lumen_env.sh"
+
+OUT="$LUMEN_FIRMWARE_OUT"
+ELF="$OUT/lumen_m0_diagnostics.elf"
+UF2="$OUT/lumen-m0.uf2"
+
+if [[ ! -f "$UF2" ]]; then
+    echo "error: no firmware at $UF2; run scripts/build_firmware.sh" >&2
+    exit 1
+fi
+
+rm -rf "$LUMEN_DIST"
+mkdir -p "$LUMEN_DIST"
+
+printf '==> Collecting artifacts into %s\n' "$LUMEN_DIST"
+cp "$UF2" "$LUMEN_DIST/lumen-m0.uf2"
+cp "$ELF" "$LUMEN_DIST/lumen_m0_diagnostics.elf"
+cp "$ELF.map" "$LUMEN_DIST/lumen_m0_diagnostics.map"
+[[ -f "$OUT/lumen_m0_diagnostics.bin" ]] && cp "$OUT/lumen_m0_diagnostics.bin" "$LUMEN_DIST/"
+[[ -f "$OUT/lumen_m0_diagnostics.hex" ]] && cp "$OUT/lumen_m0_diagnostics.hex" "$LUMEN_DIST/"
+[[ -f "$OUT/lumen_m0_diagnostics.dis" ]] && cp "$OUT/lumen_m0_diagnostics.dis" "$LUMEN_DIST/"
+
+printf '==> Generating size report\n'
+"$SCRIPT_DIR/report_size.sh" > "$LUMEN_DIST/SIZE_REPORT.txt" 2>&1
+
+printf '==> Generating memory budget (text and JSON)\n'
+python3 -I "$SCRIPT_DIR/check_memory.py" --elf "$ELF" > "$LUMEN_DIST/MEMORY_BUDGET.txt" 2>&1 || true
+python3 -I "$SCRIPT_DIR/check_memory.py" --elf "$ELF" --json > "$LUMEN_DIST/memory_budget.json" 2>&1 || true
+
+printf '==> Recording build metadata\n'
+{
+    echo "LUMEN M0 diagnostic firmware - build metadata"
+    echo "============================================="
+    echo
+    echo "Generated:            $(date -u '+%Y-%m-%dT%H:%M:%SZ') (packaging time, not build time)"
+    echo
+    echo "Source"
+    echo "------"
+    echo "git commit:           $(git -C "$LUMEN_ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
+    echo "git branch:           $(git -C "$LUMEN_ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
+    if [[ -n "$(git -C "$LUMEN_ROOT" status --porcelain 2>/dev/null)" ]]; then
+        echo "working tree:         DIRTY - this artifact does not correspond to a commit"
+        echo
+        echo "uncommitted changes:"
+        git -C "$LUMEN_ROOT" status --porcelain | sed 's/^/  /'
+    else
+        echo "working tree:         clean"
+    fi
+    echo
+    echo "Toolchain"
+    echo "---------"
+    echo "arm-none-eabi-gcc:    $("$PICO_TOOLCHAIN_PATH/bin/arm-none-eabi-gcc" --version | head -1)"
+    echo "arm-none-eabi-ld:     $("$PICO_TOOLCHAIN_PATH/bin/arm-none-eabi-ld" --version | head -1)"
+    echo "cmake:                $(cmake --version | head -1)"
+    echo "ninja:                $(ninja --version 2>/dev/null || echo absent)"
+    echo "python3:              $(python3 --version 2>&1)"
+    echo
+    echo "Pico SDK"
+    echo "--------"
+    echo "path:                 $PICO_SDK_PATH"
+    echo "tag:                  $(git -C "$PICO_SDK_PATH" describe --tags --always 2>/dev/null || echo unknown)"
+    echo "commit:               $(git -C "$PICO_SDK_PATH" rev-parse HEAD 2>/dev/null || echo unknown)"
+    echo "tinyusb commit:       $(git -C "$PICO_SDK_PATH/lib/tinyusb" rev-parse HEAD 2>/dev/null || echo unknown)"
+    echo
+    echo "Build configuration"
+    echo "-------------------"
+    echo "board header:         firmware/boards/lumen_rp2350_lcd_4.h"
+    echo "platform:             rp2350-arm-s (Cortex-M33, secure)"
+    echo "target:               lumen_m0_diagnostics"
+    echo "system clock:         150 MHz (SDK default; NOT overclocked)"
+    echo
+    echo "Host"
+    echo "----"
+    echo "uname:                $(uname -srm)"
+    if [[ -r /etc/os-release ]]; then
+        echo "distribution:         $(. /etc/os-release && echo "$PRETTY_NAME")"
+    fi
+    echo "glibc:                $(ldd --version 2>/dev/null | head -1 | grep -oE '[0-9]+\.[0-9]+$' || echo unknown)"
+} > "$LUMEN_DIST/BUILD_METADATA.txt"
+
+printf '==> Computing checksums\n'
+(cd "$LUMEN_DIST" && sha256sum -- * > SHA256SUMS.txt 2>/dev/null || true)
+# Remove the self-reference the glob picked up.
+(cd "$LUMEN_DIST" && grep -v 'SHA256SUMS.txt' SHA256SUMS.txt > SHA256SUMS.tmp && mv SHA256SUMS.tmp SHA256SUMS.txt)
+
+printf '\n==> Release package\n'
+ls -la "$LUMEN_DIST"
+printf '\nSHA-256 of the artifact the owner flashes:\n'
+grep 'lumen-m0.uf2' "$LUMEN_DIST/SHA256SUMS.txt" | sed 's/^/  /'
+printf '\nTo verify after copying elsewhere:\n'
+printf '  cd dist && sha256sum -c SHA256SUMS.txt\n\n'
