@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: MIT
+// Project LUMEN - M0 diagnostic firmware entry point.
+//
+// Boot order matters and is not arbitrary:
+//
+//   1. Paint the stack, before anything has had a chance to use it deeply, so
+//      the high-water measurement covers the whole run.
+//   2. Bring up stdio (USB CDC). Non-blocking: we never wait for a host.
+//   3. Clear the framebuffer BEFORE scanout starts, so the panel's first frame
+//      is a known colour rather than uninitialised SRAM.
+//   4. Configure the panel over its slow SPI link, then start scanout. The
+//      ST7701S ignores RGB data until Display On has been issued.
+//   5. Everything else is optional: a failure in the RTC, the I2C bus or the SD
+//      card is reported and the display diagnostics continue regardless.
+//
+// There is no touchscreen initialisation anywhere in this firmware, and nothing
+// in the boot path can block on one. See docs/milestones/M0.md, "Non-touch
+// compatibility".
+#include <cstdio>
+
+#include "pico/stdlib.h"
+#include "pico/time.h"
+
+#include "lumen/color.h"
+#include "lumen/patterns.h"
+
+#include "firmware/diagnostics/bench.h"
+#include "firmware/diagnostics/console.h"
+#include "firmware/diagnostics/runner.h"
+#include "firmware/hal/backlight.h"
+#include "firmware/hal/display_timing.h"
+#include "firmware/hal/i2c_bus.h"
+#include "firmware/hal/rgb_scanout.h"
+#include "firmware/hal/rtc.h"
+#include "firmware/hal/st7701.h"
+#include "firmware/hal/sysinfo.h"
+#include "firmware/renderer/framebuffer.h"
+#include "firmware/storage/sd_card.h"
+
+namespace {
+
+using namespace lumen;
+
+// Recorded at boot so `info` can report how start-up went even if the terminal
+// was attached minutes later.
+hal::ScanoutError g_scanout_result = hal::ScanoutError::kOk;
+int g_st7701_commands = 0;
+
+// The render loop runs as fast as it can but paces the scene clock to a fixed
+// step, so that scene motion is consistent whether the board manages 8 FPS or
+// 40. The measured rate is reported separately and is not affected by this.
+constexpr std::uint32_t kSceneStepMs = 50;
+
+}  // namespace
+
+int main() {
+    // 1. Stack instrumentation first.
+    hal::stack_paint();
+
+    // 2. USB CDC. stdio_init_all() returns immediately; no host required.
+    stdio_init_all();
+
+    // 3. A known framebuffer before any pixel can be scanned out.
+    fb::clear(kBlack);
+
+    // 4. Panel configuration, then scanout.
+    g_st7701_commands = hal::st7701_configure();
+    hal::backlight_init(patterns::kOperatingBrightnessPercent);
+    g_scanout_result = hal::scanout_start(fb::pixels());
+
+    // 5. Optional peripherals. Each failure is recorded, none is fatal.
+    hal::i2c_bus_init();
+    hal::rtc_configure();
+    sd::init_bus();
+
+    diag::bench_init();
+    diag::runner_init();
+    diag::console_init();
+    diag::console_banner();
+
+    if (g_scanout_result != hal::ScanoutError::kOk) {
+        std::printf("FATAL display scanout failed to start: %s\n",
+                    hal::scanout_error_name(g_scanout_result));
+        std::printf("The non-display diagnostics below still work. The panel will stay dark.\n");
+    } else {
+        std::printf("display scanout started: %d x %d, %lu Hz nominal, %d init commands\n",
+                    timing::kActiveWidth, timing::kActiveHeight,
+                    static_cast<unsigned long>(timing::kRefreshMilliHz / 1000u),
+                    g_st7701_commands);
+    }
+    std::printf("\n");
+
+    std::uint32_t last_us = time_us_32();
+
+    // Sub-millisecond remainder, carried between iterations.
+    //
+    // This matters more than it looks. On a static test such as D01 the loop
+    // body is only a few microseconds long, so `delta_us / 1000` is 0 almost
+    // every time. Rounding that up to 1 ms - the obvious thing to write - would
+    // advance the sequencer by a millisecond every few microseconds, running the
+    // test schedule roughly 300x too fast and making every pattern flash past
+    // before the owner could photograph it. Accumulating the remainder instead
+    // keeps the sequencer on real time regardless of how fast the loop spins.
+    std::uint32_t carry_us = 0;
+
+    while (true) {
+        const std::uint32_t now_us = time_us_32();
+        // Unsigned subtraction is correct across the 32-bit wrap for intervals
+        // shorter than ~71 minutes, which a single loop iteration always is.
+        const std::uint32_t delta_us = (now_us - last_us) + carry_us;
+        last_us = now_us;
+        const std::uint32_t delta_ms = delta_us / 1000u;
+        carry_us = delta_us % 1000u;
+
+        // Display diagnostics first: they are the thing that must keep running.
+        // A zero-millisecond tick is valid and cheap: the sequencer still
+        // redraws animated tests, and does nothing for static ones.
+        diag::runner_tick(delta_ms);
+
+        // D06 is stepped by runner_tick, which records benchmark statistics
+        // when the benchmark is running. Nothing extra to do here; stepping the
+        // scene a second time would double-count frames.
+        (void)kSceneStepMs;
+
+        diag::console_poll();
+        diag::console_periodic(to_ms_since_boot(get_absolute_time()));
+    }
+}

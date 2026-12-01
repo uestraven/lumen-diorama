@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: MIT
+// Project LUMEN - generated build metadata. DO NOT EDIT.
+//
+// Generated from firmware/lumen_build_info.h.in by CMake at configure time.
+// The firmware prints these over USB serial so that a diagnostic log the owner
+// sends back can be tied to an exact commit, SDK version and compiler.
+//
+// Deliberately no wall-clock timestamp: it would make every rebuild produce a
+// different binary and defeat scripts/verify_reproducible.sh.
+#ifndef LUMEN_BUILD_INFO_H
+#define LUMEN_BUILD_INFO_H
+
+#define LUMEN_FIRMWARE_NAME "@LUMEN_FIRMWARE_NAME@"
+#define LUMEN_FIRMWARE_VERSION "@PROJECT_VERSION@"
+#define LUMEN_GIT_COMMIT_STR "@LUMEN_GIT_COMMIT@"
+#define LUMEN_GIT_BRANCH_STR "@LUMEN_GIT_BRANCH@"
+#define LUMEN_GIT_DIRTY_STR "@LUMEN_GIT_DIRTY@"
+#define LUMEN_PICO_SDK_VERSION_STR "@PICO_SDK_VERSION_STRING@"
+#define LUMEN_COMPILER_STR "@CMAKE_CXX_COMPILER_ID@ @CMAKE_CXX_COMPILER_VERSION@"
+#define LUMEN_BUILD_TYPE_STR "@CMAKE_BUILD_TYPE@"
+#define LUMEN_PICO_BOARD_STR "@PICO_BOARD@"
+#define LUMEN_PICO_PLATFORM_STR "@PICO_PLATFORM@"
+
+#endif  // LUMEN_BUILD_INFO_H

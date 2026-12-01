@@ -1,0 +1,204 @@
+;
+; Project LUMEN - RGB scanout for the Waveshare RP2350-LCD-4.
+;
+; SPDX-License-Identifier: BSD-3-Clause
+;
+; Derived from Waveshare's pio_rgb.pio, shipped in the RP2350-Touch-LCD-4 demo
+; package under BSD-3-Clause. See docs/hardware/SOURCES.md for the exact
+; download, date and checksum.
+;
+; Changes from the original:
+;   * Chinese-only comments translated and expanded.
+;   * Timing constants given names that match firmware/hal/display_timing.h.
+;   * No functional change to the instruction sequences. The generated timing is
+;     bit-for-bit identical to the vendor driver, which is deliberate: this is
+;     the one part of the system we cannot test without hardware, so it stays as
+;     close as possible to the implementation known to work on this panel.
+;
+; HOW THIS WORKS
+;
+; The ST7701S is driven over a parallel RGB interface, which has no frame memory
+; on the controller side: the host must supply pixels continuously, forever, in
+; time with a clock the host also generates. The RP2350 has no RGB/DPI
+; peripheral, and its HSTX block is wired to GPIO12..19 on this board (SDIO and
+; the LCD's SPI configuration pins), not to the LCD data bus on GPIO24..39, so
+; HSTX cannot be used. Four PIO state machines synthesise the interface instead:
+;
+;   pio1 sm A  `hsync`   generates HSYNC and PCLK, and raises IRQ 2 once a line.
+;   pio1 sm B  `vsync`   counts lines via IRQ 2 and generates VSYNC.
+;   pio2 sm C  `rgb_de`  watches VSYNC/HSYNC/PCLK and generates DE.
+;   pio2 sm D  `rgb`     shifts 16-bit pixels out while DE is high.
+;
+; Only `rgb` has a FIFO fed by DMA; the other three are primed once with a
+; dimension and then run autonomously. The split across two PIO blocks is
+; required: all four state machines need GPIOs above 31, so both blocks have
+; their GPIO base set to 16, and a single block only has four state machines
+; which would leave none spare.
+;
+; Pin numbering: both PIO blocks use a GPIO base of 16, so the `wait ... pin N`
+; indices below are relative to GPIO16:
+;   pin 4 = GPIO20 = DE, pin 5 = GPIO21 = VSYNC,
+;   pin 6 = GPIO22 = HSYNC, pin 7 = GPIO23 = PCLK.
+;
+
+; ---------------------------------------------------------------------------
+; vsync: vertical timing.
+;
+; Side-set drives VSYNC (GPIO21). Each `wait 1 irq 2` consumes one line pulse
+; from the hsync state machine, so this program counts lines, not clocks.
+; A `set x, T` / `jmp x--` loop runs T+1 times.
+; ---------------------------------------------------------------------------
+.program lumen_vsync
+.side_set 1 opt
+.define public VSYNC_FRONT_PORCH_T 7   ; 8 lines
+.define public VSYNC_PULSE_T       2   ; 3 lines
+.define public VSYNC_BACK_PORCH_T  17  ; 18 lines
+
+    pull block side 1          ; TX FIFO supplies (active_height - 1)
+
+.wrap_target
+
+    set x, VSYNC_FRONT_PORCH_T side 1
+front_porch:
+    wait 1 irq 2 side 1
+    jmp x-- front_porch side 1
+
+    set x, VSYNC_PULSE_T side 0
+sync_pulse:
+    wait 1 irq 2 side 0
+    jmp x-- sync_pulse side 0
+
+    set x, VSYNC_BACK_PORCH_T side 1
+back_porch:
+    wait 1 irq 2 side 1
+    jmp x-- back_porch side 1
+
+    mov x, osr side 1          ; reload the active line count, non-destructively
+    irq set 1 side 1           ; start-of-frame marker (unused, kept for parity)
+
+active:
+    wait 1 irq 2 side 1
+    jmp x--, active side 1
+.wrap
+
+
+; ---------------------------------------------------------------------------
+; hsync: horizontal timing and the pixel clock.
+;
+; Side-set drives two pins: bit 0 = HSYNC (GPIO22), bit 1 = PCLK (GPIO23).
+; Every two-instruction loop iteration toggles PCLK low then high, producing
+; exactly one pixel clock period per iteration. The state machine therefore runs
+; at twice the pixel clock.
+;
+; The five single-cycle instructions between the loops (`set x`, `irq set`,
+; `mov x, y`) add five state-machine cycles per line. display_timing.h accounts
+; for them when computing the refresh rate.
+; ---------------------------------------------------------------------------
+.program lumen_hsync
+.side_set 2 opt
+.define public HSYNC_FRONT_PORCH_T 9   ; 10 pixel clocks
+.define public HSYNC_PULSE_T       7   ; 8
+.define public HSYNC_BACK_PORCH_T  9   ; 10
+
+    pull block                 ; TX FIFO supplies (active_width - 1)
+    mov y, osr
+
+.wrap_target
+
+    set x, HSYNC_FRONT_PORCH_T side 0b11
+front_porch:
+    nop side 0b01
+    jmp x-- front_porch side 0b11
+
+    irq set 2 side 0b01        ; one pulse per line, consumed by vsync
+    set x, HSYNC_PULSE_T side 0b10
+sync_pulse:
+    nop side 0b00
+    jmp x-- sync_pulse side 0b10
+
+    set x, HSYNC_BACK_PORCH_T side 0b01
+back_porch:
+    nop side 0b11
+    jmp x-- back_porch side 0b01
+
+    mov x, y side 0b11
+active:
+    nop side 0b01
+    jmp x--, active side 0b11
+.wrap
+
+
+; ---------------------------------------------------------------------------
+; rgb: pixel output.
+;
+; One FIFO entry per pixel. `out pins, 16` places the low 16 bits of the OSR on
+; GPIO24..39, which is exactly an RGB565 half-word in panel bit order, so no
+; byte or channel shuffling is needed anywhere in the renderer.
+;
+; The DMA writes 16-bit values into the 32-bit TX FIFO register; the PIO places
+; them in the low half-word, which is what `out pins, 16` consumes.
+;
+; `wait 1 pin 4` at the top of each line holds the state machine until DE is
+; asserted, which is what keeps the pixel stream aligned to the active window
+; even if the DMA is re-armed during blanking.
+; ---------------------------------------------------------------------------
+.program lumen_rgb
+
+    pull block                 ; TX FIFO supplies (active_width - 1)
+    mov y, osr
+
+.wrap_target
+    mov x, y side 0            ; pixels remaining on this line
+    wait 1 pin 4               ; wait for DE to go high
+colour_out:
+    pull block
+    wait 0 pin 7               ; PCLK low
+    out pins, 16
+    wait 1 pin 7               ; PCLK high: the panel samples here
+    jmp x--, colour_out
+    irq set 0                  ; tell rgb_de the line is complete
+.wrap
+
+
+; ---------------------------------------------------------------------------
+; rgb_de: data enable.
+;
+; Side-set drives DE (GPIO20). This program does not generate timing of its own;
+; it follows VSYNC, HSYNC and PCLK as inputs and raises DE for exactly the
+; active window of each line. Doing it in a separate state machine, rather than
+; folding DE into the hsync program, is what lets DE be aligned to the pixel
+; clock edge the panel samples on.
+; ---------------------------------------------------------------------------
+.program lumen_rgb_de
+.side_set 1 opt
+.define public DE_VSYNC_BACK_PORCH_T 17  ; 18 lines, matches lumen_vsync
+.define public DE_HSYNC_BACK_PORCH_T 9   ; 10 pixel clocks, matches lumen_hsync
+
+    pull block side 0          ; TX FIFO supplies (active_height - 1)
+
+.wrap_target
+    mov y, osr side 0          ; active lines remaining this frame
+    set x, DE_VSYNC_BACK_PORCH_T side 0
+
+    wait 0 pin 5 side 0        ; resynchronise to the VSYNC pulse
+    wait 1 pin 5 side 0
+
+v_back_porch:
+    wait 0 pin 6 side 0        ; count HSYNC pulses through the vertical back porch
+    wait 1 pin 6 side 0
+    jmp x--, v_back_porch side 0
+
+active:
+    wait 0 pin 6 side 0        ; start of a line
+    wait 1 pin 6 side 0
+    set x, DE_HSYNC_BACK_PORCH_T side 0
+h_back_porch:
+    wait 0 pin 7 side 0        ; count pixel clocks through the horizontal back porch
+    wait 1 pin 7 side 0
+    jmp x-- h_back_porch side 0
+
+    wait 1 pin 7 side 0
+
+    wait 1 irq 0 side 1        ; DE high for as long as `rgb` is shifting a line
+    jmp y--, active side 0     ; DE low again
+.wrap

@@ -1,0 +1,725 @@
+// SPDX-License-Identifier: MIT
+#include "firmware/diagnostics/console.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+#include "pico/stdio.h"
+#include "pico/stdio_usb.h"
+#include "pico/stdlib.h"
+
+#include "lumen/calendar.h"
+#include "lumen/command.h"
+#include "lumen/diag_assets.h"
+#include "lumen/diag_sequence.h"
+#include "lumen/patterns.h"
+#include "lumen/storage.h"
+
+#include "firmware/diagnostics/bench.h"
+#include "firmware/diagnostics/runner.h"
+#include "firmware/hal/backlight.h"
+#include "firmware/hal/board_pins.h"
+#include "firmware/hal/display_timing.h"
+#include "firmware/hal/i2c_bus.h"
+#include "firmware/hal/rgb_scanout.h"
+#include "firmware/hal/rtc.h"
+#include "firmware/hal/st7701.h"
+#include "firmware/hal/sysinfo.h"
+#include "firmware/lumen_build_info.h"
+#include "firmware/renderer/framebuffer.h"
+#include "firmware/storage/sd_backend.h"
+#include "firmware/storage/sd_card.h"
+
+namespace lumen {
+namespace diag {
+namespace {
+
+LineReader g_reader;
+bool g_was_connected = false;
+std::uint32_t g_last_heartbeat_ms = 0;
+std::uint32_t g_last_clock_report_ms = 0;
+
+constexpr std::uint32_t kHeartbeatIntervalMs = 5000;
+constexpr std::uint32_t kClockReportIntervalMs = 30000;
+
+// The storage test needs 2 x kPayloadBytes of scratch (4 KiB). That is NOT a
+// static array: the read/write test is deferred in M0, and reserving 4 KiB of a
+// 44 KiB remaining-SRAM budget for a feature that cannot run would be wasteful.
+// It is allocated from the heap at the point of use instead, and the test
+// reports a clean failure if the allocation does not succeed. It cannot live on
+// the stack either: the core 0 stack is only 4 KiB in total.
+
+// Print a centi-unit fixed-point value as "NN.NN".
+void print_centi(const char* label, std::uint32_t centi, const char* unit) {
+    std::printf("%-28s %lu.%02lu %s\n", label, static_cast<unsigned long>(centi / 100),
+                static_cast<unsigned long>(centi % 100), unit);
+}
+
+void print_kv_u32(const char* label, std::uint32_t v, const char* unit) {
+    std::printf("%-28s %lu %s\n", label, static_cast<unsigned long>(v), unit);
+}
+
+void print_kv_str(const char* label, const char* v) { std::printf("%-28s %s\n", label, v); }
+
+void print_rule() {
+    std::printf("------------------------------------------------------------\n");
+}
+
+// --- individual report sections -----------------------------------------
+
+void report_firmware() {
+    print_rule();
+    std::printf("LUMEN M0 DIAGNOSTICS\n");
+    print_rule();
+    print_kv_str("firmware", LUMEN_FIRMWARE_NAME " " LUMEN_FIRMWARE_VERSION);
+    print_kv_str("git commit", LUMEN_GIT_COMMIT_STR);
+    print_kv_str("git branch", LUMEN_GIT_BRANCH_STR);
+    print_kv_str("git tree", LUMEN_GIT_DIRTY_STR);
+    print_kv_str("pico sdk", LUMEN_PICO_SDK_VERSION_STR);
+    print_kv_str("compiler", LUMEN_COMPILER_STR);
+    print_kv_str("build type", LUMEN_BUILD_TYPE_STR);
+    print_kv_str("board header", LUMEN_PICO_BOARD_STR);
+    print_kv_str("platform", LUMEN_PICO_PLATFORM_STR);
+}
+
+void report_hardware() {
+    print_rule();
+    std::printf("HARDWARE\n");
+    print_rule();
+    char idbuf[24] = {};
+    hal::board_id_hex(idbuf, sizeof idbuf);
+    print_kv_str("board unique id", idbuf);
+    print_kv_u32("chip revision", hal::chip_revision(), "");
+    print_kv_u32("sys clock", hal::sys_clock_hz() / 1000000u, "MHz");
+    print_kv_u32("peri clock", hal::peri_clock_hz() / 1000000u, "MHz");
+    print_kv_u32("usb clock", hal::usb_clock_hz() / 1000000u, "MHz");
+    print_kv_str("overclocked", hal::sys_clock_hz() > 150000000u ? "YES (UNEXPECTED)" : "no");
+    print_kv_u32("flash", board::kFlashBytes / (1024u * 1024u), "MB");
+    print_kv_u32("sram total", board::kTotalSramBytes / 1024u, "KiB");
+
+    print_kv_u32("st7701 init commands", static_cast<std::uint32_t>(hal::st7701_command_count()),
+                 "");
+    std::printf("%-28s 0x%02X (RGB666 input, 16 of 18 lines wired = RGB565)\n",
+                "st7701 colmod", static_cast<unsigned>(hal::kColmod));
+
+    print_kv_str("backlight control",
+                 hal::backlight_available() ? "available (PWM)" : "UNAVAILABLE");
+    if (hal::backlight_available()) {
+        print_kv_u32("backlight brightness", static_cast<std::uint32_t>(hal::backlight_get()),
+                     "%");
+        std::printf("%-28s slice %d channel %d (polarity UNVERIFIED, see P15)\n",
+                    "backlight pwm", hal::backlight_pwm_slice(), hal::backlight_pwm_channel());
+    }
+
+    // I2C inventory. A missing RTC or an unexpected device is exactly the kind
+    // of thing the owner needs to see.
+    std::uint8_t addrs[16] = {};
+    const int n = hal::i2c_scan(addrs, 16);
+    std::printf("%-28s %d device(s):", "i2c1 scan", n);
+    for (int i = 0; i < n && i < 16; ++i) {
+        std::printf(" 0x%02X", static_cast<unsigned>(addrs[i]));
+    }
+    std::printf("\n");
+    print_kv_str("i2c 0x51 (rtc)", hal::i2c_device_present(board::kRtcAddress) ? "present"
+                                                                              : "ABSENT");
+    print_kv_str("i2c 0x6A/0x6B (imu)",
+                 (hal::i2c_device_present(board::kImuAddressL) ||
+                  hal::i2c_device_present(board::kImuAddressH))
+                     ? "present"
+                     : "absent");
+    print_kv_str("i2c 0x5D (touch)",
+                 hal::i2c_device_present(board::kTouchAddress)
+                     ? "PRESENT - this looks like the TOUCH variant"
+                     : "absent (expected: non-touch board)");
+}
+
+void report_display() {
+    print_rule();
+    std::printf("DISPLAY SCANOUT\n");
+    print_rule();
+    print_kv_str("scanout", hal::scanout_running() ? "running" : "NOT RUNNING");
+    const hal::ScanoutResources& r = hal::scanout_resources();
+    std::printf("%-28s pio%d sm%d (hsync) sm%d (vsync)\n", "sync state machines",
+                r.sync_pio_index, r.hsync_sm, r.vsync_sm);
+    std::printf("%-28s pio%d sm%d (rgb) sm%d (de)\n", "data state machines",
+                r.data_pio_index, r.rgb_sm, r.rgb_de_sm);
+    print_kv_u32("pio gpio base", r.gpio_base, "");
+    print_kv_u32("pio instr (sync blk)", r.pio_instructions_used_sync, "of 32");
+    print_kv_u32("pio instr (data blk)", r.pio_instructions_used_data, "of 32");
+    print_kv_u32("dma channel", static_cast<std::uint32_t>(r.dma_channel), "");
+    print_kv_u32("dma transfers/frame", timing::kPixelsPerFrame, "x 16-bit");
+    print_kv_u32("pixel clock", timing::kPixelClockHz / 1000000u, "MHz");
+    std::printf("%-28s %d x %d active, %d x %d total\n", "timing", timing::kActiveWidth,
+                timing::kActiveHeight, timing::kHTotalPixels, timing::kVTotalLines);
+    std::printf("%-28s hfp %d hsw %d hbp %d / vfp %d vsw %d vbp %d\n", "porches",
+                timing::kHFrontPorch, timing::kHSyncWidth, timing::kHBackPorch,
+                timing::kVFrontPorch, timing::kVSyncWidth, timing::kVBackPorch);
+    print_centi("nominal refresh", timing::kRefreshMilliHz / 10u, "Hz (computed)");
+    print_kv_u32("vblank window", timing::kVBlankMicros, "us");
+    print_kv_u32("scanout bandwidth", timing::kScanoutBytesPerSecond / 1024u, "KiB/s");
+    print_kv_u32("frames scanned out", hal::scanout_frame_count(), "");
+    print_kv_u32("dma errors", hal::scanout_dma_errors(), "");
+    print_kv_str("fifo underruns", hal::scanout_underruns_observable()
+                                       ? "counted"
+                                       : "UNAVAILABLE (no PIO underrun status bit)");
+}
+
+void report_memory() {
+    print_rule();
+    std::printf("MEMORY\n");
+    print_rule();
+    std::printf("%-28s 0x%08lX\n", "ram base", static_cast<unsigned long>(hal::ram_start()));
+    std::printf("%-28s 0x%08lX\n", "ram end", static_cast<unsigned long>(hal::ram_end()));
+    std::printf("%-28s 0x%08lX\n", "framebuffer base",
+                static_cast<unsigned long>(fb::base_address()));
+    print_kv_u32("framebuffer", static_cast<std::uint32_t>(fb::kByteCount) / 1024u, "KiB");
+    print_kv_u32("static (.data+.bss)", static_cast<std::uint32_t>(hal::static_used_bytes()),
+                 "bytes");
+    print_kv_u32("heap region", static_cast<std::uint32_t>(hal::heap_total_bytes()), "bytes");
+    print_kv_u32("heap used", static_cast<std::uint32_t>(hal::heap_used_bytes()), "bytes");
+    print_kv_u32("heap free", static_cast<std::uint32_t>(hal::heap_free_bytes()), "bytes");
+    print_kv_u32("largest free block", static_cast<std::uint32_t>(hal::largest_free_block_bytes()),
+                 "bytes");
+    print_kv_u32("core0 stack size", static_cast<std::uint32_t>(hal::core0_stack_total_bytes()),
+                 "bytes");
+    if (hal::stack_painting_active()) {
+        print_kv_u32("core0 stack high water",
+                     static_cast<std::uint32_t>(hal::core0_stack_used_bytes()),
+                     "bytes (lower bound)");
+    } else {
+        print_kv_str("core0 stack high water", "UNAVAILABLE (paint not applied)");
+    }
+    print_kv_u32("core1 stack size", static_cast<std::uint32_t>(hal::core1_stack_total_bytes()),
+                 "bytes");
+    print_kv_str("core1 stack high water", "UNAVAILABLE (core 1 not started in M0)");
+    print_kv_u32("flash assets (tiles)", static_cast<std::uint32_t>(assets::kTileBytes),
+                 "bytes");
+    print_kv_u32("flash assets (sprites)", static_cast<std::uint32_t>(assets::kSpriteBytes),
+                 "bytes");
+    print_kv_u32("safety margin target", static_cast<std::uint32_t>(fb::kSafetyMarginBytes),
+                 "bytes");
+}
+
+void report_rtc() {
+    print_rule();
+    std::printf("RTC (PCF85063A, UTC)\n");
+    print_rule();
+    const hal::RtcStatus st = hal::rtc_read();
+    print_kv_str("state", hal::rtc_state_name(st.state));
+    if (st.state == hal::RtcState::kValid || st.state == hal::RtcState::kOscillatorStopped) {
+        char buf[32];
+        if (format_iso8601_utc(st.time, buf, sizeof buf) > 0) {
+            print_kv_str("time (utc)", buf);
+        } else {
+            print_kv_str("time (utc)", "unrepresentable");
+        }
+        static const char* kDays[7] = {"Sunday",   "Monday", "Tuesday", "Wednesday",
+                                       "Thursday", "Friday", "Saturday"};
+        const int dow = day_of_week(st.time);
+        print_kv_str("weekday", (dow >= 0 && dow < 7) ? kDays[dow] : "?");
+        print_kv_str("leap year", is_leap_year(st.time.year) ? "yes" : "no");
+        print_kv_u32("days in month",
+                     static_cast<std::uint32_t>(days_in_month(st.time.year, st.time.month)),
+                     "");
+    }
+    if (st.state == hal::RtcState::kOscillatorStopped) {
+        std::printf("  WARNING: the oscillator-stop flag is set. The reported time is NOT\n"
+                    "  trustworthy. Set it with: rtc set YYYY-MM-DDTHH:MM:SSZ\n");
+    }
+    std::printf("%-28s 0x%02X\n", "control_1", static_cast<unsigned>(st.control1));
+    print_kv_str("set this session", st.set_this_session ? "yes" : "no");
+    print_kv_str("backup cell fitted",
+                 "UNVERIFIED (no detection possible; retention needs a physical test)");
+}
+
+void report_storage() {
+    print_rule();
+    std::printf("STORAGE (microSD)\n");
+    print_rule();
+    const sd::InitResult r = sd::card_ready() ? sd::InitResult::kOk : sd::init_card(nullptr);
+    print_kv_str("card detect pin", "NONE on this board; presence inferred from init");
+    print_kv_str("init result", sd::init_result_name(r));
+    if (r == sd::InitResult::kOk) {
+        const sd::CardInfo& info = sd::card_info();
+        print_kv_str("card type", sd::card_type_name(info.type));
+        print_kv_u32("capacity", static_cast<std::uint32_t>(info.capacity_bytes / (1024ull * 1024ull)),
+                     "MiB");
+        print_kv_u32("blocks", info.block_count, "x 512 bytes");
+        char fsbuf[112] = {};
+        sd::describe_filesystem(fsbuf, sizeof fsbuf);
+        print_kv_str("filesystem (read-only)", fsbuf);
+    } else {
+        print_kv_str("card", "absent or not responding (this is not a failure)");
+    }
+    print_kv_str("read/write test",
+                 fwstorage::read_write_supported() ? "available" : "DEFERRED");
+    if (!fwstorage::read_write_supported()) {
+        std::printf("  reason: %s\n", fwstorage::read_write_unsupported_reason());
+    }
+}
+
+void report_diagnostics() {
+    print_rule();
+    std::printf("DIAGNOSTIC SEQUENCE\n");
+    print_rule();
+    Sequencer& q = runner_sequencer();
+    print_kv_str("current test", runner_current_name());
+    print_kv_u32("phase", static_cast<std::uint32_t>(q.phase() + 1), "");
+    print_kv_u32("phases in test", static_cast<std::uint32_t>(q.info().phase_count), "");
+    const char* mode = "?";
+    switch (q.mode()) {
+        case SequencerMode::kCycle: mode = "cycle"; break;
+        case SequencerMode::kHold: mode = "hold"; break;
+        case SequencerMode::kPaused: mode = "paused"; break;
+    }
+    print_kv_str("mode", mode);
+    print_kv_u32("cycles completed", q.cycles_completed(), "");
+}
+
+void report_bench() {
+    print_rule();
+    std::printf("BENCHMARK (D06 representative workload)\n");
+    print_rule();
+    const BenchSnapshot s = bench_snapshot();
+    if (!s.ever_run) {
+        print_kv_str("state", "never run - use `bench start`");
+        print_centi("target scene rate", s.target_rate_centi_hz, "FPS");
+        return;
+    }
+    print_kv_str("state", s.running ? "running" : "stopped");
+    print_kv_u32("render frames", s.frames, "");
+    print_kv_u32("elapsed", static_cast<std::uint32_t>(s.elapsed_us / 1000ull), "ms");
+    print_rule();
+    std::printf("Scene update / render rate (what the CPU achieved)\n");
+    print_centi("  scene update rate", s.render_rate_centi_hz, "FPS");
+    print_centi("  target", s.target_rate_centi_hz, "FPS");
+    print_centi("  minimum acceptable", kMinimumSceneRateCentiHz, "FPS");
+    print_kv_str("  meets target",
+                 s.render_rate_centi_hz >= s.target_rate_centi_hz ? "yes" : "no");
+    print_kv_str("  meets minimum",
+                 s.render_rate_centi_hz >= kMinimumSceneRateCentiHz ? "yes" : "no");
+    print_rule();
+    std::printf("LCD scanout refresh rate (independent of rendering)\n");
+    print_kv_u32("  panel frames", s.scanout_frames, "");
+    print_centi("  measured refresh", s.scanout_rate_centi_hz, "Hz");
+    print_centi("  computed refresh", timing::kRefreshMilliHz / 10u, "Hz");
+    print_rule();
+    std::printf("Render time distribution\n");
+    print_kv_u32("  average", s.render_mean_us, "us");
+    print_kv_u32("  best case", s.render_min_us, "us");
+    print_kv_u32("  worst case", s.render_max_us, "us");
+    std::printf("%-28s %lu us%s\n", "  95th percentile",
+                static_cast<unsigned long>(s.render_p95_us),
+                s.p95_saturated ? " (SATURATED: >= histogram limit)" : "");
+    std::printf("%-28s %lu us%s\n", "  99th percentile",
+                static_cast<unsigned long>(s.render_p99_us),
+                s.p99_saturated ? " (SATURATED: >= histogram limit)" : "");
+    print_kv_u32("  histogram resolution", s.histogram_resolution_us, "us");
+    print_kv_u32("  samples above limit", s.histogram_overflow, "");
+    std::printf("  note: percentiles are bucket UPPER bounds, so they never understate.\n");
+    print_rule();
+    print_kv_u32("missed deadlines", s.missed_deadlines, "frames over 50 ms");
+    print_centi("cpu load (render only)", s.cpu_render_load_centi_pct, "%");
+    print_kv_u32("logical px covered", static_cast<std::uint32_t>(s.logical_pixels_covered),
+                 "per frame");
+    print_kv_u32("active particles", static_cast<std::uint32_t>(s.active_particles), "");
+    print_kv_u32("light level", s.light_level, "/255");
+    print_kv_u32("dma errors", s.dma_errors, "");
+    print_kv_str("fifo underruns", s.underruns_observable ? "counted" : "UNAVAILABLE");
+}
+
+void report_uptime() {
+    char buf[32];
+    hal::format_uptime(hal::uptime_us(), buf, sizeof buf);
+    print_kv_str("uptime", buf);
+    print_kv_u32("uptime seconds", static_cast<std::uint32_t>(hal::uptime_us() / 1000000ull),
+                 "s");
+}
+
+void print_help() {
+    print_rule();
+    std::printf("COMMANDS\n");
+    print_rule();
+    std::printf("  help                        list these commands\n");
+    std::printf("  info                        firmware and hardware information\n");
+    std::printf("  status                      runtime health summary\n");
+    std::printf("  display cycle               resume automatic test cycling\n");
+    std::printf("  display pause               hold the current test and phase\n");
+    std::printf("  display test D01..D07       run one display test\n");
+    std::printf("  bench start                 begin the representative benchmark\n");
+    std::printf("  bench stop                  end the benchmark\n");
+    std::printf("  bench report                print benchmark results\n");
+    std::printf("  rtc get                     read the RTC (UTC)\n");
+    std::printf("  rtc set YYYY-MM-DDTHH:MM:SSZ  set the RTC from a UTC timestamp\n");
+    std::printf("  sd status                   report microSD card state\n");
+    std::printf("  sd test                     non-destructive storage test\n");
+    std::printf("  memory                      memory instrumentation\n");
+    std::printf("  uptime                      operating time\n");
+    std::printf("  report                      consolidated diagnostic report\n");
+    print_rule();
+    std::printf("  Display tests: D01 solid colours, D02 gradients, D03 pixel\n");
+    std::printf("  addressing, D04 2x scaling, D05 motion, D06 workload, D07 backlight.\n");
+}
+
+void cmd_status() {
+    print_rule();
+    std::printf("STATUS\n");
+    print_rule();
+    report_uptime();
+    print_kv_str("scanout", hal::scanout_running() ? "running" : "NOT RUNNING");
+    print_kv_u32("panel frames", hal::scanout_frame_count(), "");
+    print_kv_u32("dma errors", hal::scanout_dma_errors(), "");
+    print_kv_str("current test", runner_current_name());
+    print_kv_str("benchmark", bench_running() ? "running" : "idle");
+    const hal::RtcStatus rtc = hal::rtc_read();
+    print_kv_str("rtc", hal::rtc_state_name(rtc.state));
+    print_kv_u32("heap free", static_cast<std::uint32_t>(hal::heap_free_bytes()), "bytes");
+    if (hal::stack_painting_active()) {
+        print_kv_u32("core0 stack used",
+                     static_cast<std::uint32_t>(hal::core0_stack_used_bytes()), "bytes");
+    }
+}
+
+void cmd_rtc_get() {
+    const hal::RtcStatus st = hal::rtc_read();
+    char buf[32] = "unavailable";
+    if (st.state == hal::RtcState::kValid || st.state == hal::RtcState::kOscillatorStopped) {
+        format_iso8601_utc(st.time, buf, sizeof buf);
+    }
+    std::printf("rtc %s %s\n", hal::rtc_state_name(st.state), buf);
+    if (st.state == hal::RtcState::kOscillatorStopped) {
+        std::printf("rtc WARNING oscillator-stop flag set; time is not trustworthy\n");
+    }
+}
+
+void cmd_rtc_set(const char* iso) {
+    DateTime want;
+    if (!parse_iso8601_utc(iso, &want)) {
+        std::printf("rtc ERROR could not parse '%s'\n", iso);
+        std::printf("rtc expected exactly YYYY-MM-DDTHH:MM:SSZ, e.g. 2026-12-01T09:30:15Z\n");
+        return;
+    }
+    if (!is_rtc_representable(want)) {
+        std::printf("rtc ERROR year out of range; the PCF85063A covers 2000-2099\n");
+        return;
+    }
+    DateTime back{};
+    const bool ok = hal::rtc_set(want, &back);
+    char wbuf[32] = {};
+    char bbuf[32] = {};
+    format_iso8601_utc(want, wbuf, sizeof wbuf);
+    if (format_iso8601_utc(back, bbuf, sizeof bbuf) == 0) {
+        std::strncpy(bbuf, "unreadable", sizeof bbuf - 1);
+    }
+    if (ok) {
+        std::printf("rtc OK wrote %s, read back %s\n", wbuf, bbuf);
+    } else {
+        std::printf("rtc FAILED wrote %s, read back %s\n", wbuf, bbuf);
+        std::printf("rtc the read-back did not verify; the clock may not be set\n");
+    }
+}
+
+void cmd_sd_test() {
+    if (!fwstorage::read_write_supported()) {
+        std::printf("sd test DEFERRED\n");
+        std::printf("sd reason: %s\n", fwstorage::read_write_unsupported_reason());
+        std::printf("sd the card was NOT written to, formatted, or modified in any way.\n");
+        // Still report what the read-only path can establish, so the command is
+        // not a dead end.
+        report_storage();
+        return;
+    }
+    // Reached only once a filesystem backend exists; the policy below is already
+    // host-tested.
+    constexpr std::size_t kScratchBytes = 2 * storage::kPayloadBytes;
+    void* scratch = std::malloc(kScratchBytes);
+    if (scratch == nullptr) {
+        std::printf("sd test FAILED could not allocate %u bytes of scratch\n",
+                    static_cast<unsigned>(kScratchBytes));
+        return;
+    }
+    const std::uint32_t unique = static_cast<std::uint32_t>(hal::uptime_us() & 0xFFFFFFFFu);
+    const storage::TestReport rep =
+        storage::run_test(fwstorage::backend(), unique, scratch, kScratchBytes);
+    std::free(scratch);
+    std::printf("sd test %s path=%s bytes=%lu crc_w=%08lX crc_r=%08lX removed=%s\n",
+                storage::status_name(rep.status), rep.path,
+                static_cast<unsigned long>(rep.bytes),
+                static_cast<unsigned long>(rep.crc_written),
+                static_cast<unsigned long>(rep.crc_read), rep.removed ? "yes" : "no");
+}
+
+// Dispatch a tokenized command. Returns false if unrecognised.
+bool dispatch(const Tokens& t) {
+    const char* c0 = t.arg(0);
+    if (c0 == nullptr) {
+        return true;
+    }
+
+    if (iequals(c0, "help") || iequals(c0, "?")) {
+        print_help();
+        return true;
+    }
+    if (iequals(c0, "info")) {
+        report_firmware();
+        report_hardware();
+        report_display();
+        return true;
+    }
+    if (iequals(c0, "status")) {
+        cmd_status();
+        return true;
+    }
+    if (iequals(c0, "memory")) {
+        report_memory();
+        return true;
+    }
+    if (iequals(c0, "uptime")) {
+        report_uptime();
+        return true;
+    }
+    if (iequals(c0, "report")) {
+        console_report();
+        return true;
+    }
+
+    if (iequals(c0, "display")) {
+        const char* c1 = t.arg(1);
+        if (c1 == nullptr) {
+            std::printf("display ERROR expected 'cycle', 'pause' or 'test Dnn'\n");
+            return true;
+        }
+        if (iequals(c1, "cycle")) {
+            runner_cycle();
+            std::printf("display OK cycling\n");
+            return true;
+        }
+        if (iequals(c1, "pause")) {
+            runner_pause();
+            std::printf("display OK paused on %s\n", runner_current_name());
+            return true;
+        }
+        if (iequals(c1, "test")) {
+            const char* c2 = t.arg(2);
+            if (c2 == nullptr) {
+                std::printf("display ERROR expected a test id, e.g. D01\n");
+                return true;
+            }
+            const int id = parse_test_id(c2);
+            if (id < 0) {
+                std::printf("display ERROR '%s' is not a test id; expected Dnn\n", c2);
+                return true;
+            }
+            if (!runner_select(id)) {
+                std::printf("display ERROR no such test D%02d; valid range is D%02d..D%02d\n",
+                            id, kFirstTestId, kLastTestId);
+                return true;
+            }
+            std::printf("display OK holding %s\n", runner_current_name());
+            return true;
+        }
+        std::printf("display ERROR unknown subcommand '%s'\n", c1);
+        return true;
+    }
+
+    if (iequals(c0, "bench")) {
+        const char* c1 = t.arg(1);
+        if (c1 == nullptr) {
+            std::printf("bench ERROR expected 'start', 'stop' or 'report'\n");
+            return true;
+        }
+        if (iequals(c1, "start")) {
+            // The benchmark only means anything while D06 is the thing being
+            // drawn, so select it rather than silently measuring a colour fill.
+            runner_select(static_cast<int>(TestId::kD06Workload));
+            bench_start();
+            std::printf("bench OK started; D06 selected. Periodic output is suppressed\n");
+            std::printf("bench while running so that serial I/O does not distort results.\n");
+            return true;
+        }
+        if (iequals(c1, "stop")) {
+            bench_stop();
+            std::printf("bench OK stopped\n");
+            report_bench();
+            return true;
+        }
+        if (iequals(c1, "report")) {
+            report_bench();
+            return true;
+        }
+        std::printf("bench ERROR unknown subcommand '%s'\n", c1);
+        return true;
+    }
+
+    if (iequals(c0, "rtc")) {
+        const char* c1 = t.arg(1);
+        if (c1 == nullptr) {
+            std::printf("rtc ERROR expected 'get' or 'set <timestamp>'\n");
+            return true;
+        }
+        if (iequals(c1, "get")) {
+            cmd_rtc_get();
+            return true;
+        }
+        if (iequals(c1, "set")) {
+            const char* c2 = t.arg(2);
+            if (c2 == nullptr) {
+                std::printf("rtc ERROR expected a timestamp, e.g. 2026-12-01T09:30:15Z\n");
+                return true;
+            }
+            if (t.arg(3) != nullptr) {
+                std::printf("rtc ERROR too many arguments; the timestamp must not contain "
+                            "spaces\n");
+                return true;
+            }
+            cmd_rtc_set(c2);
+            return true;
+        }
+        std::printf("rtc ERROR unknown subcommand '%s'\n", c1);
+        return true;
+    }
+
+    if (iequals(c0, "sd")) {
+        const char* c1 = t.arg(1);
+        if (c1 == nullptr) {
+            std::printf("sd ERROR expected 'status' or 'test'\n");
+            return true;
+        }
+        if (iequals(c1, "status")) {
+            report_storage();
+            return true;
+        }
+        if (iequals(c1, "test")) {
+            cmd_sd_test();
+            return true;
+        }
+        std::printf("sd ERROR unknown subcommand '%s'\n", c1);
+        return true;
+    }
+
+    return false;
+}
+
+void handle_line(const char* line) {
+    // tokenize() splits in place, so work on a copy; `line` belongs to the
+    // reader and is needed intact for the error message.
+    char buf[kMaxCommandLine + 1];
+    std::strncpy(buf, line, sizeof buf - 1);
+    buf[sizeof buf - 1] = '\0';
+
+    const Tokens t = tokenize(buf);
+    if (t.too_many) {
+        std::printf("ERROR too many arguments (limit %d)\n", kMaxTokens);
+        return;
+    }
+    if (t.argc == 0) {
+        return;
+    }
+    if (!dispatch(t)) {
+        std::printf("ERROR unknown command '%s'; type 'help'\n", t.arg(0));
+    }
+}
+
+}  // namespace
+
+void console_init() {
+    g_reader.reset();
+    g_was_connected = false;
+    g_last_heartbeat_ms = 0;
+    g_last_clock_report_ms = 0;
+}
+
+bool console_connected() { return stdio_usb_connected(); }
+
+void console_banner() {
+    std::printf("\n");
+    report_firmware();
+    std::printf("\nType 'help' for commands. Display diagnostics are already running;\n");
+    std::printf("no terminal is required for them to continue.\n\n");
+}
+
+void console_report() {
+    report_firmware();
+    report_hardware();
+    report_display();
+    report_memory();
+    report_rtc();
+    report_storage();
+    report_diagnostics();
+    report_bench();
+    print_rule();
+    report_uptime();
+    print_rule();
+    std::printf("END OF REPORT\n");
+    print_rule();
+}
+
+int console_poll() {
+    int executed = 0;
+    // getchar_timeout_us(0) is the SDK's non-blocking read. Bounded iteration
+    // count so a host that floods the port cannot starve the render loop.
+    for (int i = 0; i < 64; ++i) {
+        const int ch = getchar_timeout_us(0);
+        if (ch == PICO_ERROR_TIMEOUT || ch < 0) {
+            break;
+        }
+        const LineStatus st = g_reader.push(static_cast<char>(ch));
+        switch (st) {
+            case LineStatus::kReady:
+                handle_line(g_reader.line());
+                g_reader.reset();
+                ++executed;
+                break;
+            case LineStatus::kOverflow:
+                std::printf("ERROR line too long (limit %d characters); input discarded\n",
+                            kMaxCommandLine);
+                g_reader.reset();
+                break;
+            case LineStatus::kEmpty:
+                g_reader.reset();
+                break;
+            case LineStatus::kIncomplete:
+                break;
+        }
+    }
+    return executed;
+}
+
+void console_periodic(std::uint32_t now_ms) {
+    const bool connected = stdio_usb_connected();
+    if (connected && !g_was_connected) {
+        // A terminal just attached. Reprint the banner so the owner is not
+        // looking at a blank screen, and reset the reader in case a partial
+        // line was left over.
+        g_reader.reset();
+        console_banner();
+    }
+    g_was_connected = connected;
+
+    // Serial output costs time and would show up in the frame-time histogram,
+    // so nothing unsolicited is printed while measuring.
+    if (bench_running()) {
+        return;
+    }
+
+    if (now_ms - g_last_heartbeat_ms >= kHeartbeatIntervalMs) {
+        g_last_heartbeat_ms = now_ms;
+        char up[32];
+        hal::format_uptime(hal::uptime_us(), up, sizeof up);
+        std::printf("[%s] test=%s phase=%d/%d panel_frames=%lu dma_err=%lu heap_free=%lu\n",
+                    up, runner_current_name(), runner_sequencer().phase() + 1,
+                    runner_sequencer().info().phase_count,
+                    static_cast<unsigned long>(hal::scanout_frame_count()),
+                    static_cast<unsigned long>(hal::scanout_dma_errors()),
+                    static_cast<unsigned long>(hal::heap_free_bytes()));
+    }
+
+    if (now_ms - g_last_clock_report_ms >= kClockReportIntervalMs) {
+        g_last_clock_report_ms = now_ms;
+        cmd_rtc_get();
+    }
+}
+
+}  // namespace diag
+}  // namespace lumen
