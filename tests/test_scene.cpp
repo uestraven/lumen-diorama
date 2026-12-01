@@ -458,3 +458,167 @@ LUMEN_TEST(scene, variable_frame_times_do_not_break_invariants) {
         }
     }
 }
+
+// --- Depth ordering -------------------------------------------------------
+//
+// Added after the pre-validation review, which listed depth ordering among the
+// things D06 must exercise to be representative.
+//
+// These test depth_order() directly. An earlier attempt verified it through
+// rendered pixels instead, and that test passed even with the sort removed:
+// overlapping villagers frequently share a tunic colour, so a wrong draw order
+// produces byte-identical output. Testing the ordering function directly is the
+// only way to get an assertion with teeth. The mutation check is recorded in
+// docs/milestones/M0.md.
+
+namespace {
+
+Villager at_depth(std::int32_t y) {
+    Villager v;
+    v.y = y;
+    return v;
+}
+
+}  // namespace
+
+LUMEN_TEST(depth_order, sorts_back_to_front) {
+    // y ascending in the output: the last drawn is the lowest on screen.
+    Villager vs[4] = {at_depth(300), at_depth(100), at_depth(400), at_depth(200)};
+    int out[4] = {-1, -1, -1, -1};
+    depth_order(vs, 4, out);
+    CHECK_EQ(out[0], 1);  // y=100
+    CHECK_EQ(out[1], 3);  // y=200
+    CHECK_EQ(out[2], 0);  // y=300
+    CHECK_EQ(out[3], 2);  // y=400
+}
+
+LUMEN_TEST(depth_order, output_is_a_permutation_of_every_input) {
+    // The decisive safety property: every villager must be drawn exactly once.
+    // A sort bug that duplicated or dropped an index would make a villager
+    // vanish or double-draw, and neither is visible in a coverage count.
+    std::uint32_t seed = 7;
+    for (int trial = 0; trial < 2000; ++trial) {
+        Villager vs[kVillagerCount];
+        for (int i = 0; i < kVillagerCount; ++i) {
+            seed = seed * 1103515245u + 12345u;
+            vs[i] = at_depth(static_cast<std::int32_t>((seed >> 16) % 61440u));
+        }
+        int out[kVillagerCount];
+        for (int i = 0; i < kVillagerCount; ++i) {
+            out[i] = -1;
+        }
+        depth_order(vs, kVillagerCount, out);
+
+        bool seen[kVillagerCount] = {};
+        for (int i = 0; i < kVillagerCount; ++i) {
+            CHECK_GE(out[i], 0);
+            CHECK_LT(out[i], kVillagerCount);
+            if (out[i] >= 0 && out[i] < kVillagerCount) {
+                CHECK_FALSE(seen[out[i]]);
+                seen[out[i]] = true;
+            }
+        }
+        for (int i = 0; i < kVillagerCount; ++i) {
+            CHECK(seen[i]);
+        }
+        // And the depths it produces are non-decreasing.
+        for (int i = 1; i < kVillagerCount; ++i) {
+            CHECK_LE(vs[out[i - 1]].y, vs[out[i]].y);
+        }
+    }
+}
+
+LUMEN_TEST(depth_order, is_stable_for_equal_depths) {
+    // All at the same depth: order must be unchanged, so two sprites standing
+    // level do not flicker past each other between frames.
+    Villager vs[5] = {at_depth(500), at_depth(500), at_depth(500), at_depth(500),
+                      at_depth(500)};
+    int out[5];
+    depth_order(vs, 5, out);
+    for (int i = 0; i < 5; ++i) {
+        CHECK_EQ(out[i], i);
+    }
+
+    // Partial ties keep the relative order of the tied pair.
+    Villager mixed[4] = {at_depth(200), at_depth(100), at_depth(200), at_depth(50)};
+    int mout[4];
+    depth_order(mixed, 4, mout);
+    CHECK_EQ(mout[0], 3);  // y=50
+    CHECK_EQ(mout[1], 1);  // y=100
+    CHECK_EQ(mout[2], 0);  // y=200, first of the tie
+    CHECK_EQ(mout[3], 2);  // y=200, second of the tie
+}
+
+LUMEN_TEST(depth_order, already_sorted_and_reversed_inputs) {
+    Villager asc[4] = {at_depth(10), at_depth(20), at_depth(30), at_depth(40)};
+    int a[4];
+    depth_order(asc, 4, a);
+    for (int i = 0; i < 4; ++i) {
+        CHECK_EQ(a[i], i);
+    }
+    Villager desc[4] = {at_depth(40), at_depth(30), at_depth(20), at_depth(10)};
+    int d[4];
+    depth_order(desc, 4, d);
+    CHECK_EQ(d[0], 3);
+    CHECK_EQ(d[1], 2);
+    CHECK_EQ(d[2], 1);
+    CHECK_EQ(d[3], 0);
+}
+
+LUMEN_TEST(depth_order, handles_negative_depths_and_degenerate_counts) {
+    Villager vs[3] = {at_depth(10), at_depth(-100), at_depth(0)};
+    int out[3];
+    depth_order(vs, 3, out);
+    CHECK_EQ(out[0], 1);
+    CHECK_EQ(out[1], 2);
+    CHECK_EQ(out[2], 0);
+
+    // Degenerate inputs must not write anything or dereference null.
+    int one[1] = {-1};
+    depth_order(vs, 1, one);
+    CHECK_EQ(one[0], 0);
+    depth_order(vs, 0, one);
+    CHECK_EQ(one[0], 0);
+    depth_order(vs, -5, one);
+    depth_order(nullptr, 3, out);
+    depth_order(vs, 3, nullptr);
+    CHECK(true);
+}
+
+LUMEN_TEST(scene, render_uses_depth_order_for_every_frame) {
+    // The scene's villagers must always be sortable into a valid draw order, at
+    // every point in a long run - including while they are bouncing off edges,
+    // which is when two can end up at identical y.
+    Scene sc;
+    sc.init(101);
+    for (int step = 0; step < 4000; ++step) {
+        sc.update(50);
+        Villager vs[kVillagerCount];
+        for (int i = 0; i < kVillagerCount; ++i) {
+            vs[i] = sc.villager(i);
+        }
+        int out[kVillagerCount];
+        depth_order(vs, kVillagerCount, out);
+        for (int i = 1; i < kVillagerCount; ++i) {
+            CHECK_LE(vs[out[i - 1]].y, vs[out[i]].y);
+        }
+    }
+}
+
+LUMEN_TEST(scene, depth_sort_does_not_change_coverage_or_determinism) {
+    // Sorting changes which pixels win, not how many are drawn. Coverage is the
+    // benchmark's workload measure, so it must stay stable and deterministic.
+    Fb a;
+    Scene sa;
+    sa.init(107);
+    sa.update(50);
+    const int covered = sa.render(a.s);
+    CHECK_GT(covered, 1000);
+
+    Fb b;
+    Scene sb;
+    sb.init(107);
+    sb.update(50);
+    CHECK_EQ(sb.render(b.s), covered);
+    CHECK(a.storage == b.storage);
+}

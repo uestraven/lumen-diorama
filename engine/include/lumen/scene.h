@@ -64,6 +64,19 @@ enum class Weather : std::uint8_t {
     kSnow = 2,
 };
 
+// Compute back-to-front draw order for `count` villagers, writing indices into
+// `out` (which must hold `count` entries).
+//
+// Ordered by ascending y, so a villager lower on screen - nearer the viewer -
+// is drawn later and occludes those behind. The sort is STABLE: villagers at
+// the same depth keep their relative order, which stops two sprites at equal y
+// from flickering past each other between frames.
+//
+// Exposed because the renderer's own output cannot test this reliably: two
+// overlapping villagers often share a tunic colour, so a wrong draw order
+// produces identical pixels and an end-to-end test proves nothing.
+void depth_order(const Villager* villagers, int count, int* out);
+
 class Scene {
   public:
     // Builds the tilemap and places the villagers. Deterministic for a given

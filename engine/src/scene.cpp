@@ -256,10 +256,42 @@ int Scene::draw_decorations(Surface& s, const Palette& pal) const {
     return covered;
 }
 
+void depth_order(const Villager* villagers, int count, int* out) {
+    if (villagers == nullptr || out == nullptr || count <= 0) {
+        return;
+    }
+    for (int i = 0; i < count; ++i) {
+        out[i] = i;
+    }
+    // Insertion sort: at ten elements, nearly sorted between frames, this is
+    // typically a handful of swaps. Using `>` rather than `>=` in the shift
+    // condition is what makes it stable.
+    for (int i = 1; i < count; ++i) {
+        const int key = out[i];
+        const std::int32_t key_depth = villagers[key].y;
+        int j = i - 1;
+        while (j >= 0 && villagers[out[j]].y > key_depth) {
+            out[j + 1] = out[j];
+            --j;
+        }
+        out[j + 1] = key;
+    }
+}
+
 int Scene::draw_villagers(Surface& s, const Palette& pal) const {
     int covered = 0;
-    for (int i = 0; i < kVillagerCount; ++i) {
-        const Villager& v = villagers_[i];
+
+    // Depth ordering: draw back-to-front by foot position, so a villager
+    // standing lower on screen occludes one standing behind them.
+    //
+    // This is not decoration. The eventual renderer must sort sprites against
+    // each other and against buildings, and that sort is per-frame work the
+    // benchmark has to include or D06 would understate the real cost.
+    int order[kVillagerCount];
+    depth_order(villagers_, kVillagerCount, order);
+
+    for (int k = 0; k < kVillagerCount; ++k) {
+        const Villager& v = villagers_[order[k]];
         const IndexedBitmap bmp = sprite_bitmap(v.variant);
         const int frame =
             animation_frame(static_cast<int>(v.anim_ticks), 120, bmp.frame_count);
