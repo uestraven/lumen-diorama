@@ -22,8 +22,13 @@ if [[ ! -f "$UF2" ]]; then
     exit 1
 fi
 
+# Clear out previous artifacts, then restore the placeholder that keeps the
+# directory present in a fresh clone. dist/ holds a few tracked files (the
+# checksums and metadata) alongside untracked binaries, so a bare `rm -rf`
+# would delete tracked content.
 rm -rf "$LUMEN_DIST"
 mkdir -p "$LUMEN_DIST"
+touch "$LUMEN_DIST/.gitkeep"
 
 printf '==> Collecting artifacts into %s\n' "$LUMEN_DIST"
 cp "$UF2" "$LUMEN_DIST/lumen-m0.uf2"
@@ -96,8 +101,9 @@ printf '==> Recording build metadata\n'
 
 printf '==> Computing checksums\n'
 (cd "$LUMEN_DIST" && sha256sum -- * > SHA256SUMS.txt 2>/dev/null || true)
-# Remove the self-reference the glob picked up.
-(cd "$LUMEN_DIST" && grep -v 'SHA256SUMS.txt' SHA256SUMS.txt > SHA256SUMS.tmp && mv SHA256SUMS.tmp SHA256SUMS.txt)
+# Drop the self-reference the glob picked up, and the placeholder.
+(cd "$LUMEN_DIST" && grep -vE '(SHA256SUMS\.txt|\.gitkeep)$' SHA256SUMS.txt > SHA256SUMS.tmp \
+    && mv SHA256SUMS.tmp SHA256SUMS.txt)
 
 printf '\n==> Release package\n'
 ls -la "$LUMEN_DIST"

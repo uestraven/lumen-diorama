@@ -1,13 +1,16 @@
 LUMEN M0 diagnostic firmware - build metadata
 =============================================
 
-Generated:            2026-12-01T04:10:43Z (packaging time, not build time)
+Generated:            2026-12-01T04:11:10Z (packaging time, not build time)
 
 Source
 ------
-git commit:           e3202f5df4609b7a5a88a649605df549c3420175
+git commit:           753c37a05fe7a5cd1e50f0a1f60f4381a9878a29
 git branch:           main
-working tree:         clean (excluding dist/, which is build output)
+working tree:         DIRTY - this artifact does not correspond to a commit
+
+uncommitted changes (excluding dist/):
+   M scripts/package_release.sh
 
 Toolchain
 ---------
