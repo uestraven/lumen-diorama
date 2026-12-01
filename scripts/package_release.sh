@@ -17,8 +17,29 @@ OUT="$LUMEN_FIRMWARE_OUT"
 ELF="$OUT/lumen_m0_diagnostics.elf"
 UF2="$OUT/lumen-m0.uf2"
 
+# Always rebuild before packaging.
+#
+# The firmware embeds the git commit (cmake/LumenVersion.cmake) so that a
+# diagnostic log the owner returns can be tied to an exact source revision. That
+# means the binary legitimately changes whenever the commit does - and packaging
+# a stale build would record one commit in BUILD_METADATA.txt while the binary
+# reported another. Rebuilding keeps them consistent by construction.
+printf '==> Rebuilding so the embedded and recorded commits agree\n'
+cmake --preset firmware > /dev/null
+cmake --build --preset firmware > /dev/null
+
 if [[ ! -f "$UF2" ]]; then
-    echo "error: no firmware at $UF2; run scripts/build_firmware.sh" >&2
+    echo "error: no firmware at $UF2 after building" >&2
+    exit 1
+fi
+
+# Cross-check rather than trust: read the commit back out of the built image.
+embedded_commit="$(strings "$ELF" | grep -oE '^[0-9a-f]{12}$' | head -1 || true)"
+head_commit="$(git -C "$LUMEN_ROOT" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)"
+if [[ -n "$embedded_commit" && "$embedded_commit" != "$head_commit" ]]; then
+    echo "error: the built firmware reports commit $embedded_commit but HEAD is" >&2
+    echo "       $head_commit. Refusing to package an artifact whose metadata" >&2
+    echo "       would not match its contents." >&2
     exit 1
 fi
 
@@ -59,6 +80,7 @@ printf '==> Recording build metadata\n'
     echo "      contains it is one later. That offset is expected; a checksum"
     echo "      manifest cannot contain its own commit hash."
     echo "git commit:           $(git -C "$LUMEN_ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
+    echo "commit in the binary: ${embedded_commit:-unknown} (read back from the ELF)"
     echo "git branch:           $(git -C "$LUMEN_ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
     # dist/ is this script's own output, so its state is excluded: it says
     # nothing about whether the SOURCE the artifact was built from is committed.
