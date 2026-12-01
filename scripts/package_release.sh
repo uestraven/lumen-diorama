@@ -54,6 +54,10 @@ printf '==> Recording build metadata\n'
     echo
     echo "Source"
     echo "------"
+    echo "NOTE: the commit below is the source the firmware was BUILT from."
+    echo "      This file is itself committed afterwards, so the commit that"
+    echo "      contains it is one later. That offset is expected; a checksum"
+    echo "      manifest cannot contain its own commit hash."
     echo "git commit:           $(git -C "$LUMEN_ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
     echo "git branch:           $(git -C "$LUMEN_ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
     # dist/ is this script's own output, so its state is excluded: it says
