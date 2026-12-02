@@ -44,13 +44,13 @@ Flash: 16 MB external QSPI, XIP at `0x10000000`.
 
 | Section | Bytes | KiB |
 |---|---|---|
-| `.text` | 56,960 | 55.6 |
-| `.rodata` | 19,056 | 18.6 |
+| `.text` | 79,264 | 77.4 |
+| `.rodata` | 26,984 | 26.4 |
 | `.binary_info` | 32 | 0.0 |
 | `.ARM.exidx` | 8 | 0.0 |
-| **Total** | **87,852** | **74.4** |
+| **Total** | **106,308** | **103.8** |
 
-**Utilisation: 0.52% of 16 MB. 15.93 MiB free.**
+**Utilisation: 0.63% of 16 MB. 15.90 MiB free.**
 
 Flash is not a constraint and will not become one. For scale, the entire
 projected Willowbrook asset set — tilesets, all character sprites at four
@@ -78,21 +78,29 @@ stays in flash and is read directly by the blitter.
 
 | Section | Bytes | KiB |
 |---|---|---|
-| `.bss` | 465,036 | 454.0 |
-| `.data` | 7,880 | 7.5 |
+| `.bss` | 477,668 | 466.5 |
+| `.data` | 7,896 | 7.7 |
 | `.heap` (reserved minimum) | 2,048 | 2.0 |
 | `.ram_vector_table` | 272 | 0.3 |
-| **Total static** | **475,236** | **463.8** |
-| **Free** | **49,052** | **48.2** |
+| **Total static** | **487,884** | **476.4** |
+| **Free** | **36,404** | **35.6** |
 
-**Utilisation: 90.64%.**
+**Utilisation: 93.06%.**
+
+M0-F round 2 added 12,648 bytes of static SRAM: the staging band (11,520), the
+shimmer diagnostics' load-generator scratch (1,024), and 104 bytes of state. The
+staging band is what makes a region update atomic and is the alternative to a
+second framebuffer, which would have cost 460,800 bytes and was out of scope. See
+`docs/milestones/M0F_BLINK_INVESTIGATION.md` §6.
 
 ### Largest statically allocated objects
 
 | Bytes | Symbol | What |
 |---|---|---|
 | 460,800 | `lumen::fb::g_lumen_framebuffer` | The framebuffer |
+| 11,520 | `lumen::fb::g_stage` | Staging band, 480 x 12 physical pixels |
 | 1,048 | `lumen::diag::g_render_stats` | 256-bucket frame-time histogram |
+| 1,024 | `lumen::hal::g_load_scratch` | Bus-load generator scratch (diagnostics only) |
 | 1,024 | `hw_endpoints` | TinyUSB endpoint state |
 | 384 | `default_alarm_pool_entries` | SDK timer pool |
 | 312 | `__sf` | newlib stdio FILE structures |
@@ -109,6 +117,8 @@ stays in flash and is read directly by the blitter.
 | Owner | Bytes | KiB |
 |---|---|---|
 | Framebuffer | 460,800 | 450.0 |
+| Staging band | 11,520 | 11.3 |
+| Bus-load generator scratch | 1,024 | 1.0 |
 | USB stack (TinyUSB + stdio_usb) | ≈ 1,700 | 1.7 |
 | Benchmark histogram | 1,048 | 1.0 |
 | newlib stdio | ≈ 400 | 0.4 |
@@ -116,11 +126,28 @@ stays in flash and is read directly by the blitter.
 | LUMEN diagnostics (scene, sequencer, console, SD state) | ≈ 400 | 0.4 |
 | Reserved minimum heap | 2,048 | 2.0 |
 | `.data` initialised, incl. newlib tables | 7,880 | 7.5 |
-| **Total** | **475,236** | **463.8** |
+| **Total** | **487,884** | **476.4** |
 
-**Everything other than the framebuffer is 14,436 bytes (13.8 KiB).** The
-framebuffer is 97.0% of static SRAM use, which is the expected shape for
-Architecture B and is the single fact the whole architecture turns on.
+**Everything other than the framebuffer and the staging band is 15,564 bytes
+(15.2 KiB).** The framebuffer is 94.4% of static SRAM use and the staging band a
+further 2.4%, which is the expected shape for Architecture B and is the single
+fact the whole architecture turns on.
+
+### Why the staging band is this size
+
+480 physical pixels wide, so it can stand in for any region including a
+full-width one, and 12 physical rows deep, which is six logical rows — a quarter
+of a character sprite. The depth is the only free parameter and it trades
+memory against the number of copies: a region is committed one band at a time, so
+a taller band means fewer, longer copies.
+
+12 rows costs 11,520 bytes and makes the worst single exposed write 11,520 bytes
+— roughly 3 µs, against a 925 µs blanking interval, so there is no reason to go
+larger. Halving it to 6 rows would save 5,760 bytes and double the copy count;
+the budget does not need the saving.
+
+The band height must be even, so that a band always covers whole logical rows.
+`static_assert`ed in `firmware/renderer/staging.h`.
 
 ---
 
@@ -161,7 +188,7 @@ never started — "0 bytes used" would imply we had measured it.
 **[RUNTIME]** — reported by the `memory` serial command.
 
 The heap occupies the gap between the end of `.bss` and the top of RAM, so its
-*maximum* extent is the 49,052 free bytes above. The `.heap` section reserves a
+*maximum* extent is the 36,404 free bytes above. The `.heap` section reserves a
 2,048-byte minimum; growth beyond that is via `sbrk`.
 
 | Metric | Source | Perturbing? |
@@ -214,15 +241,15 @@ next to.
 | | Bytes | KiB |
 |---|---|---|
 | Main striped SRAM | 524,288 | 512.0 |
-| Static allocations **[STATIC]** | 475,236 | 463.8 |
-| **Free** | **49,052** | **48.2** |
+| Static allocations **[STATIC]** | 487,884 | 476.4 |
+| **Free** | **36,404** | **35.6** |
 | Required safety margin | 16,384 | 16.0 |
-| **Uncommitted after the margin** | **32,668** | **32.2** |
+| **Uncommitted after the margin** | **20,020** | **19.6** |
 
 Plus, outside this region: 8 KiB of core 0 stack across both scratch banks (core 1 is not started, so its stack is zero bytes).
 
 **The provisional 16 KiB minimum uncommitted SRAM requirement is satisfied with
-31.9 KiB to spare.** `scripts/check_memory.py` enforces it and exits non-zero if
+19.6 KiB to spare.** `scripts/check_memory.py` enforces it and exits non-zero if
 a future change breaks it, so this fails at build time rather than at flash
 time.
 
@@ -239,6 +266,11 @@ The owner's hardware run produced runtime figures that did not obviously match
 the linker-derived ones. **Both sets were correct; they measure different
 things.** Resolved here with the arithmetic, because an unexplained
 2,024-byte gap in a memory budget is not acceptable.
+
+> The figures in this section are the ones measured at the build the owner ran.
+> They move with every build; the **2,024-byte offset between them is
+> structural** and does not. The reconciliation is what matters, not the
+> absolute values.
 
 ### Discrepancy 1 — static SRAM: 475,236 vs 472,920 bytes
 
@@ -336,11 +368,29 @@ The brief asks that these be distinguished, and the difference is instructive.
 | Total SRAM | 520 KiB | 520 KiB | — |
 | Usable for the framebuffer | 520 − 70 = 450 KiB "remaining 70 KiB" | 512 KiB region, 62 KiB left after the framebuffer | The brief's 70 KiB counts all 520 KiB; the framebuffer can only use the 512 KiB striped region, so the real figure is **62 KiB**, with 8 KiB available only as stacks |
 | Framebuffer | 460,800 B | 460,800 B | exact |
-| Everything else | unknown in advance | 14,436 B | — |
-| Free | ~70 KiB optimistic | 49,052 B | 8 KiB of the difference is the scratch banks; the rest is `.data`, the USB stack and the reserved heap |
+| Everything else | unknown in advance | 15,564 B | — |
+| Staging band (M0-F r2) | not foreseen | 11,520 B | Buys atomic region updates; the alternative was a 460,800-byte second framebuffer |
+| Free | ~70 KiB optimistic | 36,404 B | 8 KiB of the difference is the scratch banks; the rest is `.data`, the USB stack, the reserved heap and the staging band |
 
 The 8 KiB point is the one worth remembering: **70 KiB was never available as
-one block.** 62 KiB is, of which 47.9 KiB survives the firmware.
+one block.** 62 KiB is, of which 35.6 KiB survives the firmware.
+
+### The runtime heap figure reconciles with the linker
+
+The owner's round-1 `memory` command reported a **51,092-byte heap region**
+against the linker's 49,052 free bytes at that build:
+
+```
+free bytes from the linker map             49,052 B
+.heap reserved minimum, which the heap
+  region includes and "free" does not     + 2,048 B
+inter-section alignment                        −8 B
+                                          ─────────
+                                           51,092 B   = exactly what was reported
+```
+
+This is the first independent confirmation that the memory model matches the
+hardware, and it is worth more than either figure alone.
 
 ---
 
@@ -352,21 +402,35 @@ one block.** 62 KiB is, of which 47.9 KiB survives the firmware.
 |---|---|
 | 10 inhabitants × 128 B (routines, needs, pathfinding, animation) | 1,280 B |
 | Tilemap, 3 layers × 15×15 | 675 B |
-| Dirty-rectangle list, 64 × 16 B | 1,024 B |
+| Dirty-rectangle list | **already implemented**, 192 B, counted above |
 | Weather particles, 64 × 16 B | 1,024 B |
 | Travellers and wildlife, 8 entities | 1,024 B |
 | World clock, calendar, season, event state | 256 B |
 | Persistence staging (one flash sector) | 4,096 B |
 | Lighting palette sets, 8 × 64 B | 512 B |
-| Asset decode scratch | 2,048 B |
+| Asset decode scratch | **covered by the staging band** |
 | Pathfinding working set (15×15 A*) | 2,048 B |
-| **Subtotal** | **≈ 14,000 B** |
-| Contingency, 50% | 7,000 B |
-| **Projected total** | **≈ 21,000 B** |
+| **Subtotal** | **≈ 11,000 B** |
+| Contingency, 50% | 5,500 B |
+| **Projected total** | **≈ 16,500 B** |
 
-Against 32,668 B uncommitted: **≈ 12 KiB spare on top of the 16 KiB margin.**
+Against **20,020 B** uncommitted: **≈ 3.4 KiB spare on top of the 16 KiB
+margin.**
 
-**Conclusion: the projected memory budget supports the planned simulation.**
+**Conclusion: the projected budget still supports the planned simulation, but
+the headroom is now thin rather than comfortable.** M0-F round 2 spent 12.6 KiB
+of it on the staging band and the shimmer diagnostics, and this is stated here
+rather than absorbed quietly.
+
+Two levers exist if M1 needs the room back, in order of preference:
+
+| Lever | Recovers | Cost |
+|---|---|---|
+| Drop the bus-load generator from a non-diagnostic build | 1,024 B | Nothing; it exists only to test one shimmer hypothesis |
+| Halve the staging band to 6 physical rows | 5,760 B | Twice as many copies per region; the worst exposed write is already 3 µs against 925 µs of blanking, so this is close to free |
+
+Together those return 6,784 B, putting the headroom back to ≈ 10 KiB. Neither is
+needed yet, and neither will be done speculatively.
 
 What would change that answer:
 - A second framebuffer (impossible — 900 KiB).

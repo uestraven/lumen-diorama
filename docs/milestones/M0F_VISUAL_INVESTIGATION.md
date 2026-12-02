@@ -1,5 +1,18 @@
 # M0-F — Visual Stability and Brightness: Root-Cause Investigation
 
+> **OUTCOME, now that the owner has tested it.**
+>
+> | This document's claim | What the hardware said |
+> |---|---|
+> | C1 day/night palette multiplier causes the dimness and pulsing | Consistent: the unlit V01/V02 were bright enough and had no pulsing. |
+> | C2/C3 full-frame redraw during scanout causes the flashing | **CONFIRMED by the V01-versus-V03 experiment** - identical picture, stable when written once, flickering when rewritten. |
+> | Localized updates are the fix | **Confirmed for one sprite** (V05, V06 stable to 60 FPS). **Not sufficient for three sprites plus environment animation** (V07 blinks), which is a second defect - see `M0F_BLINK_INVESTIGATION.md`. |
+> | C9 ST7701S initialisation, residual | Still open, and now the leading candidate for the newly reported shimmer - see `M0F_SHIMMER_INVESTIGATION.md`. |
+> | - | **Unpredicted: a fine shimmer on detailed imagery**, absent on flat colour, independent of backlight, present when the framebuffer is never written. Investigated separately. |
+>
+> Kept as written otherwise; it is the record of what was predicted before the
+> measurement.
+
 **Question:** the owner reports the display looks *dim* and *flashy* rather than
 a stationary image.
 

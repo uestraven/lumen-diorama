@@ -1,6 +1,7 @@
 # Risk Register and Known Limitations
 
-As of M0 Gate A. Risks are ordered by expected impact, not by probability.
+As of M0-F round 2, after the owner's first physical visual validation. Risks
+are ordered by expected impact, not by probability.
 
 Severity: **High** — could invalidate the architecture or block the milestone ·
 **Medium** — would need rework · **Low** — inconvenient.
@@ -436,3 +437,68 @@ Not risks — things that are simply true and should not surprise anyone.
 | D06 approximates, not replicates, the eventual workload | Geometric placeholders with the right *shape* of cost (tile count, sprite count, transparency, animation, palette work), not the real artwork. |
 | The firmware contains no touch support at all | Intentional. The non-touch board is the target. |
 | Flash is 0.52% used | Not a limitation; recorded so nobody optimises flash. |
+
+---
+
+## R18 — A localized update can expose a half-finished frame
+
+| | |
+|---|---|
+| **Severity** | High, now mitigated |
+| **Status** | Fix implemented, physical validation PENDING |
+
+The RGB interface has no frame memory, so the scanout DMA reads the framebuffer
+continuously and any sequence of writes is visible in whatever intermediate
+states it passes through. The first localized implementation restored the
+background under each character and redrew the characters afterwards, so between
+those passes the framebuffer held a frame with the characters missing. The owner
+saw them blink several times a second in V07.
+
+**Mitigation.** A dirty region is composed complete - including every character
+covering it - in an 11,520-byte staging buffer and copied in whole, so the
+framebuffer transitions directly from old content to new. Host-tested for
+atomicity after every band copy. See `docs/milestones/M0F_BLINK_INVESTIGATION.md`.
+
+**Residual.** Whether the panel is visibly stable is unverified. The exposed
+write interval is now instrumented but has never been measured on hardware.
+
+---
+
+## R19 — Fine shimmer on detailed imagery, cause unknown
+
+| | |
+|---|---|
+| **Severity** | Medium to High - affects the product's whole purpose |
+| **Status** | Under investigation, no fix |
+
+The owner reports a fine shimmer across detailed imagery that is present when
+the framebuffer is provably not being written, is unaffected by backlight
+brightness, and is absent from flat colour fields. Four candidates remain:
+marginal RGB data setup time, DMA starvation, panel inversion, and coupling into
+the two panel colour inputs this board leaves undriven. See
+`docs/milestones/M0F_SHIMMER_INVESTIGATION.md`.
+
+**It may not be fixable in firmware.** If it is inherent to the panel or the
+board's wiring, the honest outcomes are to live with it, to change the artwork
+to avoid the spatial frequencies that trigger it, or to change hardware. A
+26-pattern diagnostic suite exists to find out which.
+
+---
+
+## R20 — Running at the rated 150 MHz halves the data setup margin
+
+| | |
+|---|---|
+| **Severity** | Medium |
+| **Status** | Accepted; a consequence of R3's decision, now quantified |
+
+The data state machine recovers the pixel-clock phase by sampling PCLK, so the
+delay from the clock edge to the data being driven is measured in system clocks.
+At Waveshare's 240 MHz that is about 12 ns, leaving roughly 19 ns of setup; at
+our rated 150 MHz it is about 20 ns, leaving roughly 11 ns, and the figure
+varies by up to 6.7 ns in a 16-pixel pattern because 150/32 is not an integer.
+
+The project does not overclock, so if this proves to be the cause of R19 the
+remedies are pad drive strength, a deterministic data-to-clock phase in the PIO
+program, or a lower pixel clock - not a faster processor. The ST7701S's required
+setup time is unknown to this project, so 11 ns cannot be called a violation.

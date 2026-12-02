@@ -23,7 +23,7 @@ Project LUMEN, as of M0. Companion documents:
               │                                         │
    ┌──────────▼──────────┐                 ┌───────────▼───────────┐
    │   tests/            │                 │   firmware/           │
-   │   264 host tests    │                 │   RP2350, Cortex-M33  │
+   │   328 host tests    │                 │   RP2350, Cortex-M33  │
    │   gcc-16, ASan/UBSan│                 │   arm-none-eabi-gcc   │
    └─────────────────────┘                 └───────────┬───────────┘
                                                         │
@@ -33,7 +33,8 @@ Project LUMEN, as of M0. Companion documents:
                                            │       PIO+DMA scanout,  │
                                            │       ST7701, RTC, I2C, │
                                            │       backlight, sysinfo│
-                                           │ renderer/  framebuffer  │
+                                           │ renderer/  framebuffer, │
+                                           │            staging band │
                                            │ diagnostics/ runner,    │
                                            │       bench, console    │
                                            │ storage/   microSD      │
@@ -50,14 +51,18 @@ exists.
 **`engine/` must not include a single Pico SDK header.**
 
 This is the most important structural decision in the project, and it is
-load-bearing rather than stylistic. The consequence is that 264 host tests and
-2.46 million assertions exercise the *same binary logic* that runs on the board:
+load-bearing rather than stylistic. The consequence is that 328 host tests and
+16.1 million assertions exercise the *same binary logic* that runs on the board:
 
 | Pure logic, host-tested | Hardware-only, physically tested |
 |---|---|
 | RGB565 packing and the panel bit order | Whether those bits reach the right pins |
 | 2× integer scaling | Whether 2× looks right on glass |
 | Rectangle clipping | — |
+| Dirty-region merging, and that merged regions are disjoint | — |
+| That a staged region update is atomic: every intermediate state shows only old or new pixels | Whether the panel looks stable |
+| That a localized update run equals a full compose, byte for byte | — |
+| That each static test pattern is the pattern it claims to be | Whether the panel shimmers on it |
 | Sprite transparency and animation indexing | — |
 | Tilemap bounds | — |
 | Calendar validation, leap years, ISO 8601 | — |
@@ -172,9 +177,21 @@ panics, and nothing prints and continues in a broken state — the vendor driver
 
 ### `renderer/` — the framebuffer
 
-One file, deliberately. `framebuffer.cpp` holds the static 450 KiB array and
-hands out a `Surface`. All drawing is the engine's clipped primitives, so no
-firmware code indexes the framebuffer directly.
+`framebuffer.cpp` holds the static 450 KiB array and hands out a `Surface`. All
+drawing is the engine's clipped primitives, so no firmware code indexes the
+framebuffer directly.
+
+`staging.cpp` holds an 11,520-byte band — 480 x 12 physical pixels — and the
+commit path that uses it. A dirty region is composed **into the band**, off
+screen, and the finished band is copied into the framebuffer in one pass. This
+exists because the scanout DMA reads the framebuffer continuously: anything
+composed directly into it is visible in every intermediate state it passes
+through, including the state where a sprite has been erased and not yet redrawn.
+That was M0-F's defect A. `docs/milestones/M0F_BLINK_INVESTIGATION.md`.
+
+The band's geometry and its copy live in the engine (`staged_update.h`) so the
+arithmetic the panel depends on is host-tested; the firmware adds only the
+timing and the scanout position.
 
 ### `diagnostics/`
 
@@ -287,7 +304,7 @@ so the published SHA-256 identifies the source rather than the build run.
 | `Surface` carries a clip rectangle | Makes a region compose provably identical to the same region of a full compose — the property localized updates depend on, and the one `test_still_scene.cpp` asserts. |
 | 150 MHz, not Waveshare's 240 MHz | Constraint 3. The PIO divider is exact at 150 MHz. §7. |
 | Static framebuffer, not `malloc` | Cannot fail at run time; visible in the map; makes free SRAM a compile-time quantity. |
-| Engine must not include SDK headers | Enables 264 host tests over the same code the board runs. §2. |
+| Engine must not include SDK headers | Enables 328 host tests over the same code the board runs. §2. |
 | 240×240 logical with compile-time 2× | Integer scaling has one correct answer; lets D04 assert exactness. §3. |
 | Indexed assets in flash, not SRAM | Assets cost zero SRAM; palette indirection makes lighting a 32-entry operation. §4. |
 | ST7701 init sequence verbatim | Panel-module-specific gamma and charge-pump values, not derivable, not testable without hardware. |

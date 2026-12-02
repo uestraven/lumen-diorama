@@ -1,16 +1,16 @@
 # Project Status
 
-**Updated: 2026-12-02**
+**Updated: 2026-12-02 (round 2)**
 
 | | |
 |---|---|
 | **Milestone** | M0 — Hardware Validation and Repository Initialization |
-| **Sub-milestone** | M0-F — visual stability and brightness |
+| **Sub-milestone** | M0-F — visual stability, round 2 (two separate defects) |
 | **Gate A** | **PASS** |
 | **Gate B** | **PENDING** |
 | **M0** | **OPEN — awaiting physical visual validation** |
 | **M1** | **NOT STARTED** |
-| **Blocking** | The board's owner running `docs/milestones/M0F_VISUAL_VALIDATION.md` |
+| **Blocking** | The board's owner running `docs/milestones/M0F_VISUAL_VALIDATION_2.md` |
 
 ---
 
@@ -22,19 +22,39 @@ measured refresh, 99.97 % render CPU, zero DMA errors), and the owner reported
 one material visual defect: the picture looked **dim and flashy rather than
 stationary**.
 
-M0-F investigated that before changing anything and found two confirmed causes —
-D06's deliberate 16–100 % day/night brightness ramp, and full-frame redraw taking
-~54 ms against a 16.24 ms scanout period, which erases sprites for part of every
-cycle. Seven controlled visual modes (V01–V07) now exist to test that explanation
-on glass. Reasoning: `docs/milestones/M0F_VISUAL_INVESTIGATION.md`.
+M0-F round 1 investigated that, implemented seven controlled modes, and the
+owner tested them. **The main hypothesis was confirmed**: V01 and V03 show a
+byte-identical picture and differ only in whether the firmware keeps writing it;
+V01 was stable and V03 flickered. V05 and V06 — localized updates with one
+character — were stable to 60 FPS.
+
+Round 1 left two defects, now treated separately:
+
+**Defect A, character blinking in V07.** Three characters plus animated water
+and smoke blinked several times a second. Root cause: a localized update restored
+the background under each character and redrew the characters in a later pass, so
+the panel could be shown a frame with the characters missing — and on the frames
+where the pond was recomposed, the gap was longest. Fixed by composing each dirty
+region complete in an 11,520-byte staging buffer and copying the finished region
+in, so no intermediate state ever reaches the panel.
+`docs/milestones/M0F_BLINK_INVESTIGATION.md`.
+
+**Defect B, a fine shimmer on detailed imagery.** Present in V01, where the
+framebuffer is written once and never again; unaffected by backlight; absent on
+flat colour. **Not a rendering defect** — `fbhash` now proves the framebuffer is
+unchanged while it happens. Four candidates remain: marginal RGB data setup time,
+DMA starvation, panel inversion, and coupling into the two panel colour inputs
+this board leaves undriven. 26 static patterns exist to tell them apart. No
+speculative fix has been applied and none will be without evidence.
+`docs/milestones/M0F_SHIMMER_INVESTIGATION.md`.
 
 **The completed per-test matrix has not been returned to this repository.** No
 individual test is recorded as passed here, the eighteen functional tests stay
 PENDING, and so do the eleven visual criteria (S1–S5, A1–A6). The owner's
 `bench` figures above are their report, not a result this repository verified.
 
-On the software side: zero warnings under `-Werror`, 264 host tests with
-3,423,622 assertions clean under AddressSanitizer, UndefinedBehaviorSanitizer and
+On the software side: zero warnings under `-Werror`, 328 host tests with
+16,138,929 assertions clean under AddressSanitizer, UndefinedBehaviorSanitizer and
 LeakSanitizer, memory budget derived from the linker map with 47.9 KiB free
 against a 16 KiB requirement, and `lumen-m0.uf2` built, checksummed and
 reproducible.
@@ -54,6 +74,9 @@ reproducible.
 | Memory budget | Derived from the ELF, enforced at build time |
 | Diagnostic firmware | D01–D07, benchmark, RTC, read-only microSD, 17-command serial console |
 | Visual diagnostics (M0-F) | V01–V07, independently selectable; localized dirty-region updates; `bl` / `fps` / `vsync` controls |
+| Staged updates (M0-F r2) | Complete-region composition into a bounded staging band; transitive dirty-region merging; beam-aware commits; legacy path retained for A/B |
+| Isolation workloads (M0-F r2) | 8 configurations, one scene element at a time, on either update path |
+| Shimmer diagnostics (M0-F r2) | 26 static patterns, framebuffer checksum, pad drive/slew, DMA bus priority, bus-load generator |
 | Host tests | 264 passing |
 | Validation package | 20-section owner guide, 18-test matrix; plus a 14-section visual guide with the V01–V07 comparison checklist |
 | Documentation | 14 documents |
@@ -62,14 +85,16 @@ reproducible.
 
 | Metric | Value | How |
 |---|---|---|
-| Host tests | 264 passing / 0 failing | `scripts/run_tests.sh --asan` |
-| Assertions | 3,423,622 | test harness |
-| Firmware flash | 87,852 B (0.52% of 16 MB) | `arm-none-eabi-size` |
-| Firmware SRAM, static | 475,236 B (90.64% of 512 KiB) | linker map |
+| Host tests | 328 passing / 0 failing | `scripts/run_tests.sh --asan` |
+| Assertions | 16,138,929 | test harness |
+| Firmware flash | 106,308 B (0.63% of 16 MB) | `arm-none-eabi-size` |
+| Firmware SRAM, static | 487,884 B (93.06% of 512 KiB) | linker map |
 | — framebuffer | 460,800 B | `nm`, symbol size |
-| — everything else | 14,436 B | derived |
-| Free SRAM | 49,052 B (47.9 KiB) | derived |
-| Uncommitted after the 16 KiB margin | 32,668 B (31.9 KiB) | derived |
+| — staging band | 11,520 B | `nm`, symbol size |
+| — load-generator scratch | 1,024 B | `nm`, symbol size |
+| — everything else | 14,540 B | derived |
+| Free SRAM | 36,404 B (35.6 KiB) | derived |
+| Uncommitted after the 16 KiB margin | 20,020 B (19.6 KiB) | derived |
 | Core 0 stack usable | 8,192 B | `__StackTop − __StackLimit`; spans both non-striped banks because core 1 is never started |
 | UF2 size | 192,000 B | build output |
 | Computed refresh rate | 61.57 Hz | `display_timing.h`, from the PIO loop counts |
@@ -83,22 +108,33 @@ here, and all against the D06 workload, which M0-F left untouched.
 
 | Metric | Value |
 |---|---|
-| Application render rate | 18.62 FPS (53.7 ms period) |
-| Worst-case render time | 53.919 ms |
-| Render CPU utilisation | 99.97 % |
+| Application render rate, D06 | 18.62 FPS (53.7 ms period) |
+| Worst-case render time, D06 | 53.919 ms |
+| Render CPU utilisation, D06 | 99.97 % |
+| Localized update rate, V06 | 60.00 FPS |
+| Localized mean update time, V06 | 9,358 µs — **dominated by the vblank wait**, not by writing |
+| Pixels per localized update, V06 | 3,072 |
 | Measured refresh rate | 61.58 Hz (16.24 ms) |
+| Free heap reported | 51,092 B |
 | DMA errors | 0 |
 
 Zero DMA errors means the transfers completed. It is **not** evidence that the
 picture was visually correct — the owner's report says it was not.
 
+The 9,358 µs figure was measured around the whole update including the wait for
+vertical blanking, so it does **not** show that writing overran the 925 µs
+blanking interval. The firmware now reports wait, compose and framebuffer-write
+times separately, so the next round returns that as a number.
+
 ## Not measured — needs hardware
 
-Visual stability of V01–V07, perceived brightness at each backlight step,
-backlight polarity, tearing severity, panel colour accuracy, runtime heap use,
-stack high-water mark, RTC accuracy and retention, microSD behaviour, 30-minute
-stability, power-cycle recovery, and whether V05's localized updates leave any
-trail or seam.
+Whether the staged update path stops the blinking; the framebuffer-write
+interval on hardware; which static patterns shimmer and whether orientation,
+contrast, line count or processor load changes it; whether pad drive strength
+helps or hurts, and in which direction; backlight polarity; panel colour
+accuracy; runtime heap use; stack high-water mark; RTC accuracy and retention;
+microSD behaviour; 30-minute stability; power-cycle recovery; and whether the
+staged path introduces a seam between bands.
 
 Every one of these appears in a validation matrix as PENDING.
 
@@ -119,16 +155,18 @@ Every one of these appears in a validation matrix as PENDING.
 
 ## Immediate next steps
 
-1. **Owner:** flash the M0-F `dist/lumen-m0.uf2` and work through
-   `docs/milestones/M0F_VISUAL_VALIDATION.md` (~35 minutes).
-2. **Owner:** return the §11 comparison table, the serial log, photographs of
-   V01/V02/V05/V07, and ideally a video of V04 then V05 — the V01-vs-V03 and
-   V04-vs-V05 comparisons are what decide the outcome.
-3. **Then:** either confirm the localized-update approach and fold it into the
-   M1 renderer, or — if V01 itself is unstable or V02 is still dim with no
-   software dimming — investigate the ST7701S initialisation, which this round
-   deliberately did not touch.
-4. **Also outstanding:** the completed 18-test functional matrix from
+1. **Owner:** flash the round-2 `dist/lumen-m0.uf2` and work through
+   `docs/milestones/M0F_VISUAL_VALIDATION_2.md` (~50 minutes).
+2. **Owner, Part A:** the legacy-versus-staged A/B in V07, the eight-workload
+   isolation sweep on both paths, and the `visual status` block including
+   `worst write fits in blanking`.
+3. **Owner, Part B:** both `fbhash` values, the 26-pattern sweep, and
+   specifically `vstripe1` against `hstripe1`, plus whether processor load and
+   pad drive strength change anything — and in which direction.
+4. **Then:** fold the staged path into the M1 renderer if it holds up; and for
+   the shimmer, either act on whichever candidate the patterns identify or, if
+   it points at the panel, obtain the ST7701S data sheet or ask Waveshare.
+5. **Also outstanding:** the completed 18-test functional matrix from
    `M0_PHYSICAL_VALIDATION.md`, which Gate B still needs.
 
 **M1 does not begin until Gate B passes and the owner says so.**

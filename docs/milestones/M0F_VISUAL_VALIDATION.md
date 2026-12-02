@@ -1,4 +1,11 @@
-# M0-F Visual Validation — Windows 11 + PuTTY
+# M0-F Visual Validation, Round 1 — Windows 11 + PuTTY
+
+> **COMPLETED. The owner ran this round and returned results; they are recorded
+> in §15 below and supersede every PENDING marker in this document. Round 2 is
+> `M0F_VISUAL_VALIDATION_2.md`.**
+>
+> Kept unchanged apart from this header and §15, because it is the record of
+> what was asked and what was answered.
 
 **For the owner. You already have the board working — this is about how it
 *looks*.**
@@ -460,3 +467,74 @@ Please return:
 Say so. It is entirely possible that localized updates introduce an artefact we
 have not predicted — a seam, a trail, a region that does not refresh. That is
 exactly what this round is for, and finding it now is the point.
+
+---
+
+## 15. Results as returned by the owner
+
+Recorded verbatim in substance. These supersede the PENDING markers above.
+
+| Mode | Result |
+|---|---|
+| V01 static | Stable, with **slight fine shimmering** |
+| V02 brightness | Stable, with slight fine shimmering |
+| V03 identical full redraw | **Visible flickering** |
+| V04 full redraw + sprite | **Visible flickering** |
+| V05 localized | **Stable** |
+| V06 localized, paced | **Stable up to 60 FPS application rate** |
+| V07 environment | **Each character visibly blinks several times per second** |
+
+On the shimmer:
+
+- Resembles fine shimmering across the entire image — **not** moving bands and
+  **not** geometric distortion.
+- **Unaffected by backlight brightness.**
+- **Not visible** on the solid white, red, green or blue diagnostic screens.
+
+Measurements returned:
+
+| Quantity | Value |
+|---|---|
+| D06 representative workload | 18.62 FPS |
+| Localized diagnostic workload | 60.00 FPS |
+| Mean localized update time | 9,358 µs |
+| Pixels in the last update | 3,072 |
+| LCD refresh rate | ~61.58 Hz |
+| DMA errors | 0 |
+| Scanout stall recoveries | 0 |
+| Free heap | 51,092 B |
+
+### What this established
+
+**The V01-versus-V03 comparison came out as predicted.** The two display a
+byte-identical picture and differ only in whether the firmware keeps writing it;
+V01 was stable and V03 flickered. That confirms the round-1 hypothesis: writing
+a full frame into the framebuffer while the panel is scanning it out is what
+produced the flashing in D06. V05 being stable confirms that localized updates
+address it for a single sprite.
+
+**V07 did not follow.** Three characters plus animated water and smoke blinked,
+and a localized update is supposed to be the fix. That is a second, narrower
+defect in the update path, investigated in `M0F_BLINK_INVESTIGATION.md`.
+
+**The shimmer was not predicted at all**, and the three properties above rule
+out the renderer, the backlight and palette scaling. It is investigated as a
+separate problem in `M0F_SHIMMER_INVESTIGATION.md`.
+
+### Acceptance criteria, as resolved by this round
+
+| # | Criterion | Outcome |
+|---|---|---|
+| S1 | Appears stationary | met, with the shimmer noted |
+| S2 | No perceptible unintended flicker | **NOT MET** — the shimmer |
+| S3 | No unintended brightness changes | met |
+| S4 | Crisp pixel boundaries | met |
+| S5 | Satisfactory brightness at a safe backlight setting | met |
+| A1 | Stationary background preserved | met in V05, **not in V07** |
+| A2 | No objectionable screen tearing | met |
+| A3 | No objectionable full-screen flashing | met in V05/V06, **not in V03/V04** |
+| A4 | Localized animations display consistently | **NOT MET** — V07 |
+| A5 | At least 10 application FPS | met — 60.00 |
+| A6 | No DMA errors or stall recoveries | met — 0 and 0 |
+
+M0-F remains open on S2 and A4.

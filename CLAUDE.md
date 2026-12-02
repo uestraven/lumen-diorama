@@ -119,7 +119,7 @@ lumen-diorama/
 ### The two-tier source rule
 
 **`engine/` must not include a single Pico SDK header.** This is load-bearing,
-not stylistic. It is what lets 264 host tests exercise the same code that runs
+not stylistic. It is what lets 328 host tests exercise the same code that runs
 on the board: colour conversion, coordinate transforms, integer scaling,
 clipping, sprite transparency, animation indexing, calendar arithmetic, RTC
 register packing, command parsing, benchmark statistics and the storage safety
@@ -191,6 +191,12 @@ alternatives rejected. The existing ones:
 | Decision | Where |
 |---|---|
 | Localized dirty-region updates instead of full-frame redraw | `docs/milestones/M0F_VISUAL_INVESTIGATION.md` §3 |
+| Dirty regions composed COMPLETE, never background-then-sprites | `docs/milestones/M0F_BLINK_INVESTIGATION.md` §4 |
+| An 11,520-byte staging band, so a region update is atomic | `firmware/renderer/staging.h` |
+| Overlapping dirty rectangles merged transitively | `engine/include/lumen/dirty.h` |
+| `Surface` carries an origin, so staging addresses scene coordinates | `engine/include/lumen/raster.h` |
+| Pad drive/slew and DMA priority exposed, not changed, at boot | `firmware/hal/signal_tuning.h` |
+| No panel register is written for the shimmer investigation | `docs/milestones/M0F_SHIMMER_INVESTIGATION.md` §4 |
 | Clip rectangle on `Surface`, so a region compose is bit-identical to a full one | `engine/include/lumen/raster.h` |
 | The M0-F diorama is unlit — no day/night multiplier | `engine/include/lumen/still_scene.h` |
 | V01–V07 are selected manually and never auto-cycle | `firmware/diagnostics/visual.h` |
@@ -241,6 +247,16 @@ When you make a new one, add a row and write the rationale next to the code.
   scanout DMA completion interrupt.
 - **PIO has no TX-underrun status bit.** An underrun shows as a visible smear
   and cannot be counted in software. Reported as unavailable, not as zero.
+- **`clk_sys / hsync_sm_clk` is 4.6875, not an integer.** The data state machine
+  samples PCLK to find the sampling edge, so the data-to-clock delay varies by
+  up to one system clock in a 16-pixel pattern. At 150 MHz that leaves roughly
+  11 ns of setup. See `docs/milestones/M0F_SHIMMER_INVESTIGATION.md` §4.
+- **The panel's `LCD_R0` and `LCD_B0` inputs are not wired to any GPIO.** COLMOD
+  selects RGB666 and we drive 16 of 18 lines. Whether those two are tied or
+  floating is not visible in any published schematic.
+- **Anything composed directly into the framebuffer is visible half-finished.**
+  There is no moment when the scanout is not reading it. Compose into staging
+  and copy the finished region in.
 - **`time_us_32()` wraps every ~71.6 minutes**, uncomfortably close to the
   30-minute soak. Use `time_us_64()` for anything cumulative.
 - **The Pico SDK ships its sources as INTERFACE libraries**, so SDK `.c` files

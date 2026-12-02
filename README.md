@@ -19,33 +19,46 @@ Entirely offline.
 | | |
 |---|---|
 | **Milestone** | **M0 — Hardware Validation and Repository Initialization** |
-| **Sub-milestone** | **M0-F — visual stability and brightness** |
+| **Sub-milestone** | **M0-F — visual stability, round 2** |
 | **Gate A** (software ready for physical validation) | **PASS** |
 | **Gate B** (physical validation complete) | **PENDING** |
-| **Next action** | **The board's owner runs [`docs/milestones/M0F_VISUAL_VALIDATION.md`](docs/milestones/M0F_VISUAL_VALIDATION.md)** |
+| **Next action** | **The board's owner runs [`docs/milestones/M0F_VISUAL_VALIDATION_2.md`](docs/milestones/M0F_VISUAL_VALIDATION_2.md)** |
 
-The M0 diagnostic firmware **has** now run on the owner's board. It brought the
-panel up, the benchmark produced real numbers, and the owner reported one
-material visual defect: the picture looked **dim and flashy rather than
-stationary**. That is what M0-F investigates, and the V01–V07 diagnostic modes
-exist to test the explanation on glass.
+The firmware has run on the owner's board through two rounds. Round 1 confirmed
+the main M0-F hypothesis — an identical picture is stable when written once and
+flickers when rewritten continuously — and left **two defects**:
 
-**The completed per-test matrix has not been returned to this repository**, so no
-individual test here is recorded as passed and Gate B remains PENDING. The eleven
-visual acceptance criteria (S1–S5, A1–A6) are all PENDING too.
+- **Defect A, character blinking.** Three characters plus animated water and
+  smoke blinked several times a second. Root cause found: a localized update
+  erased each character and redrew it in a later pass, so the panel could be
+  shown a frame with the characters missing. Fixed by composing each dirty
+  region complete in an 11,520-byte staging buffer and copying the finished
+  region in. [`M0F_BLINK_INVESTIGATION.md`](docs/milestones/M0F_BLINK_INVESTIGATION.md)
+- **Defect B, a fine shimmer on detailed imagery.** Present when the framebuffer
+  is provably not being written, unaffected by brightness, absent on flat
+  colour. **Not a rendering defect.** Four candidates remain in the signal path
+  and the panel; a 26-pattern diagnostic suite exists to tell them apart, and no
+  speculative fix has been applied. [`M0F_SHIMMER_INVESTIGATION.md`](docs/milestones/M0F_SHIMMER_INVESTIGATION.md)
+
+**No acceptance criterion is marked passed.** Gate B remains PENDING, the
+completed 18-test functional matrix has not been returned, and the round-2
+criteria (B1–B7, C1–C5) are all PENDING.
 
 | Measured | Where it came from |
 |---|---|
-| Host tests | 264 passing, 3,423,622 assertions, clean under ASan/UBSan/LSan |
-| Firmware flash | 87,852 B (0.52% of 16 MB) |
-| Firmware SRAM | 475,236 B of 512 KiB (90.64%), **47.9 KiB free** |
-| Framebuffer | 460,800 B (450 KiB) — 97% of static SRAM use |
+| Host tests | 328 passing, 16,138,929 assertions, clean under ASan/UBSan/LSan |
+| Firmware flash | 106,308 B (0.63% of 16 MB) |
+| Firmware SRAM | 487,884 B of 512 KiB (93.06%), **35.6 KiB free** |
+| Framebuffer | 460,800 B (450 KiB) |
+| Staging buffer | 11,520 B — one 480 × 12 band, not a second framebuffer |
 | Computed refresh rate | 61.57 Hz — derived from the PIO timing |
 | **Measured refresh rate** | **61.58 Hz** — owner's `bench report` |
 | **Measured application rate** | **18.62 FPS** on D06, 99.97% CPU — owner's `bench report` |
+| **Measured localized rate** | **60.00 FPS** — owner's round-1 `visual status` |
 
-Those two measured figures are the owner's, against the D06 workload, which is
-unchanged. V-mode rates are a different workload and are not comparable.
+Those measured figures are the owner's. The D06 figure is against the
+representative workload, which is unchanged; the localized figure is a different
+workload and the two are not comparable.
 
 ---
 
@@ -54,7 +67,7 @@ unchanged. V-mode rates are a different workload and are not comparable.
 ```bash
 scripts/setup_toolchain.sh      # install the pinned toolchain and SDK (~5 min)
 scripts/verify_deps.sh          # confirm everything is present and pinned
-scripts/run_tests.sh --asan     # 264 host tests, with sanitizers
+scripts/run_tests.sh --asan     # 328 host tests, with sanitizers
 scripts/build_firmware.sh       # build lumen-m0.uf2
 scripts/package_release.sh      # assemble dist/ with checksums
 ```
@@ -101,7 +114,14 @@ and held until changed — no cycling, no weather, no brightness ramp:
 | **V07** | Three characters, a shimmering pond and chimney smoke; everything else frozen |
 
 V01 against V03 is the decisive pair: the two display a byte-identical picture
-and differ only in whether the firmware keeps writing it.
+and differ only in whether the firmware keeps writing it. On hardware, V01 was
+stable and V03 flickered — which is what the architecture predicted.
+
+Round 2 adds eight **isolation workloads** (`visual iso 1..8`), each adding one
+scene element, selectable against either update path (`visual path
+legacy|staged`), and a suite of 26 **static patterns** (`pat list`) for the
+shimmer investigation — each rendered once in physical pixels and held, with
+`fbhash` to prove the framebuffer is not being written.
 
 Connect a serial terminal for a diagnostic console:
 
@@ -112,6 +132,10 @@ bench start | stop | report
 rtc get | set YYYY-MM-DDTHH:MM:SSZ
 sd status | test
 visual 1..7 | off | status | vsync on|off
+visual iso 1..8 | path legacy|staged | beam on|off
+pat list | pat <name>          26 static patterns, held
+fbhash                         CRC-32 of the framebuffer
+signal · pads drive|slew · busprio · load
 bl 0..100 · fps 0|10|15|20
 ```
 
@@ -153,7 +177,7 @@ alternatives, in
 
 ### The two-tier source rule
 
-`engine/` contains no Pico SDK headers at all. That is what lets 264 host tests
+`engine/` contains no Pico SDK headers at all. That is what lets 328 host tests
 exercise the same code the board runs — colour conversion, integer scaling,
 clipping, sprite transparency, calendar arithmetic, RTC register packing,
 command parsing, benchmark statistics and the microSD safety policy are all
@@ -169,7 +193,7 @@ points one way.
 ```
 engine/      Platform-independent logic. No SDK. Host-testable.
 firmware/    RP2350 code: hal/ renderer/ diagnostics/ storage/ boards/
-tests/       264 host-native tests
+tests/       328 host-native tests
 scripts/     setup, build, test, package, verify
 docs/        architecture/ hardware/ milestones/
 simulator/   future: desktop preview
@@ -190,8 +214,11 @@ third_party/ vendored dependencies and licences
 | [`CLAUDE.md`](CLAUDE.md) | Project vision, constraints, milestone boundaries, approval gates, and the things that will bite you. Read before changing anything. |
 | [`docs/milestones/M0.md`](docs/milestones/M0.md) | What M0 did, requirement by requirement, including six stated deviations |
 | [`docs/milestones/M0_PHYSICAL_VALIDATION.md`](docs/milestones/M0_PHYSICAL_VALIDATION.md) | The owner's hands-on guide and the 18-test validation matrix |
-| [`docs/milestones/M0F_VISUAL_VALIDATION.md`](docs/milestones/M0F_VISUAL_VALIDATION.md) | **Current task.** The visual validation guide (Windows 11 + PuTTY) and the V01–V07 comparison checklist |
-| [`docs/milestones/M0F_VISUAL_INVESTIGATION.md`](docs/milestones/M0F_VISUAL_INVESTIGATION.md) | Why the display looked dim and flashy: two confirmed causes, four refuted, two left as hypotheses |
+| [`docs/milestones/M0F_VISUAL_VALIDATION_2.md`](docs/milestones/M0F_VISUAL_VALIDATION_2.md) | **Current task.** Round-2 validation guide: the blink A/B, the isolation sweep and the shimmer pattern sweep |
+| [`docs/milestones/M0F_BLINK_INVESTIGATION.md`](docs/milestones/M0F_BLINK_INVESTIGATION.md) | Defect A: why the characters blinked, what was refuted along the way, and the staged-update fix |
+| [`docs/milestones/M0F_SHIMMER_INVESTIGATION.md`](docs/milestones/M0F_SHIMMER_INVESTIGATION.md) | Defect B: four candidate causes for the shimmer, each with the pattern that tests it |
+| [`docs/milestones/M0F_VISUAL_VALIDATION.md`](docs/milestones/M0F_VISUAL_VALIDATION.md) | Round 1, completed, with the owner's results recorded |
+| [`docs/milestones/M0F_VISUAL_INVESTIGATION.md`](docs/milestones/M0F_VISUAL_INVESTIGATION.md) | Round-1 investigation: why the display looked dim and flashy, with how each prediction turned out |
 
 **Engineering**
 
@@ -204,7 +231,7 @@ third_party/ vendored dependencies and licences
 | [`docs/hardware/GPIO_SAFETY_AUDIT.md`](docs/hardware/GPIO_SAFETY_AUDIT.md) | Per-pin electrical safety audit: can this firmware harm the non-touch board? |
 | [`docs/hardware/SOURCES.md`](docs/hardware/SOURCES.md) | Every source consulted, with URL, date and SHA-256 |
 | [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md) | Toolchain installation and build instructions |
-| [`docs/RISKS.md`](docs/RISKS.md) | 17 risks and the known limitations |
+| [`docs/RISKS.md`](docs/RISKS.md) | 20 risks and the known limitations |
 | [`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md) | M0 through M6 |
 | [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) | Current state, updated as work proceeds |
 
