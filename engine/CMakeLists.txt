@@ -18,6 +18,7 @@ add_library(lumen_engine STATIC
     src/raster.cpp
     src/scene.cpp
     src/stats.cpp
+    src/still_scene.cpp
     src/storage.cpp
 )
 
