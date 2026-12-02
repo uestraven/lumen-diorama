@@ -5,21 +5,21 @@ ELF: build/firmware/firmware/lumen_m0_diagnostics.elf
 Map: build/firmware/firmware/lumen_m0_diagnostics.elf.map
 
 FLASH (16 MB, XIP)
-  used                        87,852 B (85.8 KiB)
-  free                        16,689,364 B (15.92 MiB)
-  utilisation                 0.52%
+  used                        106,308 B (103.8 KiB)
+  free                        16,670,908 B (15.90 MiB)
+  utilisation                 0.63%
 
 SRAM: main striped region (512 KiB, 0x20000000)
-  .bss                        465,036 B (454.1 KiB)
-  .data                       7,880 B (7.7 KiB)
+  .bss                        477,668 B (466.5 KiB)
+  .data                       7,896 B (7.7 KiB)
   .heap                       2,048 B (2.0 KiB)
   .ram_vector_table           272 B
   --------------------------------------------------------
-  total static                475,236 B (464.1 KiB)
+  total static                487,884 B (476.4 KiB)
   of which framebuffer        460,800 B (450.0 KiB)
-  of which everything else    14,436 B (14.1 KiB)
-  free (heap + margin)        49,052 B (47.9 KiB)
-  utilisation                 90.64%
+  of which everything else    27,084 B (26.4 KiB)
+  free (heap + margin)        36,404 B (35.6 KiB)
+  utilisation                 93.06%
 
 SRAM: non-striped scratch banks (2 x 4 KiB) - the stacks
   .stack_dummy                4,096 B (4.0 KiB) @ 0x20081000
@@ -30,8 +30,10 @@ SRAM: non-striped scratch banks (2 x 4 KiB) - the stacks
 
 Largest statically allocated objects
    460,800 B (450.0 KiB)  _ZN5lumen2fb12_GLOBAL__N_119g_lumen_framebufferE
+     11,520 B (11.2 KiB)  _ZN5lumen2fb12_GLOBAL__N_17g_stageE
        1,048 B (1.0 KiB)  _ZN5lumen4diag12_GLOBAL__N_114g_render_statsE
        1,024 B (1.0 KiB)  hw_endpoints
+       1,024 B (1.0 KiB)  _ZN5lumen3hal12_GLOBAL__N_114g_load_scratchE
                    384 B  default_alarm_pool_entries
                    312 B  __sf
                    272 B  ram_vector_table
@@ -39,12 +41,10 @@ Largest statically allocated objects
                    192 B  _usbd_qdef_buf
                    128 B  _cdcd_epbuf
                    104 B  _ZN5lumen4diag12_GLOBAL__N_18g_readerE
-                    84 B  _usbd_dev
-                    64 B  _ctrl_epbuf
 
 Checks
   framebuffer size            OK (460,800 B (450.0 KiB))
-  safety margin >= 16,384 B (16.0 KiB)  OK (actual free 49,052 B (47.9 KiB))
+  safety margin >= 16,384 B (16.0 KiB)  OK (actual free 36,404 B (35.6 KiB))
 
 RESULT: within budget.
 

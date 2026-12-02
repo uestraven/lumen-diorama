@@ -143,9 +143,16 @@ printf '==> Recording build metadata\n'
 
 printf '==> Computing checksums\n'
 (cd "$LUMEN_DIST" && sha256sum -- * > SHA256SUMS.txt 2>/dev/null || true)
-# Drop the self-reference the glob picked up, and the placeholder.
-(cd "$LUMEN_DIST" && grep -vE '(SHA256SUMS\.txt|\.gitkeep)$' SHA256SUMS.txt > SHA256SUMS.tmp \
-    && mv SHA256SUMS.tmp SHA256SUMS.txt)
+# Drop the self-reference the glob picked up, the placeholder, and the release
+# notes and tag messages.
+#
+# The notes are excluded because they cite the artifact's checksum, so they can
+# only be written AFTER the manifest exists - which means a manifest covering
+# them is stale the moment the notes are finished, and `sha256sum -c` then fails
+# on a package that is perfectly correct. The manifest's job is the build
+# output.
+(cd "$LUMEN_DIST" && grep -vE '(SHA256SUMS\.txt|\.gitkeep|RELEASE_NOTES_.*\.md|TAG_MESSAGE_.*\.txt)$' \
+    SHA256SUMS.txt > SHA256SUMS.tmp && mv SHA256SUMS.tmp SHA256SUMS.txt)
 
 printf '\n==> Release package\n'
 ls -la "$LUMEN_DIST"

@@ -119,7 +119,7 @@ registers. Full reasoning:
 |---|---|
 | File | `lumen-m0.uf2` |
 | Size | 229,376 bytes |
-| **SHA-256** | `22af0206df9f2c3dcd6bb7a233a4b59b54410a46c7478cda9640b930b88e3e47` |
+| **SHA-256** | `8666b9ada0d08590dda38d64a7f2ffc12c61a55b230160a953e214455eb5f3d5` |
 
 ### Verify before flashing
 
@@ -150,8 +150,8 @@ different binary, as expected.
 
 | | |
 |---|---|
-| Built from commit | `6e3c2f6bef3420952703e08f8f64c0f3e6048863` |
-| Commit read back from the ELF | `6e3c2f6bef34` ✓ matches |
+| Built from commit | `81c7cfdb92e9173be0b20be07c9c6010a1b86232` |
+| Commit read back from the ELF | `81c7cfdb92e9` ✓ matches |
 | Working tree at build time | clean (excluding `dist/`, which is build output) |
 
 **Reproducible:** byte-identical across two clean builds at the same commit from

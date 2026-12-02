@@ -25,8 +25,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lumen_env.sh"
 
 REPO="${LUMEN_RELEASE_REPO:-uestraven/lumen-diorama}"
-TAG="${LUMEN_RELEASE_TAG:-v0.0.2-m0f}"
-TITLE="${LUMEN_RELEASE_TITLE:-LUMEN M0-F visual diagnostics (pre-release)}"
+TAG="${LUMEN_RELEASE_TAG:-v0.0.3-m0f2}"
+TITLE="${LUMEN_RELEASE_TITLE:-LUMEN M0-F round 2: blink fix and shimmer diagnostics (pre-release)}"
 TARGET_COMMIT="${LUMEN_RELEASE_COMMIT:-$(git rev-parse HEAD)}"
 
 # Optional pin. When LUMEN_APPROVED_SHA256 is set, the artifact must match it
@@ -76,6 +76,7 @@ echo "  manifest OK"
 # because that is the document the owner works from next.
 GUIDE="$LUMEN_ROOT/docs/milestones/M0_PHYSICAL_VALIDATION.md"
 GUIDE2="$LUMEN_ROOT/docs/milestones/M0F_VISUAL_VALIDATION.md"
+GUIDE3="$LUMEN_ROOT/docs/milestones/M0F_VISUAL_VALIDATION_2.md"
 NOTES="$LUMEN_DIST/RELEASE_NOTES_${TAG}.md"
 ASSETS=(
     "$UF2"
@@ -84,6 +85,7 @@ ASSETS=(
     "$GUIDE"
 )
 [[ -f "$GUIDE2" ]] && ASSETS+=("$GUIDE2")
+[[ -f "$GUIDE3" ]] && ASSETS+=("$GUIDE3")
 for a in "${ASSETS[@]}" "$NOTES"; do
     [[ -f "$a" ]] || die "missing $a"
 done

@@ -96,11 +96,11 @@ NOT overclocking, which remains excluded. Recorded as R20.
 ARTIFACT
 
   lumen-m0.uf2  229,376 bytes
-  sha256        22af0206df9f2c3dcd6bb7a233a4b59b54410a46c7478cda9640b930b88e3e47
+  sha256        8666b9ada0d08590dda38d64a7f2ffc12c61a55b230160a953e214455eb5f3d5
 
 PROVENANCE
 
-Built from 6e3c2f6bef34 - the parent of this tag - and verified by reading that
+Built from 81c7cfdb92e9 - the parent of this tag - and verified by reading that
 commit string back out of the ELF. The tag points one commit later because that
 commit holds the dist/ metadata describing the artifact.
 
