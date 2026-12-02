@@ -11,13 +11,16 @@ add_library(lumen_engine STATIC
     src/color.cpp
     src/command.cpp
     src/diag_sequence.cpp
+    src/dirty.cpp
     src/font.cpp
     src/geometry.cpp
     src/patterns.cpp
     src/pcf85063_codec.cpp
     src/raster.cpp
     src/scene.cpp
+    src/staged_update.cpp
     src/stats.cpp
+    src/still_patterns.cpp
     src/still_scene.cpp
     src/storage.cpp
 )

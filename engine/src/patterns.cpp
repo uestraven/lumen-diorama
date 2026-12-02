@@ -38,7 +38,7 @@ void draw_d02(Surface& s, int phase) {
             const int band = s.h / 4;
             for (int y = 0; y < s.h; ++y) {
                 const int which = band > 0 ? (y / band) : 0;
-                Rgb565* row = s.row(y);
+                Rgb565* row = s.at(s.origin_x, y);  // D-patterns always target the framebuffer
                 for (int x = 0; x < s.w; ++x) {
                     const int r5 = (x * 32) / (s.w > 0 ? s.w : 1);
                     const int g6 = (x * 64) / (s.w > 0 ? s.w : 1);
@@ -126,7 +126,7 @@ void draw_d03(Surface& s, int phase) {
             // beat pattern, points at a timing or addressing fault.
             const int half = s.h / 2;
             for (int y = 0; y < s.h; ++y) {
-                Rgb565* row = s.row(y);
+                Rgb565* row = s.at(s.origin_x, y);  // D-patterns always target the framebuffer
                 if (y < half) {
                     const Rgb565 c = (y & 1) ? kBlack : kWhite;
                     for (int x = 0; x < s.w; ++x) {
@@ -142,7 +142,7 @@ void draw_d03(Surface& s, int phase) {
         }
         default: {
             for (int y = 0; y < s.h; ++y) {
-                Rgb565* row = s.row(y);
+                Rgb565* row = s.at(s.origin_x, y);  // D-patterns always target the framebuffer
                 for (int x = 0; x < s.w; ++x) {
                     row[x] = ((x ^ y) & 1) ? kBlack : kWhite;
                 }

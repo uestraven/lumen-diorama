@@ -23,6 +23,24 @@ struct Surface {
     int h = 0;
     int stride = 0;
 
+    // Scene coordinate of this surface's top-left pixel.
+    //
+    // Zero for the framebuffer, which IS the scene. Non-zero for a staging
+    // surface: a small buffer that stands in for one window of the framebuffer
+    // while a region is composed off-screen. Every primitive works in scene
+    // coordinates and the surface maps them, so the identical composition code
+    // can target the framebuffer directly or a staging window, and the two
+    // produce the same pixels.
+    //
+    // This is what makes an atomic region update possible. Composing straight
+    // into the framebuffer necessarily exposes intermediate states - background
+    // restored but sprites not yet redrawn - to a scanout engine that is reading
+    // continuously. Composing into staging and copying the finished window in
+    // one pass never exposes a state in which something has been erased and not
+    // yet replaced.
+    int origin_x = 0;
+    int origin_y = 0;
+
     // Optional clip rectangle in PHYSICAL pixels. An empty clip (the default)
     // means the whole surface.
     //
@@ -36,7 +54,10 @@ struct Surface {
     Rect clip_rect{};
 
     constexpr bool valid() const { return pixels != nullptr && w > 0 && h > 0 && stride >= w; }
-    constexpr Rect bounds() const { return Rect{0, 0, w, h}; }
+
+    // Bounds in SCENE coordinates, so clipping works for a staging window
+    // without the caller translating anything.
+    constexpr Rect bounds() const { return Rect{origin_x, origin_y, w, h}; }
 
     // The rectangle drawing is actually confined to.
     Rect active_clip() const {
@@ -51,8 +72,21 @@ struct Surface {
         return old;
     }
 
-    Rgb565* row(int y) { return pixels + static_cast<std::ptrdiff_t>(y) * stride; }
-    const Rgb565* row(int y) const { return pixels + static_cast<std::ptrdiff_t>(y) * stride; }
+    // Address of scene pixel (x, y). The caller must have established that the
+    // coordinate is inside bounds() - every primitive in this header clips
+    // first.
+    //
+    // There is deliberately no row(y) accessor returning a base to index with a
+    // scene x: for a staging surface that base would be a pointer outside the
+    // buffer, which is undefined behaviour even when the subsequent index lands
+    // back inside it. Computing the whole address at once cannot be misused that
+    // way, and it is why the sanitizer builds stay clean.
+    Rgb565* at(int x, int y) {
+        return pixels + static_cast<std::ptrdiff_t>(y - origin_y) * stride + (x - origin_x);
+    }
+    const Rgb565* at(int x, int y) const {
+        return pixels + static_cast<std::ptrdiff_t>(y - origin_y) * stride + (x - origin_x);
+    }
 };
 
 // --- Physical-space primitives -------------------------------------------

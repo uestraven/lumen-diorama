@@ -14,7 +14,7 @@ void fill_rect(Surface& s, const Rect& r, Rgb565 c) {
         return;
     }
     for (int y = a.y; y < a.bottom(); ++y) {
-        Rgb565* p = s.row(y) + a.x;
+        Rgb565* p = s.at(a.x, y);
         for (int x = 0; x < a.w; ++x) {
             p[x] = c;
         }
@@ -52,14 +52,16 @@ void put_pixel(Surface& s, int x, int y, Rgb565 c) {
     if (!s.valid() || !contains(s.active_clip(), x, y)) {
         return;
     }
-    s.row(y)[x] = c;
+    *s.at(x, y) = c;
 }
 
 Rgb565 get_pixel(const Surface& s, int x, int y, Rgb565 fallback) {
-    if (!s.valid() || x < 0 || y < 0 || x >= s.w || y >= s.h) {
+    // Bounds, not clip: reading back a pixel the clip currently excludes is a
+    // legitimate thing for a test or a diagnostic to do.
+    if (!s.valid() || !contains(s.bounds(), x, y)) {
         return fallback;
     }
-    return s.row(y)[x];
+    return *s.at(x, y);
 }
 
 void put_logical_pixel(Surface& s, int lx, int ly, Rgb565 c) {
@@ -74,24 +76,20 @@ void expand_logical_row(Surface& s, int lx0, int ly, const Rgb565* src, int logi
     if (!s.valid() || src == nullptr || logical_w <= 0) {
         return;
     }
+    const Rect ac = s.active_clip();
     const int py0 = ly * kScale;
     for (int sy = 0; sy < kScale; ++sy) {
         const int py = py0 + sy;
-        if (py < 0 || py >= s.h) {
-            continue;
-        }
-        const Rect ac = s.active_clip();
         if (py < ac.y || py >= ac.bottom()) {
             continue;
         }
-        Rgb565* dst = s.row(py);
         for (int i = 0; i < logical_w; ++i) {
             const int px = (lx0 + i) * kScale;
             const Rgb565 c = src[i];
             for (int sx = 0; sx < kScale; ++sx) {
                 const int x = px + sx;
                 if (x >= ac.x && x < ac.right()) {
-                    dst[x] = c;
+                    *s.at(x, py) = c;
                 }
             }
         }
@@ -143,7 +141,9 @@ Rect draw_indexed(Surface& s, const IndexedBitmap& bmp, int frame, int lx, int l
             continue;
         }
         const std::uint8_t* srow = frame_base + uz(sy) * uz(bmp.w);
-        Rgb565* drow = s.row(py);
+        // Base of the clipped span, indexed from 0 - not from the scene x, which
+        // for a staging surface would mean forming a pointer before the buffer.
+        Rgb565* drow = s.at(area.x, py);
         for (int px = area.x; px < area.right(); ++px) {
             const int sx = (px / kScale) - lx;
             if (sx < 0 || sx >= bmp.w) {
@@ -153,7 +153,7 @@ Rect draw_indexed(Surface& s, const IndexedBitmap& bmp, int frame, int lx, int l
             if (bmp.transparent_index >= 0 && index == bmp.transparent_index) {
                 continue;
             }
-            drow[px] = pal.at(index);
+            drow[px - area.x] = pal.at(index);
         }
     }
     return area;
