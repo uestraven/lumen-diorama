@@ -1,0 +1,45 @@
+M0 diagnostic firmware for physical hardware validation
+
+Pre-release. Diagnostic firmware only - this is not a LUMEN product build.
+
+ARTIFACT
+
+  lumen-m0.uf2  172,544 bytes
+  sha256        a94a714d13dd285d4a9d4dddf0f54fd7f7c68c1d6ddc6ee38d67725d48e0402a
+
+PROVENANCE
+
+The firmware embeds its own source commit, so the binary identifies the code
+that produced it. It was built from ac70ec38f895 - the parent of this tag - and
+verified by reading that commit string back out of the ELF.
+
+This tag points at 5584985 rather than ac70ec3 because 5584985 is the commit
+whose dist/ metadata (SHA256SUMS.txt, BUILD_METADATA.txt) describes this
+artifact. A checksum manifest cannot contain its own commit hash, so the
+one-commit offset is expected and is explained in BUILD_METADATA.txt.
+
+Reproducible: byte-identical across two clean builds at the same commit from
+separate build directories.
+
+BUILD
+
+  toolchain   Arm GNU 14.2.Rel1 (GCC 14.2.1, binutils 2.43.1)
+  SDK         Raspberry Pi Pico SDK 2.3.1
+  platform    rp2350-arm-s (Cortex-M33, secure)
+  clock       150 MHz - rated maximum, NOT overclocked
+  flash       78,148 B (0.47% of 16 MB)
+  SRAM        474,944 B of 512 KiB (90.59%), 49,344 B free
+  tests       224/224 host tests, clean under ASan + UBSan + LSan
+
+STATUS
+
+  Gate A   PASS - software ready for physical validation
+  Gate B   PENDING - no physical test has been performed
+  M0       IN PROGRESS
+  M1       NOT STARTED
+
+No physical validation test has been performed or passed. All 18 tests in
+docs/milestones/M0_PHYSICAL_VALIDATION.md are PENDING, and only physical
+evidence can change that.
+
+Target hardware: Waveshare RP2350-LCD-4, non-touch variant.

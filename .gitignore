@@ -15,6 +15,8 @@
 !/dist/SIZE_REPORT.txt
 !/dist/MEMORY_BUDGET.txt
 !/dist/memory_budget.json
+!/dist/RELEASE_NOTES_*.md
+!/dist/TAG_MESSAGE_*.txt
 
 # --- Toolchain ----------------------------------------------------------
 # Installed by scripts/setup_toolchain.sh outside the repository by default; the
