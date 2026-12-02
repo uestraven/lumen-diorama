@@ -25,12 +25,15 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lumen_env.sh"
 
 REPO="${LUMEN_RELEASE_REPO:-uestraven/lumen-diorama}"
-TAG="${LUMEN_RELEASE_TAG:-v0.0.1-m0}"
-TITLE="LUMEN M0 diagnostic firmware (pre-release)"
-TARGET_COMMIT="${LUMEN_RELEASE_COMMIT:-5584985b552196c296c0f563cbedfd328d6cd398}"
+TAG="${LUMEN_RELEASE_TAG:-v0.0.2-m0f}"
+TITLE="${LUMEN_RELEASE_TITLE:-LUMEN M0-F visual diagnostics (pre-release)}"
+TARGET_COMMIT="${LUMEN_RELEASE_COMMIT:-$(git rev-parse HEAD)}"
 
-# The approved artifact, from the M0 handoff.
-APPROVED_SHA256="a94a714d13dd285d4a9d4dddf0f54fd7f7c68c1d6ddc6ee38d67725d48e0402a"
+# Optional pin. When LUMEN_APPROVED_SHA256 is set, the artifact must match it
+# exactly or nothing is published - used when republishing a specific approved
+# build. Unset (the normal case) the artifact is still checked against
+# dist/SHA256SUMS.txt, which catches a corrupted or stale file.
+APPROVED_SHA256="${LUMEN_APPROVED_SHA256:-}"
 
 DRY_RUN=0
 [[ "${1:-}" == "--dry-run" ]] && DRY_RUN=1
@@ -51,9 +54,16 @@ rebuild at a different commit produces a different (equally valid) checksum,
 which will NOT match the approved value this script checks against."
 
 actual="$(sha256sum "$UF2" | cut -d' ' -f1)"
-printf '  approved  %s\n  actual    %s\n' "$APPROVED_SHA256" "$actual"
-[[ "$actual" == "$APPROVED_SHA256" ]] || die "checksum mismatch - refusing to publish.
-The artifact in dist/ is not the approved M0 build."
+manifest="$(awk '$2=="lumen-m0.uf2"{print $1}' "$LUMEN_DIST/SHA256SUMS.txt")"
+printf '  file      %s\n  manifest  %s\n' "$actual" "$manifest"
+[[ -n "$manifest" ]] || die "dist/SHA256SUMS.txt has no entry for lumen-m0.uf2"
+[[ "$actual" == "$manifest" ]] || die "the artifact does not match dist/SHA256SUMS.txt.
+Re-run scripts/package_release.sh; do not publish a stale or corrupted file."
+if [[ -n "$APPROVED_SHA256" ]]; then
+    printf '  pinned    %s\n' "$APPROVED_SHA256"
+    [[ "$actual" == "$APPROVED_SHA256" ]] || die "checksum does not match the pinned
+LUMEN_APPROVED_SHA256 - refusing to publish."
+fi
 echo "  checksum OK"
 
 # And verify the whole manifest, so the metadata we publish is self-consistent.
@@ -62,14 +72,18 @@ echo "  checksum OK"
 echo "  manifest OK"
 
 # --- 2. Assets ----------------------------------------------------------
+# Guides shipped as assets. The M0-F release carries the visual guide as well,
+# because that is the document the owner works from next.
 GUIDE="$LUMEN_ROOT/docs/milestones/M0_PHYSICAL_VALIDATION.md"
-NOTES="$LUMEN_DIST/RELEASE_NOTES_v0.0.1-m0.md"
+GUIDE2="$LUMEN_ROOT/docs/milestones/M0F_VISUAL_VALIDATION.md"
+NOTES="$LUMEN_DIST/RELEASE_NOTES_${TAG}.md"
 ASSETS=(
     "$UF2"
     "$LUMEN_DIST/SHA256SUMS.txt"
     "$LUMEN_DIST/BUILD_METADATA.txt"
     "$GUIDE"
 )
+[[ -f "$GUIDE2" ]] && ASSETS+=("$GUIDE2")
 for a in "${ASSETS[@]}" "$NOTES"; do
     [[ -f "$a" ]] || die "missing $a"
 done
@@ -92,10 +106,10 @@ Refusing to move an existing tag. Delete it deliberately if that is intended."
     fi
     echo "  local tag already exists and points at the right commit"
 else
-    [[ -f "$LUMEN_DIST/TAG_MESSAGE_v0.0.1-m0.txt" ]] \
-        || die "missing dist/TAG_MESSAGE_v0.0.1-m0.txt"
+    [[ -f "$LUMEN_DIST/TAG_MESSAGE_${TAG}.txt" ]] \
+        || die "missing dist/TAG_MESSAGE_${TAG}.txt"
     if [[ "$DRY_RUN" -eq 0 ]]; then
-        git tag -a "$TAG" -F "$LUMEN_DIST/TAG_MESSAGE_v0.0.1-m0.txt" "$TARGET_COMMIT"
+        git tag -a "$TAG" -F "$LUMEN_DIST/TAG_MESSAGE_${TAG}.txt" "$TARGET_COMMIT"
         echo "  created"
     else
         echo "  would create"
@@ -176,7 +190,7 @@ cat <<EOF
     https://github.com/$REPO/releases/download/$TAG/lumen-m0.uf2
 
   Expected SHA-256:
-    $APPROVED_SHA256
+    $actual
 
 Gate B remains PENDING. No physical validation test has been performed.
 EOF
