@@ -32,8 +32,8 @@ import sys
 # RP2350 memory, from the datasheet (section 2.2) and the SDK's linker scripts.
 RAM_ORIGIN = 0x20000000
 RAM_LENGTH = 512 * 1024  # two word-striped 256 KiB regions, presented as one
-SCRATCH_X_ORIGIN = 0x20080000  # 4 KiB, core 1 stack
-SCRATCH_Y_ORIGIN = 0x20081000  # 4 KiB, core 0 stack
+SCRATCH_X_ORIGIN = 0x20080000  # 4 KiB; core 1's stack *if* core 1 is started
+SCRATCH_Y_ORIGIN = 0x20081000  # 4 KiB; core 0's stack section (.stack_dummy)
 SCRATCH_LENGTH = 4 * 1024
 TOTAL_SRAM = RAM_LENGTH + 2 * SCRATCH_LENGTH  # 520 KiB
 
@@ -254,8 +254,18 @@ def main() -> int:
             print(f"  {name:<28}{human(size)} @ 0x{addr:08X}")
     else:
         print("  (no sections placed here; stacks are reserved, not emitted)")
-    print(f"  {'core 0 stack (SCRATCH_Y)':<28}{human(SCRATCH_LENGTH)} reserved")
-    print(f"  {'core 1 stack (SCRATCH_X)':<28}{human(SCRATCH_LENGTH)} reserved")
+    # Report what core 0 actually gets at run time, not what the section
+    # table suggests. The SDK sets __StackLimit to the base of SCRATCH_X, and
+    # core 1 is never started in M0, so no core-1 stack is placed there and
+    # core 0's stack spans BOTH banks contiguously. The earlier wording here
+    # claimed 4 KiB per core, which contradicted the firmware's own `memory`
+    # report; docs/architecture/MEMORY_BUDGET.md derives the 8 KiB figure from
+    # the linker symbols.
+    print(f"  {'core 0 stack usable':<28}{human(2 * SCRATCH_LENGTH)}"
+          " (SCRATCH_Y + SCRATCH_X)")
+    print(f"  {'core 1 stack':<28}0 B - core 1 is not started in M0")
+    print("  Starting core 1 (M1) would place its stack in SCRATCH_X and halve")
+    print("  core 0's usable stack to 4 KiB.")
     print()
     print("Largest statically allocated objects")
     for name, size in top:
