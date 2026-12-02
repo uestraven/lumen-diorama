@@ -43,13 +43,21 @@ if [[ -n "$embedded_commit" && "$embedded_commit" != "$head_commit" ]]; then
     exit 1
 fi
 
-# Clear out previous artifacts, then restore the placeholder that keeps the
-# directory present in a fresh clone. dist/ holds a few tracked files (the
-# checksums and metadata) alongside untracked binaries, so a bare `rm -rf`
-# would delete tracked content.
+# Clear out previous artifacts.
+#
+# dist/ holds tracked files - the checksum manifest, the build metadata and the
+# release notes and tag messages for every published release - alongside
+# untracked build output. The comment here used to warn that a bare `rm -rf`
+# would delete tracked content, and then did exactly that: the notes for past
+# releases came back only because they were committed, and the ones for the
+# release being prepared were silently destroyed. So the tracked files are
+# restored immediately afterwards.
 rm -rf "$LUMEN_DIST"
 mkdir -p "$LUMEN_DIST"
 touch "$LUMEN_DIST/.gitkeep"
+if git -C "$LUMEN_ROOT" rev-parse --git-dir >/dev/null 2>&1; then
+    git -C "$LUMEN_ROOT" checkout -- dist 2>/dev/null || true
+fi
 
 printf '==> Collecting artifacts into %s\n' "$LUMEN_DIST"
 cp "$UF2" "$LUMEN_DIST/lumen-m0.uf2"
