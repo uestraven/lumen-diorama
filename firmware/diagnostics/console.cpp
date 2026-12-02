@@ -14,11 +14,14 @@
 #include "lumen/diag_assets.h"
 #include "lumen/diag_sequence.h"
 #include "lumen/patterns.h"
+#include "lumen/still_patterns.h"
 #include "lumen/storage.h"
 
 #include "firmware/diagnostics/bench.h"
 #include "firmware/diagnostics/runner.h"
 #include "firmware/diagnostics/visual.h"
+#include "firmware/hal/signal_tuning.h"
+#include "firmware/renderer/staging.h"
 #include "firmware/hal/backlight.h"
 #include "firmware/hal/board_pins.h"
 #include "firmware/hal/display_timing.h"
@@ -290,6 +293,27 @@ void report_visual() {
         print_kv_str("requested rate", "unpaced (as fast as possible)");
     }
     print_kv_str("writes synced to vblank", visual_vsync() ? "yes" : "no");
+    print_kv_str("update path", visual_path_name(visual_path()));
+    print_kv_str("staged commits wait for the beam", visual_beam_aware() ? "yes" : "no");
+    if (visual_current() == VisualMode::kIsolation) {
+        print_kv_str("isolation workload", visual_iso_name(visual_current_iso()));
+        std::printf("    %s\n", visual_iso_description(visual_current_iso()));
+    }
+    if (visual_current() == VisualMode::kPattern) {
+        const int pi = visual_current_pattern();
+        Rgb565 ca = 0;
+        Rgb565 cb = 0;
+        static_pattern_colors(pi, &ca, &cb);
+        std::printf("  %-34s %s\n", "static pattern", static_pattern_name(pi));
+        std::printf("    %s\n", static_pattern_purpose(pi));
+        std::printf("  %-34s 0x%04X / 0x%04X\n", "RGB565 values", ca, cb);
+        std::printf("  %-34s %d physical px\n", "feature size",
+                    static_pattern_feature_px(pi));
+        std::printf("  %-34s %d x %d physical\n", "rendered at", kPhysicalWidth,
+                    kPhysicalHeight);
+    }
+    print_kv_str("framebuffer is being held, not redrawn",
+                 visual_is_static_hold() ? "yes - use `fbhash` to confirm" : "no");
 
     if (!visual_active()) {
         print_kv_str("note", "no visual mode selected; use `visual 1`..`visual 7`");
@@ -304,9 +328,29 @@ void report_visual() {
     print_kv_u32("  panel frames", v.scanout_frames, "");
     print_centi("  measured refresh", v.scanout_rate_centi_hz, "Hz");
     print_rule();
-    print_kv_u32("update time, last", v.last_render_us, "us");
-    print_kv_u32("update time, mean", v.mean_render_us, "us");
-    print_kv_u32("update time, worst", v.max_render_us, "us");
+    // Split deliberately. Only the commit figure is time during which the
+    // framebuffer was being written and therefore exposed to the scanout; the
+    // wait is time spent writing nothing, and composing happens off-screen in
+    // the staged path. The first M0-F build reported only the sum, and its
+    // 9,358 us result was read as nine milliseconds of exposure when most of it
+    // was a vertical-blanking wait.
+    print_kv_u32("update total, last", v.last_total_us, "us");
+    print_kv_u32("update total, mean", v.mean_total_us, "us");
+    print_kv_u32("update total, worst", v.max_total_us, "us");
+    print_kv_u32("  of which vblank wait", v.last_wait_us, "us (writes nothing)");
+    print_kv_u32("  of which compose", v.last_compose_us, "us (off-screen)");
+    print_kv_u32("  of which framebuffer write", v.last_commit_us, "us (EXPOSED)");
+    print_kv_u32("framebuffer write, mean", v.mean_commit_us, "us");
+    print_kv_u32("framebuffer write, worst", v.max_commit_us, "us");
+    print_kv_u32("blanking interval available", timing::kVBlankMicros, "us");
+    std::printf("  %-34s %s\n", "worst write fits in blanking",
+                v.max_commit_us <= timing::kVBlankMicros ? "yes" : "NO - writes overrun into "
+                                                              "active scanout");
+    print_kv_u32("dirty regions last update", v.regions, "");
+    print_kv_u32("staging bands last update", v.bands, "");
+    if (v.region_overflow) {
+        print_kv_str("dirty list", "OVERFLOWED - regions were widened; report this");
+    }
     print_kv_u32("pixels written last", v.pixels_written, "of 230400");
     if (v.pixels_written > 0) {
         print_centi("  as a share of the panel",
@@ -316,8 +360,77 @@ void report_visual() {
                     "%");
     }
     print_kv_u32("vblank waits", v.vblank_waits, "");
+    print_kv_u32("beam waits", v.beam_waits, "");
     print_kv_u32("dma errors", hal::scanout_dma_errors(), "");
     print_kv_u32("stall recoveries", hal::scanout_stall_recoveries(), "");
+    std::printf("  %-34s %s\n", "note",
+                "zero DMA errors means the transfers completed. It is not");
+    std::printf("  %-34s %s\n", "", "evidence that the picture looked right.");
+}
+
+void report_signal() {
+    print_rule();
+    std::printf("SIGNAL PARAMETERS (M0-F shimmer investigation)\n");
+    print_rule();
+    print_kv_u32("pad drive strength", static_cast<std::uint32_t>(hal::signal_drive_ma()),
+                 "mA (default 4)");
+    print_kv_str("pad slew rate", hal::signal_slew_fast() ? "fast" : "slow (default)");
+    print_kv_str("scanout DMA bus priority",
+                 hal::signal_dma_priority_high() ? "high" : "default");
+    print_kv_str("bus load generator", hal::signal_load() ? "ON" : "off");
+    if (hal::signal_load()) {
+        print_kv_u32("  load bursts", hal::signal_load_bursts(), "");
+        std::printf("  %-34s 0x%08lX\n", "  load checksum",
+                    static_cast<unsigned long>(hal::signal_load_checksum()));
+    }
+    print_rule();
+    std::printf("Panel data bus\n");
+    print_kv_u32("  data lines driven", static_cast<std::uint32_t>(board::kLcdDataBits),
+                 "of the panel's 18");
+    print_kv_str("  undriven panel inputs", "LCD_R0 and LCD_B0 - not wired to any GPIO");
+    print_kv_str("  COLMOD programmed", "0x60 (18-bit RGB666 input)");
+    print_kv_str("  effective format", "RGB565");
+    print_rule();
+    std::printf("Pixel clock and sampling\n");
+    print_kv_u32("  pixel clock", timing::kPixelClockHz / 1000000u, "MHz");
+    print_kv_u32("  system clock", 150u, "MHz (rated maximum, not overclocked)");
+    print_kv_str("  data state machine clock", "150 MHz (divider 1.0)");
+    print_kv_str("  pclk generator clock", "32 MHz (divider 4.6875)");
+    std::printf("  %-34s %s\n", "  phase relationship",
+                "150/32 is not an integer, so the data state machine");
+    std::printf("  %-34s %s\n", "",
+                "samples PCLK at a phase that cycles over 16 pixels.");
+    std::printf("  %-34s %s\n", "",
+                "See docs/milestones/M0F_SHIMMER_INVESTIGATION.md.");
+    print_rule();
+    std::printf("Nothing here writes to the panel's registers. Voltage, charge-pump,\n");
+    std::printf("gamma and inversion settings are exactly as the manufacturer's\n");
+    std::printf("initialisation sequence left them.\n");
+}
+
+void report_framebuffer_hash() {
+    print_rule();
+    std::printf("FRAMEBUFFER CHECKSUM\n");
+    print_rule();
+    const std::uint32_t crc = fb::checksum();
+    std::printf("  %-34s 0x%08lX\n", "CRC-32 of 460800 bytes",
+                static_cast<unsigned long>(crc));
+    const std::uint32_t prev = fb::last_checksum();
+    const bool have_prev = fb::checksum_taken();
+    if (have_prev) {
+        std::printf("  %-34s 0x%08lX\n", "previous value",
+                    static_cast<unsigned long>(prev));
+        std::printf("  %-34s %s\n", "framebuffer since last check",
+                    prev == crc ? "UNCHANGED" : "CHANGED");
+    } else {
+        print_kv_str("previous value", "none yet - run `fbhash` again to compare");
+    }
+    fb::remember_checksum(crc);
+    std::printf("\n");
+    std::printf("Two identical values taken a while apart prove the firmware is not\n");
+    std::printf("writing to the framebuffer. If the image still shimmers while this\n");
+    std::printf("value is constant, the cause is downstream of the framebuffer and\n");
+    std::printf("nothing the renderer does can be responsible.\n");
 }
 
 void report_diagnostics() {
@@ -455,6 +568,19 @@ void print_help() {
     std::printf("  visual off                  resume D01..D07 cycling\n");
     std::printf("  visual status               mode, rates and pixel counts\n");
     std::printf("  visual vsync on | off       sync localized writes to blanking\n");
+    std::printf("  visual iso [1..8]           isolation workloads; no argument lists them\n");
+    std::printf("  visual path legacy | staged how a localized update reaches the panel\n");
+    std::printf("  visual beam on | off        staged commits wait for the scanout\n");
+    print_rule();
+    std::printf("SHIMMER INVESTIGATION (M0-F, defect B)\n");
+    std::printf("  pat list                    the static pattern suite\n");
+    std::printf("  pat <name> | <index>        render one pattern once and hold it\n");
+    std::printf("  fbhash                      CRC-32 of the framebuffer; run twice\n");
+    std::printf("  signal                      pad, bus and pixel-clock parameters\n");
+    std::printf("  pads drive 2|4|8|12         pad drive strength on the display pins\n");
+    std::printf("  pads slew fast | slow       pad slew rate on the display pins\n");
+    std::printf("  busprio high | default      scanout DMA bus priority\n");
+    std::printf("  load on | off               generate bus traffic to compete with DMA\n");
     std::printf("  bl <0..100>                 fixed backlight percentage\n");
     std::printf("  fps <0..120>                requested rate; 0 = unpaced\n");
     print_rule();
@@ -592,6 +718,71 @@ bool dispatch(const Tokens& t) {
             std::printf("visual OK off; D01..D07 sequencer resumed, backlight 80%%\n");
             return true;
         }
+        if (iequals(c1, "iso")) {
+            const char* c2 = t.arg(2);
+            if (c2 == nullptr) {
+                std::printf("ISOLATION WORKLOADS - `visual iso N`\n");
+                for (int n = 1; n <= kIsoCount; ++n) {
+                    std::printf("  %d  %-38s %s\n", n, visual_iso_name(n),
+                                visual_iso_description(n));
+                }
+                std::printf("\nEach adds one thing to the one before it. Report the "
+                            "FIRST one that blinks.\n");
+                return true;
+            }
+            int n = 0;
+            if (!parse_uint(c2, kIsoCount, &n) || !visual_select_iso(n)) {
+                std::printf("visual ERROR expected `visual iso 1`..`visual iso %d`\n",
+                            kIsoCount);
+                return true;
+            }
+            std::printf("visual OK %s\n", visual_iso_name(n));
+            std::printf("  %s\n", visual_iso_description(n));
+            std::printf("  path: %s\n", visual_path_name(visual_path()));
+            return true;
+        }
+        if (iequals(c1, "path")) {
+            const char* c2 = t.arg(2);
+            if (c2 == nullptr) {
+                std::printf("visual path is %s\n", visual_path_name(visual_path()));
+                return true;
+            }
+            if (iequals(c2, "legacy")) {
+                visual_set_path(VisualPath::kLegacy);
+                std::printf("visual OK path legacy\n");
+                std::printf("  Background is restored under each sprite, then the "
+                            "sprites are drawn.\n");
+                std::printf("  This is the implementation that blinked. Expect the "
+                            "defect to return.\n");
+                return true;
+            }
+            if (iequals(c2, "staged")) {
+                visual_set_path(VisualPath::kStaged);
+                std::printf("visual OK path staged\n");
+                std::printf("  Each region is composed complete off-screen, then "
+                            "copied in whole.\n");
+                return true;
+            }
+            std::printf("visual ERROR expected 'legacy' or 'staged'\n");
+            return true;
+        }
+        if (iequals(c1, "beam")) {
+            const char* c2 = t.arg(2);
+            if (c2 == nullptr) {
+                std::printf("visual beam is %s\n", visual_beam_aware() ? "on" : "off");
+                return true;
+            }
+            if (iequals(c2, "on") || iequals(c2, "off")) {
+                const bool on = iequals(c2, "on");
+                visual_set_beam_aware(on);
+                std::printf("visual OK beam %s: staged commits %s\n", on ? "on" : "off",
+                            on ? "wait for the scanout to leave the band"
+                               : "are copied immediately");
+                return true;
+            }
+            std::printf("visual ERROR expected 'on' or 'off'\n");
+            return true;
+        }
         if (iequals(c1, "vsync")) {
             const char* c2 = t.arg(2);
             if (c2 == nullptr) {
@@ -620,7 +811,8 @@ bool dispatch(const Tokens& t) {
             }
         }
         if (id < 0) {
-            std::printf("visual ERROR expected 0..7, V01..V07, 'off', 'vsync' or "
+            std::printf("visual ERROR expected 0..7, V01..V07, 'off', 'iso', 'path', "
+                        "'beam', 'vsync' or "
                         "'status'\n");
             return true;
         }
@@ -634,6 +826,148 @@ bool dispatch(const Tokens& t) {
                         visual_vsync() ? "on" : "off",
                         visual_requested_fps() > 0 ? "paced" : "unpaced");
         }
+        return true;
+    }
+
+    if (iequals(c0, "pat") || iequals(c0, "pattern")) {
+        const char* c1 = t.arg(1);
+        if (c1 == nullptr || iequals(c1, "list")) {
+            std::printf("STATIC PATTERNS - `pat <name>`\n");
+            std::printf("Each is rendered ONCE in physical pixels and then held.\n\n");
+            std::printf("  %-3s %-12s %-20s %-6s %s\n", "#", "name", "probes", "feat",
+                        "RGB565");
+            for (int i = 0; i < static_pattern_count(); ++i) {
+                Rgb565 ca = 0;
+                Rgb565 cb = 0;
+                static_pattern_colors(i, &ca, &cb);
+                std::printf("  %-3d %-12s %-20s %-6d 0x%04X/0x%04X\n", i,
+                            static_pattern_name(i),
+                            shimmer_probe_name(static_pattern_probe(i)),
+                            static_pattern_feature_px(i), ca, cb);
+            }
+            std::printf("\nThe decisive pair is vstripe1 against hstripe1: same spatial\n");
+            std::printf("frequency, opposite orientation. See\n");
+            std::printf("docs/milestones/M0F_SHIMMER_INVESTIGATION.md.\n");
+            return true;
+        }
+        int index = static_pattern_by_name(c1);
+        if (index < 0) {
+            int n = 0;
+            if (parse_uint(c1, static_pattern_count() - 1, &n)) {
+                index = n;
+            }
+        }
+        if (index < 0 || !visual_select_pattern(index)) {
+            std::printf("pat ERROR no such pattern; `pat list` shows them all\n");
+            return true;
+        }
+        Rgb565 ca = 0;
+        Rgb565 cb = 0;
+        static_pattern_colors(index, &ca, &cb);
+        std::printf("pat OK %s\n", static_pattern_name(index));
+        std::printf("  %s\n", static_pattern_purpose(index));
+        std::printf("  probes      %s\n", shimmer_probe_name(static_pattern_probe(index)));
+        std::printf("  RGB565      0x%04X / 0x%04X\n", ca, cb);
+        std::printf("  feature     %d physical pixel(s)\n",
+                    static_pattern_feature_px(index));
+        std::printf("  rendered    %d x %d physical, once, then held\n", kPhysicalWidth,
+                    kPhysicalHeight);
+        std::printf("  backlight   %d%% fixed, no palette animation\n",
+                    visual_brightness());
+        return true;
+    }
+
+    if (iequals(c0, "fbhash")) {
+        report_framebuffer_hash();
+        return true;
+    }
+
+    if (iequals(c0, "signal")) {
+        report_signal();
+        return true;
+    }
+
+    if (iequals(c0, "pads")) {
+        const char* c1 = t.arg(1);
+        const char* c2 = t.arg(2);
+        if (c1 == nullptr) {
+            std::printf("pads drive %d mA, slew %s\n", hal::signal_drive_ma(),
+                        hal::signal_slew_fast() ? "fast" : "slow");
+            std::printf("  `pads drive 2|4|8|12`, `pads slew fast|slow`\n");
+            return true;
+        }
+        if (iequals(c1, "drive")) {
+            int ma = 0;
+            if (c2 == nullptr || !parse_uint(c2, 12, &ma) || !hal::signal_set_drive_ma(ma)) {
+                std::printf("pads ERROR expected 2, 4, 8 or 12\n");
+                return true;
+            }
+            std::printf("pads OK drive %d mA on the 16 data lines, PCLK, DE, HSYNC "
+                        "and VSYNC\n",
+                        ma);
+            std::printf("  If the shimmer IMPROVES with more drive, it is marginal data "
+                        "setup.\n");
+            std::printf("  If it gets WORSE, it is coupling into the panel's two "
+                        "undriven inputs.\n");
+            return true;
+        }
+        if (iequals(c1, "slew")) {
+            if (c2 == nullptr || (!iequals(c2, "fast") && !iequals(c2, "slow"))) {
+                std::printf("pads ERROR expected 'fast' or 'slow'\n");
+                return true;
+            }
+            hal::signal_set_slew_fast(iequals(c2, "fast"));
+            std::printf("pads OK slew %s\n", hal::signal_slew_fast() ? "fast" : "slow");
+            return true;
+        }
+        std::printf("pads ERROR expected 'drive' or 'slew'\n");
+        return true;
+    }
+
+    if (iequals(c0, "busprio")) {
+        const char* c1 = t.arg(1);
+        if (c1 == nullptr) {
+            std::printf("busprio is %s\n",
+                        hal::signal_dma_priority_high() ? "high" : "default");
+            return true;
+        }
+        if (iequals(c1, "high") || iequals(c1, "on")) {
+            hal::signal_set_dma_priority_high(true);
+            std::printf("busprio OK high: the scanout DMA now wins bus arbitration "
+                        "against the CPU\n");
+            return true;
+        }
+        if (iequals(c1, "default") || iequals(c1, "off")) {
+            hal::signal_set_dma_priority_high(false);
+            std::printf("busprio OK default\n");
+            return true;
+        }
+        std::printf("busprio ERROR expected 'high' or 'default'\n");
+        return true;
+    }
+
+    if (iequals(c0, "load")) {
+        const char* c1 = t.arg(1);
+        if (c1 == nullptr) {
+            std::printf("load is %s (%lu bursts)\n", hal::signal_load() ? "on" : "off",
+                        static_cast<unsigned long>(hal::signal_load_bursts()));
+            return true;
+        }
+        if (iequals(c1, "on") || iequals(c1, "off")) {
+            const bool on = iequals(c1, "on");
+            hal::signal_set_load(on);
+            std::printf("load OK %s\n", on ? "on" : "off");
+            if (on) {
+                std::printf("  Flash and SRAM traffic now competes with the scanout "
+                            "DMA.\n");
+                std::printf("  If the shimmer gets worse, it is FIFO starvation. If it "
+                            "is unchanged,\n");
+                std::printf("  bus contention is not the cause. Try it with `pat "
+                            "vstripe1` held.\n");
+            }
+            return true;
+        }
+        std::printf("load ERROR expected 'on' or 'off'\n");
         return true;
     }
 

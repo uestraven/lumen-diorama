@@ -31,6 +31,7 @@
 #include "firmware/hal/backlight.h"
 #include "firmware/hal/display_timing.h"
 #include "firmware/hal/i2c_bus.h"
+#include "firmware/hal/signal_tuning.h"
 #include "firmware/hal/psram_guard.h"
 #include "firmware/hal/rgb_scanout.h"
 #include "firmware/hal/rtc.h"
@@ -84,6 +85,12 @@ int main() {
     hal::backlight_set(patterns::kOperatingBrightnessPercent);
 
     // 5. Optional peripherals. Each failure is recorded, none is fatal.
+    // Pad drive strength and slew rate are recorded at their hardware defaults
+    // rather than changed. The M0 evidence was gathered with the defaults, and
+    // silently altering them here would invalidate the comparison the shimmer
+    // investigation depends on. `pads` changes them at run time.
+    hal::signal_tuning_init();
+
     hal::i2c_bus_init();
     hal::rtc_configure();
     // The microSD bus is deliberately NOT brought up here. Nothing needs it
@@ -148,6 +155,12 @@ int main() {
         // when the benchmark is running. Nothing extra to do here; stepping the
         // scene a second time would double-count frames.
         (void)kSceneStepMs;
+
+        // Optional bus and flash traffic, to test whether the shimmer depends on
+        // contention with the scanout DMA. Off unless `load on` was given, and
+        // bounded to a couple of hundred microseconds per iteration so the
+        // console stays usable while it runs.
+        hal::signal_load_tick();
 
         // Cheap in the normal case; recovers a scanout that has stopped.
         hal::scanout_health_check();

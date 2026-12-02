@@ -19,9 +19,11 @@ add_executable(lumen_m0_diagnostics
     hal/psram_guard.cpp
     hal/rgb_scanout.cpp
     hal/rtc.cpp
+    hal/signal_tuning.cpp
     hal/st7701.cpp
     hal/sysinfo.cpp
     renderer/framebuffer.cpp
+    renderer/staging.cpp
     storage/sd_backend.cpp
     storage/sd_card.cpp
 )

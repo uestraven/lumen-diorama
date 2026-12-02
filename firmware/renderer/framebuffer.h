@@ -59,6 +59,20 @@ void clear(Rgb565 colour);
 // Address range, for the memory report.
 std::uintptr_t base_address();
 
+// CRC-32 of the entire framebuffer.
+//
+// Reads 460,800 bytes and writes nothing, so taking it does not disturb a mode
+// that is holding a static image - which is the point. Two identical values
+// taken a few seconds apart are empirical proof that the firmware is not
+// touching the framebuffer, which is what turns "V01 does not write again"
+// from a claim about the source into a measurement.
+std::uint32_t checksum();
+
+// Remember a checksum so the next one can be compared against it.
+void remember_checksum(std::uint32_t crc);
+std::uint32_t last_checksum();
+bool checksum_taken();
+
 }  // namespace fb
 }  // namespace lumen
 

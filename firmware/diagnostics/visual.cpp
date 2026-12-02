@@ -3,40 +3,95 @@
 
 #include "pico/time.h"
 
+#include "lumen/dirty.h"
 #include "lumen/geometry.h"
 #include "lumen/raster.h"
 #include "lumen/stats.h"
+#include "lumen/still_patterns.h"
 #include "lumen/still_scene.h"
 
 #include "firmware/hal/backlight.h"
 #include "firmware/hal/display_timing.h"
 #include "firmware/hal/rgb_scanout.h"
 #include "firmware/renderer/framebuffer.h"
+#include "firmware/renderer/staging.h"
 
 namespace lumen {
 namespace diag {
 namespace {
 
+// --- Workloads ----------------------------------------------------------
+
+struct Workload {
+    const char* name;
+    const char* description;
+    int movers;
+    bool overlap;
+    bool water;
+    bool smoke;
+};
+
+// The eight isolation configurations, in the order the owner should try them.
+// Each adds exactly one thing to the one before it, except 3 which swaps the
+// character paths and 4/5 which test the environment alone.
+constexpr Workload kIso[kIsoCount] = {
+    {"iso1 one character", "1 character, no water, no smoke. Matches V05's workload.", 1,
+     false, false, false},
+    {"iso2 three characters, separate paths",
+     "3 characters on separate rows - their paths CANNOT overlap.", 3, false, false, false},
+    {"iso3 three characters, crossing paths",
+     "3 characters in one row band, so they walk through each other.", 3, true, false, false},
+    {"iso4 water only", "Animated pond, no characters, no smoke.", 0, false, true, false},
+    {"iso5 smoke only", "Chimney smoke, no characters, no water.", 0, false, false, true},
+    {"iso6 characters + water",
+     "3 characters and the animated pond. Two of the three walk through it.", 3, false, true,
+     false},
+    {"iso7 characters + smoke", "3 characters and the chimney smoke.", 3, false, false, true},
+    {"iso8 full V07 workload", "3 characters, animated pond and chimney smoke.", 3, false,
+     true, true},
+};
+
+constexpr Workload kWorkloadV05{"V05/V06", "1 character, localized.", 1, false, false, false};
+
 VisualMode g_mode = VisualMode::kOff;
+VisualPath g_path = VisualPath::kStaged;
+int g_iso = kIsoCount;  // iso8 by default: the configuration that failed
+int g_pattern = 0;
 int g_brightness = 100;
 int g_requested_fps = 0;
 bool g_vsync = true;
+bool g_beam_aware = true;
+
+// Scene state. `g_prev` is what the framebuffer currently shows; `g_now` is what
+// it should show. Keeping both is what lets the dirty list be computed as a
+// difference rather than guessed.
+StillSceneState g_prev;
+StillSceneState g_now;
 
 std::uint64_t g_mode_start_us = 0;
 std::uint32_t g_frames = 0;
-std::uint64_t g_render_total_us = 0;
-std::uint32_t g_last_render_us = 0;
-std::uint32_t g_max_render_us = 0;
+std::uint64_t g_total_us_sum = 0;
+std::uint64_t g_commit_us_sum = 0;
+std::uint32_t g_last_total_us = 0;
+std::uint32_t g_max_total_us = 0;
+std::uint32_t g_last_wait_us = 0;
+std::uint32_t g_last_compose_us = 0;
+std::uint32_t g_last_commit_us = 0;
+std::uint32_t g_max_commit_us = 0;
 std::uint32_t g_pixels_written = 0;
+std::uint32_t g_regions = 0;
+std::uint32_t g_bands = 0;
+bool g_region_overflow = false;
 std::uint32_t g_scanout_at_start = 0;
 std::uint32_t g_vblank_waits = 0;
+std::uint32_t g_beam_waits = 0;
 
 std::uint64_t g_next_due_us = 0;
 std::uint32_t g_anim_ms = 0;
+std::uint64_t g_last_anim_us = 0;
 
-// Previous positions, so localized modes can restore exactly what they covered.
+// Legacy-path bookkeeping: where each character was drawn last time.
 Rect g_prev_mover[kStillMoverCount];
-Rect g_prev_smoke{};
 int g_prev_water_phase = -1;
 
 // V02's brightness steps. Manually selected, never cycled.
@@ -48,52 +103,75 @@ int g_v02_step = 3;  // start at 100% so brightness is judged at maximum
 // vendor's LVGL demo ships and what LUMEN uses outside these diagnostics.
 constexpr int kVisualDefaultBrightness = 100;
 
+Surface fb_surface() { return fb::surface(); }
+
+const Workload& active_workload() {
+    if (g_mode == VisualMode::kIsolation) {
+        const int n = (g_iso >= 1 && g_iso <= kIsoCount) ? g_iso : kIsoCount;
+        return kIso[n - 1];
+    }
+    if (g_mode == VisualMode::kV07Environment) {
+        return kIso[kIsoCount - 1];
+    }
+    return kWorkloadV05;
+}
+
+StillSceneState state_for(const Workload& w, std::uint32_t ticks_ms) {
+    StillSceneState st;
+    st.ticks_ms = ticks_ms;
+    st.mover_count = w.movers;
+    st.overlap_paths = w.overlap;
+    st.animate_water = w.water;
+    st.animate_smoke = w.smoke;
+    return st;
+}
+
 void reset_counters(std::uint64_t now_us) {
     g_mode_start_us = now_us;
     g_frames = 0;
-    g_render_total_us = 0;
-    g_last_render_us = 0;
-    g_max_render_us = 0;
+    g_total_us_sum = 0;
+    g_commit_us_sum = 0;
+    g_last_total_us = 0;
+    g_max_total_us = 0;
+    g_last_wait_us = 0;
+    g_last_compose_us = 0;
+    g_last_commit_us = 0;
+    g_max_commit_us = 0;
     g_pixels_written = 0;
+    g_regions = 0;
+    g_bands = 0;
+    g_region_overflow = false;
     g_scanout_at_start = hal::scanout_frame_count();
     g_vblank_waits = 0;
+    g_beam_waits = 0;
     g_next_due_us = now_us;
     g_anim_ms = 0;
+    g_last_anim_us = 0;
     for (int i = 0; i < kStillMoverCount; ++i) {
         g_prev_mover[i] = Rect{};
     }
-    g_prev_smoke = Rect{};
     g_prev_water_phase = -1;
 }
 
 // Wait for the start of vertical blanking before writing, when enabled.
 //
-// This is the cheap, safe form of scanout-aware writing: a localized update
-// touching a few thousand pixels completes well inside the ~925 us blanking
-// interval, so the panel never scans a half-written region. It is NOT a licence
-// to redraw a whole frame in blanking - 230,400 pixel writes do not fit, which
-// is precisely why the full-redraw modes tear.
-void sync_if_requested() {
+// Returns microseconds spent waiting, which is reported separately from the
+// time spent writing. Conflating them is how a 9,358 us measurement came to be
+// read as nine milliseconds of framebuffer exposure.
+//
+// Note what this does and does not buy. An update that fits inside the ~925 us
+// blanking interval is never caught half-written. An update that does not fit -
+// and a full-frame redraw is 58 times too big - merely starts at a known point
+// and then overruns into active scanout exactly as before.
+std::uint32_t sync_if_requested() {
     if (!g_vsync || !hal::scanout_running()) {
-        return;
+        return 0;
     }
+    const std::uint32_t t0 = time_us_32();
     if (hal::scanout_wait_vblank(timing::kLinePeriodNs / 1000u * timing::kVTotalLines + 2000u)) {
         ++g_vblank_waits;
     }
-}
-
-Surface fb_surface() { return fb::surface(); }
-
-// Count of physical pixels in a logical rect, for the work report.
-std::uint32_t logical_area_physical(const Rect& r) {
-    const Rect c = clip(r, logical_viewport());
-    return c.empty() ? 0u
-                     : static_cast<std::uint32_t>(c.w * c.h * kScale * kScale);
-}
-
-void compose_full_static(int water_phase) {
-    Surface s = fb_surface();
-    compose_background(s, water_phase);
+    return time_us_32() - t0;
 }
 
 // --- V03 / V04: full-frame redraw, the behaviour under test --------------
@@ -108,73 +186,95 @@ std::uint32_t do_full_redraw(bool with_mover) {
     return static_cast<std::uint32_t>(kPhysicalWidth) * kPhysicalHeight;
 }
 
-// --- V05 / V06 / V07: localized updates ---------------------------------
+// --- The legacy localized path, kept to reproduce the defect -------------
 
-// Restore the background under `r`, then nothing else. Returns pixels touched.
-std::uint32_t restore(const Rect& logical_r, int water_phase) {
-    if (logical_r.empty()) {
-        return 0;
-    }
-    Surface s = fb_surface();
-    compose_background_region(s, logical_r, water_phase);
-    return logical_area_physical(logical_r);
+std::uint32_t logical_area_physical(const Rect& r) {
+    const Rect c = clip(r, logical_viewport());
+    return c.empty() ? 0u : static_cast<std::uint32_t>(c.w * c.h * kScale * kScale);
 }
 
-std::uint32_t update_localized(int mover_count, bool animate_water, bool smoke) {
+std::uint32_t update_legacy(const StillSceneState& st) {
     Surface s = fb_surface();
     const Palette pal = still_palette();
     std::uint32_t touched = 0;
 
-    const int water_phase = animate_water ? water_phase_for(g_anim_ms) : 0;
+    const int water_phase = st.water_phase();
 
-    // Collect the new positions first, so the whole update can be applied in
-    // one pass inside a single blanking interval.
     Rect now_mover[kStillMoverCount];
-    for (int i = 0; i < mover_count; ++i) {
-        now_mover[i] = mover_rect(i, g_anim_ms);
+    for (int i = 0; i < st.mover_count; ++i) {
+        now_mover[i] = mover_rect_in(st, i);
     }
 
-    sync_if_requested();
-
-    // 1. Restore the background where each mover WAS, but only where it is no
-    //    longer. Restoring the union would be simpler and would also work; this
-    //    keeps the touched area smaller, which is the point of the mode.
-    for (int i = 0; i < mover_count; ++i) {
+    // 1. Restore the background where each character WAS - background only,
+    //    which is the defect: anything else that happens to be in that
+    //    rectangle is erased with it.
+    for (int i = 0; i < st.mover_count; ++i) {
         if (g_prev_mover[i].empty()) {
             continue;
         }
-        touched += restore(g_prev_mover[i], water_phase);
+        compose_background_region(s, g_prev_mover[i], water_phase);
+        touched += logical_area_physical(g_prev_mover[i]);
     }
 
-    // 2. Animated water, restricted to the pond. A localized animation, NOT a
-    //    global palette rotation - the distinction matters, because a global
-    //    rotation changes every water pixel on the panel at once and reads as a
-    //    flash.
-    if (animate_water && water_phase != g_prev_water_phase) {
-        touched += restore(pond_logical_rect(), water_phase);
+    // 2. The pond, on a phase change. This write is the one that erases the
+    //    characters walking through the pond and does not put them back.
+    if (st.animate_water && water_phase != g_prev_water_phase) {
+        compose_background_region(s, pond_logical_rect(), water_phase);
+        touched += logical_area_physical(pond_logical_rect());
         g_prev_water_phase = water_phase;
     }
 
-    // 3. Chimney smoke, restricted to its column.
-    if (smoke) {
+    // 3. Chimney smoke.
+    if (st.animate_smoke) {
         const Rect sr = smoke_logical_rect();
-        touched += restore(sr, water_phase);
+        compose_background_region(s, sr, water_phase);
         const Rect saved = s.set_clip(to_physical(sr));
-        draw_smoke(s, g_anim_ms, pal);
+        draw_smoke(s, st.ticks_ms, pal);
         s.set_clip(saved);
-        g_prev_smoke = sr;
+        touched += logical_area_physical(sr);
     }
 
-    // 4. Draw the movers at their new positions.
-    for (int i = 0; i < mover_count; ++i) {
+    // 4. Draw the characters at their new positions - after all of the above.
+    for (int i = 0; i < st.mover_count; ++i) {
         const Rect saved = s.set_clip(to_physical(now_mover[i]));
-        draw_mover(s, i, g_anim_ms, pal);
+        draw_mover_in(s, st, i, pal);
         s.set_clip(saved);
         touched += logical_area_physical(now_mover[i]);
         g_prev_mover[i] = now_mover[i];
     }
 
     return touched;
+}
+
+// --- The staged path: the fix -------------------------------------------
+
+void update_staged(const StillSceneState& prev, const StillSceneState& now,
+                   fb::CommitStats& cs) {
+    DirtyList dirty;
+    collect_dirty(prev, now, dirty);
+    g_region_overflow = dirty.overflowed();
+
+    const fb::CommitMode mode =
+        g_beam_aware ? fb::CommitMode::kBeamAware : fb::CommitMode::kImmediate;
+
+    for (int i = 0; i < dirty.count(); ++i) {
+        fb::commit_region(dirty.at(i), now, mode, cs);
+    }
+}
+
+// Compose the whole scene for the current workload and record it as what the
+// framebuffer shows. Used when a mode is selected.
+void compose_and_seed(const Workload& w) {
+    g_anim_ms = 0;
+    g_now = state_for(w, 0);
+    g_prev = g_now;
+    Surface s = fb_surface();
+    compose_scene(s, g_now);
+    // Legacy bookkeeping, so the legacy path has correct previous positions.
+    for (int i = 0; i < kStillMoverCount; ++i) {
+        g_prev_mover[i] = (i < w.movers) ? mover_rect_in(g_now, i) : Rect{};
+    }
+    g_prev_water_phase = g_now.water_phase();
 }
 
 }  // namespace
@@ -189,15 +289,37 @@ const char* visual_mode_name(VisualMode m) {
         case VisualMode::kV05Localized: return "V05 localized animation";
         case VisualMode::kV06Paced: return "V06 localized, paced";
         case VisualMode::kV07Environment: return "V07 environmental animation";
+        case VisualMode::kIsolation: return "isolation workload";
+        case VisualMode::kPattern: return "static pattern, composed once";
     }
     return "unknown";
 }
 
+const char* visual_path_name(VisualPath p) {
+    switch (p) {
+        case VisualPath::kLegacy: return "legacy (restore background, then draw sprites)";
+        case VisualPath::kStaged: return "staged (compose region complete, then copy in)";
+    }
+    return "unknown";
+}
+
+const char* visual_iso_name(int n) {
+    return (n >= 1 && n <= kIsoCount) ? kIso[n - 1].name : "";
+}
+
+const char* visual_iso_description(int n) {
+    return (n >= 1 && n <= kIsoCount) ? kIso[n - 1].description : "";
+}
+
 void visual_init() {
     g_mode = VisualMode::kOff;
+    g_path = VisualPath::kStaged;
+    g_iso = kIsoCount;
+    g_pattern = 0;
     g_brightness = kVisualDefaultBrightness;
     g_requested_fps = 0;
     g_vsync = true;
+    g_beam_aware = true;
     g_v02_step = 3;
     reset_counters(time_us_64());
 }
@@ -217,38 +339,75 @@ bool visual_select(int id) {
         return true;
     }
 
-    // Every visual mode starts from a fully composed, unlit, static background
-    // at a fixed brightness.
     if (g_mode == VisualMode::kV02Brightness) {
         g_brightness = kV02Steps[g_v02_step];
     }
     hal::backlight_set(g_brightness);
-    compose_full_static(0);
-    g_prev_water_phase = 0;
 
-    // Seed previous mover rectangles so the first localized update has
-    // something correct to restore.
-    if (g_mode == VisualMode::kV05Localized || g_mode == VisualMode::kV06Paced) {
-        g_prev_mover[0] = mover_rect(0, 0);
-        Surface s = fb_surface();
-        draw_mover(s, 0, 0, still_palette());
-    } else if (g_mode == VisualMode::kV07Environment) {
-        Surface s = fb_surface();
-        for (int i = 0; i < kStillMoverCount; ++i) {
-            g_prev_mover[i] = mover_rect(i, 0);
-            draw_mover(s, i, 0, still_palette());
+    switch (g_mode) {
+        case VisualMode::kV01Static:
+        case VisualMode::kV02Brightness:
+        case VisualMode::kV03FullRedraw:
+        case VisualMode::kV04FullAnim: {
+            // Static background with no characters and no animation, matching
+            // what V03 then redraws identically.
+            Surface s = fb_surface();
+            compose_background(s, 0);
+            g_prev = StillSceneState{};
+            g_now = g_prev;
+            break;
         }
-        const Rect sr = smoke_logical_rect();
-        const Rect saved = s.set_clip(to_physical(sr));
-        draw_smoke(s, 0, still_palette());
-        s.set_clip(saved);
-        g_prev_smoke = sr;
+        case VisualMode::kV05Localized:
+        case VisualMode::kV06Paced:
+            compose_and_seed(kWorkloadV05);
+            break;
+        case VisualMode::kV07Environment:
+            compose_and_seed(kIso[kIsoCount - 1]);
+            break;
+        case VisualMode::kOff:
+        case VisualMode::kIsolation:
+        case VisualMode::kPattern:
+            break;
     }
     return true;
 }
 
+bool visual_select_iso(int n) {
+    if (n < 1 || n > kIsoCount) {
+        return false;
+    }
+    g_mode = VisualMode::kIsolation;
+    g_iso = n;
+    reset_counters(time_us_64());
+    hal::backlight_set(g_brightness);
+    compose_and_seed(kIso[n - 1]);
+    return true;
+}
+
+int visual_current_iso() { return g_iso; }
+
+bool visual_select_pattern(int index) {
+    if (index < 0 || index >= static_pattern_count()) {
+        return false;
+    }
+    g_mode = VisualMode::kPattern;
+    g_pattern = index;
+    reset_counters(time_us_64());
+    hal::backlight_set(g_brightness);
+    Surface s = fb_surface();
+    draw_static_pattern(s, index);
+    return true;
+}
+
+int visual_current_pattern() { return g_pattern; }
+
 VisualMode visual_current() { return g_mode; }
 bool visual_active() { return g_mode != VisualMode::kOff; }
+
+bool visual_is_static_hold() {
+    return g_mode == VisualMode::kV01Static || g_mode == VisualMode::kV02Brightness ||
+           g_mode == VisualMode::kPattern;
+}
 
 void visual_set_brightness(int percent) {
     g_brightness = percent < 0 ? 0 : (percent > 100 ? 100 : percent);
@@ -267,15 +426,36 @@ int visual_requested_fps() { return g_requested_fps; }
 void visual_set_vsync(bool on) { g_vsync = on; }
 bool visual_vsync() { return g_vsync; }
 
+void visual_set_path(VisualPath p) {
+    if (p == g_path) {
+        return;
+    }
+    g_path = p;
+    // Recompose, so the switch starts from a known-good frame rather than
+    // inheriting whatever the other path left behind. Otherwise an artefact
+    // from before the switch would be blamed on the path after it.
+    if (g_mode == VisualMode::kV05Localized || g_mode == VisualMode::kV06Paced ||
+        g_mode == VisualMode::kV07Environment || g_mode == VisualMode::kIsolation) {
+        const Workload& w = active_workload();
+        reset_counters(time_us_64());
+        compose_and_seed(w);
+    }
+}
+VisualPath visual_path() { return g_path; }
+
+void visual_set_beam_aware(bool on) { g_beam_aware = on; }
+bool visual_beam_aware() { return g_beam_aware; }
+
 void visual_tick(std::uint64_t now_us) {
     if (!visual_active()) {
         return;
     }
 
-    // V01 and V02 compose ONCE and then never touch the framebuffer again.
-    // This is the control case: if the panel is unstable here, nothing the
-    // renderer does can be responsible.
-    if (g_mode == VisualMode::kV01Static || g_mode == VisualMode::kV02Brightness) {
+    // Modes that compose once and then hold. The framebuffer is not written
+    // again - which `fbhash` can confirm empirically, and which makes these the
+    // control case for the shimmer investigation: if the image moves here, the
+    // renderer cannot be responsible.
+    if (visual_is_static_hold()) {
         return;
     }
 
@@ -287,8 +467,6 @@ void visual_tick(std::uint64_t now_us) {
         }
         const std::uint64_t period = 1000000ull / static_cast<std::uint32_t>(g_requested_fps);
         g_next_due_us += period;
-        // If we have fallen more than one period behind, resynchronise rather
-        // than trying to catch up with a burst.
         if (g_next_due_us < now_us) {
             g_next_due_us = now_us + period;
         }
@@ -296,45 +474,88 @@ void visual_tick(std::uint64_t now_us) {
 
     // Advance animation time by the real interval so movement speed is the same
     // whatever rate the board achieves.
-    static std::uint64_t last_anim_us = 0;
-    if (last_anim_us == 0) {
-        last_anim_us = now_us;
+    if (g_last_anim_us == 0) {
+        g_last_anim_us = now_us;
     }
-    const std::uint64_t dt_us = now_us - last_anim_us;
-    last_anim_us = now_us;
+    const std::uint64_t dt_us = now_us - g_last_anim_us;
+    g_last_anim_us = now_us;
     g_anim_ms += static_cast<std::uint32_t>(dt_us / 1000ull);
 
-    const std::uint32_t t0 = time_us_32();
+    const std::uint32_t t_start = time_us_32();
+    std::uint32_t wait_us = 0;
+    std::uint32_t compose_us = 0;
+    std::uint32_t commit_us = 0;
     std::uint32_t touched = 0;
+    std::uint32_t regions = 0;
+    std::uint32_t bands = 0;
 
     switch (g_mode) {
         case VisualMode::kV03FullRedraw:
-            touched = do_full_redraw(false);
+        case VisualMode::kV04FullAnim: {
+            wait_us = sync_if_requested();
+            const std::uint32_t t0 = time_us_32();
+            touched = do_full_redraw(g_mode == VisualMode::kV04FullAnim);
+            // A full redraw composes straight into the framebuffer, so all of
+            // it is framebuffer exposure. Recorded as commit time, not compose
+            // time, because that is what it is.
+            commit_us = time_us_32() - t0;
+            regions = 1;
             break;
-        case VisualMode::kV04FullAnim:
-            touched = do_full_redraw(true);
-            break;
+        }
         case VisualMode::kV05Localized:
         case VisualMode::kV06Paced:
-            touched = update_localized(1, false, false);
-            break;
         case VisualMode::kV07Environment:
-            touched = update_localized(kStillMoverCount, true, true);
+        case VisualMode::kIsolation: {
+            const Workload& w = active_workload();
+            g_prev = g_now;
+            g_now = state_for(w, g_anim_ms);
+
+            if (g_path == VisualPath::kLegacy) {
+                wait_us = sync_if_requested();
+                const std::uint32_t t0 = time_us_32();
+                touched = update_legacy(g_now);
+                commit_us = time_us_32() - t0;
+                regions = 1;
+            } else {
+                // Composition happens off-screen, so there is nothing to
+                // synchronise it with; the vblank wait, when enabled, applies
+                // to the commits inside commit_region.
+                fb::CommitStats cs;
+                wait_us = sync_if_requested();
+                update_staged(g_prev, g_now, cs);
+                compose_us = cs.compose_us;
+                commit_us = cs.commit_us;
+                touched = cs.pixels;
+                regions = cs.regions;
+                bands = cs.bands;
+                g_beam_waits += cs.beam_waits;
+            }
             break;
+        }
         case VisualMode::kOff:
         case VisualMode::kV01Static:
         case VisualMode::kV02Brightness:
+        case VisualMode::kPattern:
             break;
     }
 
-    const std::uint32_t took = time_us_32() - t0;
+    const std::uint32_t total = time_us_32() - t_start;
     ++g_frames;
-    g_render_total_us += took;
-    g_last_render_us = took;
-    if (took > g_max_render_us) {
-        g_max_render_us = took;
+    g_total_us_sum += total;
+    g_commit_us_sum += commit_us;
+    g_last_total_us = total;
+    if (total > g_max_total_us) {
+        g_max_total_us = total;
+    }
+    g_last_wait_us = wait_us;
+    g_last_compose_us = compose_us;
+    g_last_commit_us = commit_us;
+    if (commit_us > g_max_commit_us) {
+        g_max_commit_us = commit_us;
     }
     g_pixels_written = touched;
+    g_regions = regions;
+    g_bands = bands;
 }
 
 VisualStats visual_stats() {
@@ -343,14 +564,24 @@ VisualStats visual_stats() {
     const std::uint64_t now = time_us_64();
     s.elapsed_us = now > g_mode_start_us ? now - g_mode_start_us : 0;
     s.rate_centi_hz = rate_centi_hz(g_frames, s.elapsed_us);
-    s.last_render_us = g_last_render_us;
-    s.max_render_us = g_max_render_us;
-    s.mean_render_us =
-        g_frames ? static_cast<std::uint32_t>(g_render_total_us / g_frames) : 0;
+    s.last_total_us = g_last_total_us;
+    s.max_total_us = g_max_total_us;
+    s.mean_total_us =
+        g_frames ? static_cast<std::uint32_t>(g_total_us_sum / g_frames) : 0;
+    s.last_wait_us = g_last_wait_us;
+    s.last_compose_us = g_last_compose_us;
+    s.last_commit_us = g_last_commit_us;
+    s.max_commit_us = g_max_commit_us;
+    s.mean_commit_us =
+        g_frames ? static_cast<std::uint32_t>(g_commit_us_sum / g_frames) : 0;
     s.pixels_written = g_pixels_written;
+    s.regions = g_regions;
+    s.bands = g_bands;
+    s.region_overflow = g_region_overflow;
     s.scanout_frames = hal::scanout_frame_count() - g_scanout_at_start;
     s.scanout_rate_centi_hz = rate_centi_hz(s.scanout_frames, s.elapsed_us);
     s.vblank_waits = g_vblank_waits;
+    s.beam_waits = g_beam_waits;
     s.writes_are_vblank_synced = g_vsync;
     return s;
 }
