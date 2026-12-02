@@ -13,6 +13,7 @@ add_executable(lumen_m0_diagnostics
     diagnostics/bench.cpp
     diagnostics/console.cpp
     diagnostics/runner.cpp
+    diagnostics/visual.cpp
     hal/backlight.cpp
     hal/i2c_bus.cpp
     hal/psram_guard.cpp

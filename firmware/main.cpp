@@ -27,6 +27,7 @@
 #include "firmware/diagnostics/bench.h"
 #include "firmware/diagnostics/console.h"
 #include "firmware/diagnostics/runner.h"
+#include "firmware/diagnostics/visual.h"
 #include "firmware/hal/backlight.h"
 #include "firmware/hal/display_timing.h"
 #include "firmware/hal/i2c_bus.h"
@@ -93,6 +94,7 @@ int main() {
 
     diag::bench_init();
     diag::runner_init();
+    diag::visual_init();
     diag::console_init();
     diag::console_banner();
 
@@ -130,10 +132,17 @@ int main() {
         const std::uint32_t delta_ms = delta_us / 1000u;
         carry_us = delta_us % 1000u;
 
-        // Display diagnostics first: they are the thing that must keep running.
-        // A zero-millisecond tick is valid and cheap: the sequencer still
-        // redraws animated tests, and does nothing for static ones.
-        diag::runner_tick(delta_ms);
+        // A controlled visual mode, when selected, OWNS the framebuffer: the
+        // D01..D07 sequencer is suspended so there is no second writer to
+        // confuse a stability observation.
+        if (diag::visual_active()) {
+            diag::visual_tick(time_us_64());
+        } else {
+            // Display diagnostics: the thing that must keep running. A
+            // zero-millisecond tick is valid and cheap - the sequencer still
+            // redraws animated tests, and does nothing for static ones.
+            diag::runner_tick(delta_ms);
+        }
 
         // D06 is stepped by runner_tick, which records benchmark statistics
         // when the benchmark is running. Nothing extra to do here; stepping the

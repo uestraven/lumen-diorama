@@ -18,6 +18,7 @@
 
 #include "firmware/diagnostics/bench.h"
 #include "firmware/diagnostics/runner.h"
+#include "firmware/diagnostics/visual.h"
 #include "firmware/hal/backlight.h"
 #include "firmware/hal/board_pins.h"
 #include "firmware/hal/display_timing.h"
@@ -181,15 +182,25 @@ void report_memory() {
     std::printf("%-28s 0x%08lX\n", "framebuffer base",
                 static_cast<unsigned long>(fb::base_address()));
     print_kv_u32("framebuffer", static_cast<std::uint32_t>(fb::kByteCount) / 1024u, "KiB");
-    print_kv_u32("static (.data+.bss)", static_cast<std::uint32_t>(hal::static_used_bytes()),
-                 "bytes");
-    print_kv_u32("heap region", static_cast<std::uint32_t>(hal::heap_total_bytes()), "bytes");
+    // Labelled precisely, because the linker-derived and runtime figures
+    // measure different things and the difference used to look like a
+    // discrepancy. __end__ sits at the START of the .heap section, so this
+    // figure EXCLUDES the 2 KiB reserved minimum heap that the section-size sum
+    // in scripts/check_memory.py includes. See docs/architecture/MEMORY_BUDGET.md.
+    print_kv_u32("static below heap", static_cast<std::uint32_t>(hal::static_used_bytes()),
+                 "bytes (to __end__, excl. reserved heap)");
+    print_kv_u32("heap region", static_cast<std::uint32_t>(hal::heap_total_bytes()),
+                 "bytes (__end__ to __HeapLimit)");
     print_kv_u32("heap used", static_cast<std::uint32_t>(hal::heap_used_bytes()), "bytes");
     print_kv_u32("heap free", static_cast<std::uint32_t>(hal::heap_free_bytes()), "bytes");
     std::printf("%-28s %s\n", "largest free block",
                 "not probed - use `memory probe` (it raises the heap high water)");
-    print_kv_u32("core0 stack size", static_cast<std::uint32_t>(hal::core0_stack_total_bytes()),
-                 "bytes");
+    // 8 KiB, not the 4 KiB that PICO_STACK_SIZE requests: core 1 is never
+    // started, so its stack section is zero bytes and __StackLimit lands at the
+    // base of SCRATCH_X, giving core 0 the whole contiguous scratch region.
+    // Starting core 1 in a later milestone would halve this.
+    print_kv_u32("core0 stack usable", static_cast<std::uint32_t>(hal::core0_stack_total_bytes()),
+                 "bytes (both scratch banks; core 1 unused)");
     if (hal::stack_painting_active()) {
         print_kv_u32("core0 stack high water",
                      static_cast<std::uint32_t>(hal::core0_stack_used_bytes()),
@@ -264,6 +275,49 @@ void report_storage() {
     if (!fwstorage::read_write_supported()) {
         std::printf("  reason: %s\n", fwstorage::read_write_unsupported_reason());
     }
+}
+
+void report_visual() {
+    print_rule();
+    std::printf("CONTROLLED VISUAL DIAGNOSTICS (M0-F)\n");
+    print_rule();
+    print_kv_str("mode", visual_mode_name(visual_current()));
+    print_kv_u32("backlight", static_cast<std::uint32_t>(visual_brightness()), "%");
+    if (visual_requested_fps() > 0) {
+        print_kv_u32("requested rate", static_cast<std::uint32_t>(visual_requested_fps()),
+                     "FPS");
+    } else {
+        print_kv_str("requested rate", "unpaced (as fast as possible)");
+    }
+    print_kv_str("writes synced to vblank", visual_vsync() ? "yes" : "no");
+
+    if (!visual_active()) {
+        print_kv_str("note", "no visual mode selected; use `visual 1`..`visual 7`");
+        return;
+    }
+    const VisualStats v = visual_stats();
+    print_kv_u32("application updates", v.frames, "");
+    print_kv_u32("elapsed", static_cast<std::uint32_t>(v.elapsed_us / 1000ull), "ms");
+    print_centi("application rate", v.rate_centi_hz, "FPS");
+    print_rule();
+    std::printf("LCD scanout, measured independently of rendering\n");
+    print_kv_u32("  panel frames", v.scanout_frames, "");
+    print_centi("  measured refresh", v.scanout_rate_centi_hz, "Hz");
+    print_rule();
+    print_kv_u32("update time, last", v.last_render_us, "us");
+    print_kv_u32("update time, mean", v.mean_render_us, "us");
+    print_kv_u32("update time, worst", v.max_render_us, "us");
+    print_kv_u32("pixels written last", v.pixels_written, "of 230400");
+    if (v.pixels_written > 0) {
+        print_centi("  as a share of the panel",
+                    static_cast<std::uint32_t>((static_cast<std::uint64_t>(v.pixels_written) *
+                                                10000ull) /
+                                               230400ull),
+                    "%");
+    }
+    print_kv_u32("vblank waits", v.vblank_waits, "");
+    print_kv_u32("dma errors", hal::scanout_dma_errors(), "");
+    print_kv_u32("stall recoveries", hal::scanout_stall_recoveries(), "");
 }
 
 void report_diagnostics() {
@@ -389,6 +443,21 @@ void print_help() {
     std::printf("  rtc set YYYY-MM-DDTHH:MM:SSZ  set the RTC from a UTC timestamp\n");
     std::printf("  sd status                   report microSD card state\n");
     std::printf("  sd test                     non-destructive storage test\n");
+    print_rule();
+    std::printf("  CONTROLLED VISUAL DIAGNOSTICS (M0-F)\n");
+    std::printf("  visual 1 | V01              static image, composed once\n");
+    std::printf("  visual 2 | V02              brightness reference\n");
+    std::printf("  visual 3 | V03              identical full-frame redraw\n");
+    std::printf("  visual 4 | V04              full-frame redraw + 1 sprite\n");
+    std::printf("  visual 5 | V05              localized animation\n");
+    std::printf("  visual 6 | V06              localized, paced (use `fps`)\n");
+    std::printf("  visual 7 | V07              environmental animation\n");
+    std::printf("  visual off                  resume D01..D07 cycling\n");
+    std::printf("  visual status               mode, rates and pixel counts\n");
+    std::printf("  visual vsync on | off       sync localized writes to blanking\n");
+    std::printf("  bl <0..100>                 fixed backlight percentage\n");
+    std::printf("  fps <0..120>                requested rate; 0 = unpaced\n");
+    print_rule();
     std::printf("  memory                      memory instrumentation\n");
     std::printf("  memory probe                largest allocatable block (PERTURBS the heap)\n");
     std::printf("  uptime                      operating time\n");
@@ -508,6 +577,104 @@ bool dispatch(const Tokens& t) {
         cmd_status();
         return true;
     }
+    if (iequals(c0, "visual") || iequals(c0, "v")) {
+        const char* c1 = t.arg(1);
+        if (c1 == nullptr) {
+            report_visual();
+            return true;
+        }
+        if (iequals(c1, "status")) {
+            report_visual();
+            return true;
+        }
+        if (iequals(c1, "off")) {
+            visual_select(0);
+            std::printf("visual OK off; D01..D07 sequencer resumed, backlight 80%%\n");
+            return true;
+        }
+        if (iequals(c1, "vsync")) {
+            const char* c2 = t.arg(2);
+            if (c2 == nullptr) {
+                std::printf("visual vsync is %s\n", visual_vsync() ? "on" : "off");
+                return true;
+            }
+            if (iequals(c2, "on")) {
+                visual_set_vsync(true);
+                std::printf("visual OK vsync on: localized writes wait for blanking\n");
+                return true;
+            }
+            if (iequals(c2, "off")) {
+                visual_set_vsync(false);
+                std::printf("visual OK vsync off: writes happen immediately\n");
+                return true;
+            }
+            std::printf("visual ERROR expected 'on' or 'off'\n");
+            return true;
+        }
+        // Accept both `visual 3` and `visual V03`.
+        int id = -1;
+        if (!parse_uint(c1, 7, &id)) {
+            id = parse_test_id(c1);
+            if (id > 7) {
+                id = -1;
+            }
+        }
+        if (id < 0) {
+            std::printf("visual ERROR expected 0..7, V01..V07, 'off', 'vsync' or "
+                        "'status'\n");
+            return true;
+        }
+        if (!visual_select(id)) {
+            std::printf("visual ERROR no such mode\n");
+            return true;
+        }
+        std::printf("visual OK %s\n", visual_mode_name(visual_current()));
+        if (id >= 1) {
+            std::printf("visual backlight %d%%, vsync %s, rate %s\n", visual_brightness(),
+                        visual_vsync() ? "on" : "off",
+                        visual_requested_fps() > 0 ? "paced" : "unpaced");
+        }
+        return true;
+    }
+
+    if (iequals(c0, "bl") || iequals(c0, "brightness")) {
+        const char* c1 = t.arg(1);
+        int pct = 0;
+        if (c1 == nullptr || !parse_uint(c1, 100, &pct)) {
+            std::printf("bl ERROR expected a percentage 0..100, e.g. `bl 75`\n");
+            return true;
+        }
+        visual_set_brightness(pct);
+        if (!visual_active()) {
+            hal::backlight_set(pct);
+        }
+        std::printf("bl OK %d%% (pwm %lu Hz, wrap %u, active low)\n", pct,
+                    static_cast<unsigned long>(hal::kBacklightPwmHz),
+                    static_cast<unsigned>(hal::kBacklightPwmWrap));
+        return true;
+    }
+
+    if (iequals(c0, "fps")) {
+        const char* c1 = t.arg(1);
+        int n = 0;
+        if (c1 == nullptr) {
+            std::printf("fps is %d (0 = unpaced)\n", visual_requested_fps());
+            return true;
+        }
+        if (!parse_uint(c1, 120, &n)) {
+            std::printf("fps ERROR expected 0..120, e.g. `fps 15` (0 = unpaced)\n");
+            return true;
+        }
+        visual_set_fps(n);
+        visual_reset_stats();
+        if (n == 0) {
+            std::printf("fps OK unpaced; statistics reset\n");
+        } else {
+            std::printf("fps OK %d requested; statistics reset\n", n);
+        }
+        return true;
+    }
+
     if (iequals(c0, "memory")) {
         const char* c1 = t.arg(1);
         if (c1 == nullptr) {
@@ -693,6 +860,7 @@ void console_report() {
     report_rtc();
     report_storage();
     report_diagnostics();
+    report_visual();
     report_bench();
     print_rule();
     report_uptime();
