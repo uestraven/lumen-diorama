@@ -16,9 +16,9 @@
 ## Where things stand
 
 The software side of M0 is complete. The firmware compiles with zero warnings
-under `-Werror`, 224 host tests pass with 2,590,121 assertions and are clean
+under `-Werror`, 264 host tests pass with 3,423,622 assertions and are clean
 under AddressSanitizer, UndefinedBehaviorSanitizer and LeakSanitizer, the memory
-budget is derived from the linker map with 48.2 KiB free against a 16 KiB
+budget is derived from the linker map with 47.9 KiB free against a 16 KiB
 requirement, and `lumen-m0.uf2` is built and checksummed.
 
 **No part of it has run on hardware.** Eighteen physical tests are defined and
@@ -38,7 +38,7 @@ all eighteen are PENDING.
 | Display architecture | 5 candidates evaluated, Architecture B selected with fallbacks per failure mode |
 | Memory budget | Derived from the ELF, enforced at build time |
 | Diagnostic firmware | D01–D07, benchmark, RTC, read-only microSD, 17-command serial console |
-| Host tests | 224 passing |
+| Host tests | 264 passing |
 | Validation package | 20-section owner guide, 18-test matrix |
 | Documentation | 12 documents |
 
@@ -46,16 +46,16 @@ all eighteen are PENDING.
 
 | Metric | Value | How |
 |---|---|---|
-| Host tests | 224 passing / 0 failing | `scripts/run_tests.sh --asan` |
-| Assertions | 2,590,121 | test harness |
-| Firmware flash | 78,148 B (0.47% of 16 MB) | `arm-none-eabi-size` |
-| Firmware SRAM, static | 474,944 B (90.59% of 512 KiB) | linker map |
+| Host tests | 264 passing / 0 failing | `scripts/run_tests.sh --asan` |
+| Assertions | 3,423,622 | test harness |
+| Firmware flash | 87,852 B (0.52% of 16 MB) | `arm-none-eabi-size` |
+| Firmware SRAM, static | 475,236 B (90.64% of 512 KiB) | linker map |
 | — framebuffer | 460,800 B | `nm`, symbol size |
-| — everything else | 14,144 B | derived |
-| Free SRAM | 49,344 B (48.2 KiB) | derived |
-| Uncommitted after the 16 KiB margin | 32,960 B (32.2 KiB) | derived |
+| — everything else | 14,436 B | derived |
+| Free SRAM | 49,052 B (47.9 KiB) | derived |
+| Uncommitted after the 16 KiB margin | 32,668 B (31.9 KiB) | derived |
 | Core 0 stack reserved | 4,096 B | `SCRATCH_Y`, raised from the SDK's 2 KiB default |
-| UF2 size | 172,544 B | build output |
+| UF2 size | 192,000 B | build output |
 | Computed refresh rate | 61.57 Hz | `display_timing.h`, from the PIO loop counts |
 | Computed scanout bandwidth | 28.4 MB/s | derived |
 | Vertical blanking window | 925 µs | derived |

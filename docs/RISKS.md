@@ -55,7 +55,7 @@ by hand — or Waveshare support asked for the non-touch schematic.
 
 The entire scanout chain — four PIO programs, the DMA configuration, the ST7701S
 initialisation sequence, the clock divider, the porch timing — is unverifiable
-on a host. 224 passing tests say nothing about it.
+on a host. 264 passing tests say nothing about it.
 
 **Mitigation, in order of weight:**
 
@@ -432,4 +432,4 @@ Not risks — things that are simply true and should not surprise anyone.
 | Stack high water is a lower bound | Paint-pattern scanning cannot see a write that happened to match the pattern. |
 | D06 approximates, not replicates, the eventual workload | Geometric placeholders with the right *shape* of cost (tile count, sprite count, transparency, animation, palette work), not the real artwork. |
 | The firmware contains no touch support at all | Intentional. The non-touch board is the target. |
-| Flash is 0.47% used | Not a limitation; recorded so nobody optimises flash. |
+| Flash is 0.52% used | Not a limitation; recorded so nobody optimises flash. |

@@ -119,7 +119,7 @@ lumen-diorama/
 ### The two-tier source rule
 
 **`engine/` must not include a single Pico SDK header.** This is load-bearing,
-not stylistic. It is what lets 224 host tests exercise the same code that runs
+not stylistic. It is what lets 264 host tests exercise the same code that runs
 on the board: colour conversion, coordinate transforms, integer scaling,
 clipping, sprite transparency, animation indexing, calendar arithmetic, RTC
 register packing, command parsing, benchmark statistics and the storage safety

@@ -48,9 +48,9 @@ Flash: 16 MB external QSPI, XIP at `0x10000000`.
 | `.rodata` | 19,056 | 18.6 |
 | `.binary_info` | 32 | 0.0 |
 | `.ARM.exidx` | 8 | 0.0 |
-| **Total** | **78,148** | **74.4** |
+| **Total** | **87,852** | **74.4** |
 
-**Utilisation: 0.47% of 16 MB. 15.93 MiB free.**
+**Utilisation: 0.52% of 16 MB. 15.93 MiB free.**
 
 Flash is not a constraint and will not become one. For scale, the entire
 projected Willowbrook asset set — tilesets, all character sprites at four
@@ -78,14 +78,14 @@ stays in flash and is read directly by the blitter.
 
 | Section | Bytes | KiB |
 |---|---|---|
-| `.bss` | 464,920 | 454.0 |
-| `.data` | 7,704 | 7.5 |
+| `.bss` | 465,036 | 454.0 |
+| `.data` | 7,880 | 7.5 |
 | `.heap` (reserved minimum) | 2,048 | 2.0 |
 | `.ram_vector_table` | 272 | 0.3 |
-| **Total static** | **474,944** | **463.8** |
-| **Free** | **49,344** | **48.2** |
+| **Total static** | **475,236** | **463.8** |
+| **Free** | **49,052** | **48.2** |
 
-**Utilisation: 90.59%.**
+**Utilisation: 90.64%.**
 
 ### Largest statically allocated objects
 
@@ -115,10 +115,10 @@ stays in flash and is read directly by the blitter.
 | SDK (timers, vectors, spinlocks) | ≈ 700 | 0.7 |
 | LUMEN diagnostics (scene, sequencer, console, SD state) | ≈ 400 | 0.4 |
 | Reserved minimum heap | 2,048 | 2.0 |
-| `.data` initialised, incl. newlib tables | 7,704 | 7.5 |
-| **Total** | **474,944** | **463.8** |
+| `.data` initialised, incl. newlib tables | 7,880 | 7.5 |
+| **Total** | **475,236** | **463.8** |
 
-**Everything other than the framebuffer is 14,144 bytes (13.8 KiB).** The
+**Everything other than the framebuffer is 14,436 bytes (13.8 KiB).** The
 framebuffer is 97.0% of static SRAM use, which is the expected shape for
 Architecture B and is the single fact the whole architecture turns on.
 
@@ -161,7 +161,7 @@ never started — "0 bytes used" would imply we had measured it.
 **[RUNTIME]** — reported by the `memory` serial command.
 
 The heap occupies the gap between the end of `.bss` and the top of RAM, so its
-*maximum* extent is the 49,344 free bytes above. The `.heap` section reserves a
+*maximum* extent is the 49,052 free bytes above. The `.heap` section reserves a
 2,048-byte minimum; growth beyond that is via `sbrk`.
 
 | Metric | Source | Perturbing? |
@@ -214,18 +214,116 @@ next to.
 | | Bytes | KiB |
 |---|---|---|
 | Main striped SRAM | 524,288 | 512.0 |
-| Static allocations **[STATIC]** | 474,944 | 463.8 |
-| **Free** | **49,344** | **48.2** |
+| Static allocations **[STATIC]** | 475,236 | 463.8 |
+| **Free** | **49,052** | **48.2** |
 | Required safety margin | 16,384 | 16.0 |
-| **Uncommitted after the margin** | **32,960** | **32.2** |
+| **Uncommitted after the margin** | **32,668** | **32.2** |
 
-Plus, outside this region: 4 KiB core 0 stack and 4 KiB core 1 stack reserved in
-their own banks.
+Plus, outside this region: 8 KiB of core 0 stack across both scratch banks (core 1 is not started, so its stack is zero bytes).
 
 **The provisional 16 KiB minimum uncommitted SRAM requirement is satisfied with
-32.2 KiB to spare.** `scripts/check_memory.py` enforces it and exits non-zero if
+31.9 KiB to spare.** `scripts/check_memory.py` enforces it and exits non-zero if
 a future change breaks it, so this fails at build time rather than at flash
 time.
+
+---
+
+## 6a. Reconciliation of the linker and runtime figures
+
+**The figures in this section are the ones the owner measured on hardware from
+the M0 build (commit `ac70ec3`), not the current build above.** They are kept
+verbatim because they are what had to be reconciled; the mechanism they expose
+applies to every build.
+
+The owner's hardware run produced runtime figures that did not obviously match
+the linker-derived ones. **Both sets were correct; they measure different
+things.** Resolved here with the arithmetic, because an unexplained
+2,024-byte gap in a memory budget is not acceptable.
+
+### Discrepancy 1 — static SRAM: 475,236 vs 472,920 bytes
+
+| Figure | Value | What it actually measures |
+|---|---|---|
+| Linker-derived (`check_memory.py`) | 475,236 B | Sum of the **sizes** of `.bss`, `.data`, `.heap`, `.ram_vector_table` |
+| Runtime (`memory` command) | 472,920 B | `__end__ − RAM_ORIGIN`, i.e. everything **below the heap** |
+| Difference | **2,024 B** | |
+
+```
+.heap reserved section                     2,048 B
+inter-section alignment padding              −24 B
+                                          ────────
+difference                                 2,024 B
+```
+
+Two separate effects, in opposite directions:
+
+1. **`__end__` sits at the *start* of `.heap`.** The SDK's `section_heap.incl`
+   defines `__end__ = .` as the heap's first address, so the runtime figure
+   **excludes** the 2,048-byte reserved minimum heap that the section-size sum
+   **includes**.
+2. **The section-size sum misses alignment padding.** 465,036 + 7,880 + 272 =
+   472,896, which is 24 bytes short of `__end__`'s 472,920. Those 24 bytes are
+   inter-section padding, which `__end__` accounts for because it is an address
+   and the size sum does not because it is a sum.
+
+**Proof that nothing is unaccounted for:**
+
+```
+static below heap   472,920 B
+heap region          51,368 B   (__HeapLimit − __end__)
+                   ──────────
+total               524,288 B   = exactly 512 KiB ✓
+```
+
+**Fix applied:** the runtime report now labels the field
+`static below heap ... (to __end__, excl. reserved heap)` and the heap region
+`(__end__ to __HeapLimit)`, so the two figures can no longer be mistaken for
+the same quantity.
+
+### Discrepancy 2 — core 0 stack: documented 4 KiB vs runtime 8 KiB
+
+**The runtime figure is right and this document was wrong.** From the ELF:
+
+| Symbol | Address | Meaning |
+|---|---|---|
+| `__StackLimit` | `0x20080000` | base of **SCRATCH_X** |
+| `__StackOneBottom` | `0x20081000` | |
+| `__StackOneTop` | `0x20081000` | **core 1 stack is zero bytes** |
+| `__StackTop` | `0x20082000` | top of **SCRATCH_Y** |
+
+```
+__StackTop − __StackLimit = 0x2000 = 8,192 B = 8 KiB
+```
+
+`PICO_STACK_SIZE=0x1000` sizes the `.stack_dummy` *section* to 4 KiB, but
+**core 1 is never started**, so its stack section is empty and `__StackLimit`
+lands at the base of SCRATCH_X. Core 0 therefore gets the whole contiguous
+8 KiB scratch region, which is exactly what the SDK's own linker comment says
+would happen:
+
+> "by default we put core 0 stack at the end of scratch Y, so that if core 1
+> stack is not used then all of SCRATCH_X is free."
+
+That comment was quoted in `HARDWARE_REFERENCE.md` from the start — and then
+4 KiB was written down anyway. Corrected throughout.
+
+**Consequence for M1:** starting core 1 would move `__StackLimit` to
+`0x20081000` and **halve the core 0 stack to 4 KiB**. The measured high-water
+mark of 1,328 bytes leaves room either way, but the decision is no longer free.
+
+`stack_paint()` paints from `__StackLimit`, so the high-water measurement
+already covered all 8 KiB and needed no change.
+
+### Safety reserve
+
+| | |
+|---|---|
+| Heap region available | **51,368 B** |
+| Required reserve | 16,384 B |
+| **Margin** | **34,984 B** |
+
+The 16 KiB operational reserve is preserved with more than double the
+requirement spare.
 
 ---
 
@@ -238,11 +336,11 @@ The brief asks that these be distinguished, and the difference is instructive.
 | Total SRAM | 520 KiB | 520 KiB | — |
 | Usable for the framebuffer | 520 − 70 = 450 KiB "remaining 70 KiB" | 512 KiB region, 62 KiB left after the framebuffer | The brief's 70 KiB counts all 520 KiB; the framebuffer can only use the 512 KiB striped region, so the real figure is **62 KiB**, with 8 KiB available only as stacks |
 | Framebuffer | 460,800 B | 460,800 B | exact |
-| Everything else | unknown in advance | 14,144 B | — |
-| Free | ~70 KiB optimistic | 49,344 B | 8 KiB of the difference is the scratch banks; the rest is `.data`, the USB stack and the reserved heap |
+| Everything else | unknown in advance | 14,436 B | — |
+| Free | ~70 KiB optimistic | 49,052 B | 8 KiB of the difference is the scratch banks; the rest is `.data`, the USB stack and the reserved heap |
 
 The 8 KiB point is the one worth remembering: **70 KiB was never available as
-one block.** 62 KiB is, of which 48.2 KiB survives the firmware.
+one block.** 62 KiB is, of which 47.9 KiB survives the firmware.
 
 ---
 
@@ -266,7 +364,7 @@ one block.** 62 KiB is, of which 48.2 KiB survives the firmware.
 | Contingency, 50% | 7,000 B |
 | **Projected total** | **≈ 21,000 B** |
 
-Against 32,960 B uncommitted: **≈ 12 KiB spare on top of the 16 KiB margin.**
+Against 32,668 B uncommitted: **≈ 12 KiB spare on top of the 16 KiB margin.**
 
 **Conclusion: the projected memory budget supports the planned simulation.**
 

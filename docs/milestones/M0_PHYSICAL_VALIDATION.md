@@ -14,7 +14,7 @@ looked uniform" is useful evidence; "PASS" alone is not.
 > **A note on honesty.** None of the tests below have been run. Nobody has had
 > this board in their hands. Every status in §18 says PENDING, and the firmware
 > was written entirely from Waveshare's published schematic, datasheets and
-> driver source. It compiles cleanly and 224 host-side tests pass, but that
+> driver source. It compiles cleanly and 264 host-side tests pass, but that
 > says nothing about whether it drives your panel. If something does not work,
 > that is useful information, not a failure on your part.
 

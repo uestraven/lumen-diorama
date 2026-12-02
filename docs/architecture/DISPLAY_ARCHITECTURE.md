@@ -215,16 +215,16 @@ Measured for the M0 diagnostic firmware (`scripts/check_memory.py`):
 
 | | Bytes | KiB |
 |---|---|---|
-| `.bss` (incl. framebuffer) | 464,920 | 454.0 |
-| `.data` | 7,704 | 7.5 |
+| `.bss` (incl. framebuffer) | 465,036 | 454.0 |
+| `.data` | 7,880 | 7.5 |
 | `.heap` (reserved minimum) | 2,048 | 2.0 |
 | `.ram_vector_table` | 272 | 0.3 |
-| **Total static** | **474,944** | **463.8** |
+| **Total static** | **475,236** | **463.8** |
 | of which framebuffer | 460,800 | 450.0 |
-| of which everything else | 14,144 | 13.8 |
-| **Free** | **49,344** | **48.2** |
+| of which everything else | 14,436 | 13.8 |
+| **Free** | **49,052** | **48.2** |
 
-Against a required 16 KiB safety margin, that leaves **32,960 bytes (32.2 KiB)**
+Against a required 16 KiB safety margin, that leaves **32,668 bytes (31.9 KiB)**
 of genuinely uncommitted SRAM for runtime heap growth and future simulation
 state. Full breakdown: `MEMORY_BUDGET.md`.
 
@@ -257,7 +257,7 @@ is no intermediate logical framebuffer.
 
 | Criterion | Assessment |
 |---|---|
-| SRAM | 450 KiB framebuffer. **48.2 KiB measured free.** Assets cost **zero** SRAM — 2,048 B of tiles and 6,144 B of sprites live in `.rodata` in flash. |
+| SRAM | 450 KiB framebuffer. **47.9 KiB measured free.** Assets cost **zero** SRAM — 2,048 B of tiles and 6,144 B of sprites live in `.rodata` in flash. |
 | CPU | Proportional to what moved. Ten 16×24 sprites at 2× = 10 × 1,536 physical pixels = 15,360 writes, plus their backgrounds: well under 50,000 writes per frame versus 230,400 for A. |
 | DMA/PIO complexity | Same as A: one channel, one whole-frame transfer, one interrupt per frame in vblank. |
 | Timing risk | **Lowest.** 925 µs of slack to re-arm the DMA (§6). |
@@ -322,7 +322,7 @@ framebuffer. Every other option changes the part of the system we cannot
 validate. Choosing the validated configuration converts our largest unknown into
 a near-certainty.
 
-**2. The memory budget closes, measured, with margin.** 48.2 KiB free against a
+**2. The memory budget closes, measured, with margin.** 47.9 KiB free against a
 16 KiB requirement. We do not need Architecture C's 390 KiB saving (§9), so
 paying its timing risk would be buying something we have no use for.
 
@@ -630,8 +630,8 @@ answer when 48 KiB is free.
 The brief requires this question be answered honestly, and that a negative
 answer be reported rather than concealed.
 
-Measured free SRAM after the M0 firmware: **49,344 B**. Required safety margin:
-16,384 B. **Uncommitted: 32,960 B.**
+Measured free SRAM after the M0 firmware: **49,052 B**. Required safety margin:
+16,384 B. **Uncommitted: 32,668 B.**
 
 Estimated M1–M5 simulation state:
 
@@ -651,7 +651,7 @@ Estimated M1–M5 simulation state:
 | Contingency, 50% | 7,000 B | |
 | **Total projected** | **≈ 21,000 B** | |
 
-Against 32,960 B uncommitted: **the budget supports the planned simulation with
+Against 32,668 B uncommitted: **the budget supports the planned simulation with
 roughly 12 KiB to spare**, on top of the 16 KiB safety margin.
 
 Caveats, stated rather than buried:
