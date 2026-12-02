@@ -19,10 +19,10 @@ Entirely offline.
 | | |
 |---|---|
 | **Milestone** | **M0 — Hardware Validation and Repository Initialization** |
-| **Sub-milestone** | **M0-F — visual stability, round 2** |
+| **Sub-milestone** | **M0-F — visual stability, round 3 (RGB signal timing)** |
 | **Gate A** (software ready for physical validation) | **PASS** |
 | **Gate B** (physical validation complete) | **PENDING** |
-| **Next action** | **The board's owner runs [`docs/milestones/M0F_VISUAL_VALIDATION_2.md`](docs/milestones/M0F_VISUAL_VALIDATION_2.md)** |
+| **Next action** | **The board's owner runs [`docs/milestones/M0F_VISUAL_VALIDATION_3.md`](docs/milestones/M0F_VISUAL_VALIDATION_3.md)** |
 
 The firmware has run on the owner's board through two rounds. Round 1 confirmed
 the main M0-F hypothesis — an identical picture is stable when written once and
@@ -35,10 +35,13 @@ flickers when rewritten continuously — and left **two defects**:
   region complete in an 11,520-byte staging buffer and copying the finished
   region in. [`M0F_BLINK_INVESTIGATION.md`](docs/milestones/M0F_BLINK_INVESTIGATION.md)
 - **Defect B, a fine shimmer on detailed imagery.** Present when the framebuffer
-  is provably not being written, unaffected by brightness, absent on flat
-  colour. **Not a rendering defect.** Four candidates remain in the signal path
-  and the panel; a 26-pattern diagnostic suite exists to tell them apart, and no
-  speculative fix has been applied. [`M0F_SHIMMER_INVESTIGATION.md`](docs/milestones/M0F_SHIMMER_INVESTIGATION.md)
+  is not being written, unaffected by brightness, absent on flat colour. **Not a
+  rendering defect.** The owner's pattern sweep then refuted panel inversion on
+  mid-tones, weakened the undriven-input theory, and pointed at the pixel clock:
+  the divider 4.6875 is not an integer, so the window the panel's data has to
+  settle in alternates between 4 and 5 processor cycles. An integer divider
+  (15 MHz, 57.7 Hz) is implemented and selectable at run time with `pclk 15`.
+  Still unconfirmed. [`M0F_TIMING_INVESTIGATION.md`](docs/milestones/M0F_TIMING_INVESTIGATION.md)
 
 **No acceptance criterion is marked passed.** Gate B remains PENDING, the
 completed 18-test functional matrix has not been returned, and the round-2
@@ -46,9 +49,9 @@ criteria (B1–B7, C1–C5) are all PENDING.
 
 | Measured | Where it came from |
 |---|---|
-| Host tests | 328 passing, 16,138,929 assertions, clean under ASan/UBSan/LSan |
-| Firmware flash | 106,308 B (0.63% of 16 MB) |
-| Firmware SRAM | 487,884 B of 512 KiB (93.06%), **35.6 KiB free** |
+| Host tests | 345 passing, 17,319,251 assertions, clean under ASan/UBSan/LSan |
+| Firmware flash | 111,552 B (0.66% of 16 MB) |
+| Firmware SRAM | 487,920 B of 512 KiB (93.06%), **35.5 KiB free** |
 | Framebuffer | 460,800 B (450 KiB) |
 | Staging buffer | 11,520 B — one 480 × 12 band, not a second framebuffer |
 | Computed refresh rate | 61.57 Hz — derived from the PIO timing |
@@ -133,7 +136,8 @@ rtc get | set YYYY-MM-DDTHH:MM:SSZ
 sd status | test
 visual 1..7 | off | status | vsync on|off
 visual iso 1..8 | path legacy|staged | beam on|off
-pat list | pat <name>          26 static patterns, held
+pclk 16 | 15 | 12              pixel clock: baseline or integer divider
+pat list | pat <name>          31 static patterns, held
 fbhash                         CRC-32 of the framebuffer
 signal · pads drive|slew · busprio · load
 bl 0..100 · fps 0|10|15|20
@@ -214,7 +218,9 @@ third_party/ vendored dependencies and licences
 | [`CLAUDE.md`](CLAUDE.md) | Project vision, constraints, milestone boundaries, approval gates, and the things that will bite you. Read before changing anything. |
 | [`docs/milestones/M0.md`](docs/milestones/M0.md) | What M0 did, requirement by requirement, including six stated deviations |
 | [`docs/milestones/M0_PHYSICAL_VALIDATION.md`](docs/milestones/M0_PHYSICAL_VALIDATION.md) | The owner's hands-on guide and the 18-test validation matrix |
-| [`docs/milestones/M0F_VISUAL_VALIDATION_2.md`](docs/milestones/M0F_VISUAL_VALIDATION_2.md) | **Current task.** Round-2 validation guide: the blink A/B, the isolation sweep and the shimmer pattern sweep |
+| [`docs/milestones/M0F_VISUAL_VALIDATION_3.md`](docs/milestones/M0F_VISUAL_VALIDATION_3.md) | **Current task.** Round-3 guide: the pixel-clock A/B, the commensurability sweep, and the experiments round 2 left unrun |
+| [`docs/milestones/M0F_TIMING_INVESTIGATION.md`](docs/milestones/M0F_TIMING_INVESTIGATION.md) | Round 3: hypothesis ranking after the pattern sweep, the corrected setup-window arithmetic, and the integer-divider feasibility assessment |
+| [`docs/milestones/M0F_VISUAL_VALIDATION_2.md`](docs/milestones/M0F_VISUAL_VALIDATION_2.md) | Round 2, partly completed, with the pattern results recorded |
 | [`docs/milestones/M0F_BLINK_INVESTIGATION.md`](docs/milestones/M0F_BLINK_INVESTIGATION.md) | Defect A: why the characters blinked, what was refuted along the way, and the staged-update fix |
 | [`docs/milestones/M0F_SHIMMER_INVESTIGATION.md`](docs/milestones/M0F_SHIMMER_INVESTIGATION.md) | Defect B: four candidate causes for the shimmer, each with the pattern that tests it |
 | [`docs/milestones/M0F_VISUAL_VALIDATION.md`](docs/milestones/M0F_VISUAL_VALIDATION.md) | Round 1, completed, with the owner's results recorded |

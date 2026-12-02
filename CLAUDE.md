@@ -197,6 +197,9 @@ alternatives rejected. The existing ones:
 | `Surface` carries an origin, so staging addresses scene coordinates | `engine/include/lumen/raster.h` |
 | Pad drive/slew and DMA priority exposed, not changed, at boot | `firmware/hal/signal_tuning.h` |
 | No panel register is written for the shimmer investigation | `docs/milestones/M0F_SHIMMER_INVESTIGATION.md` §4 |
+| Pixel clock selectable at run time, so the owner can A/B it in one session | `firmware/hal/rgb_scanout.h` |
+| Scanout timing arithmetic in the engine, with tests, not in a document | `engine/include/lumen/scanout_timing.h` |
+| Divider 5 (15 MHz) chosen over a 128 MHz system clock with divider 4 | `docs/milestones/M0F_TIMING_INVESTIGATION.md` §5 |
 | Clip rectangle on `Surface`, so a region compose is bit-identical to a full one | `engine/include/lumen/raster.h` |
 | The M0-F diorama is unlit — no day/night multiplier | `engine/include/lumen/still_scene.h` |
 | V01–V07 are selected manually and never auto-cycle | `firmware/diagnostics/visual.h` |
@@ -247,10 +250,17 @@ When you make a new one, add a row and write the rationale next to the code.
   scanout DMA completion interrupt.
 - **PIO has no TX-underrun status bit.** An underrun shows as a visible smear
   and cannot be counted in software. Reported as unavailable, not as zero.
-- **`clk_sys / hsync_sm_clk` is 4.6875, not an integer.** The data state machine
-  samples PCLK to find the sampling edge, so the data-to-clock delay varies by
-  up to one system clock in a 16-pixel pattern. At 150 MHz that leaves roughly
-  11 ns of setup. See `docs/milestones/M0F_SHIMMER_INVESTIGATION.md` §4.
+- **`clk_sys / hsync_sm_clk` is 4.6875, exactly representable but NOT an
+  integer.** The average pixel clock is exactly 16 MHz, but the hardware cannot
+  emit a fractional number of system cycles, so each PCLK phase is 4 **or** 5
+  system cycles - 11 of every 16 are the long kind. The PCLK low phase is the
+  window the panel's data has to settle in, so that window alternates by one
+  system clock in a pattern repeating every 8 pixels. At the most likely latency
+  the short one is about zero. `engine/include/lumen/scanout_timing.h` has the
+  arithmetic and the tests; `docs/milestones/M0F_TIMING_INVESTIGATION.md` §3-4
+  has the derivation and the correction of an earlier wrong figure.
+- **Divider 5 (15 MHz, 57.7 Hz) is the only integer divider at 150 MHz that
+  keeps the refresh rate above 50 Hz.** Selectable at run time with `pclk 15`.
 - **The panel's `LCD_R0` and `LCD_B0` inputs are not wired to any GPIO.** COLMOD
   selects RGB666 and we drive 16 of 18 lines. Whether those two are tied or
   floating is not visible in any published schematic.

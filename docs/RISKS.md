@@ -473,10 +473,13 @@ write interval is now instrumented but has never been measured on hardware.
 
 The owner reports a fine shimmer across detailed imagery that is present when
 the framebuffer is provably not being written, is unaffected by backlight
-brightness, and is absent from flat colour fields. Four candidates remain:
-marginal RGB data setup time, DMA starvation, panel inversion, and coupling into
-the two panel colour inputs this board leaves undriven. See
-`docs/milestones/M0F_SHIMMER_INVESTIGATION.md`.
+brightness, and is absent from flat colour fields. After the owner's pattern sweep the candidates rank:
+marginal RGB data setup time (leading), DMA starvation (untested), panel
+inversion interacting with the stripe period (plausible, needs a data sheet we
+do not have), coupling into the two undriven panel inputs (weakened - severity
+does not track the number of switching data lines), and panel inversion on
+mid-tones (refuted - all three uniform grays are clean). See
+`docs/milestones/M0F_TIMING_INVESTIGATION.md`.
 
 **It may not be fixable in firmware.** If it is inherent to the panel or the
 board's wiring, the honest outcomes are to live with it, to change the artwork
@@ -492,13 +495,21 @@ to avoid the spatial frequencies that trigger it, or to change hardware. A
 | **Severity** | Medium |
 | **Status** | Accepted; a consequence of R3's decision, now quantified |
 
-The data state machine recovers the pixel-clock phase by sampling PCLK, so the
-delay from the clock edge to the data being driven is measured in system clocks.
-At Waveshare's 240 MHz that is about 12 ns, leaving roughly 19 ns of setup; at
-our rated 150 MHz it is about 20 ns, leaving roughly 11 ns, and the figure
-varies by up to 6.7 ns in a 16-pixel pattern because 150/32 is not an integer.
+The divider 150/32 = 4.6875 is exactly representable but is not an integer, so
+the hardware alternates between 4 and 5 system cycles per state-machine cycle.
+The PCLK low phase is one state-machine cycle and is the window the panel's data
+has to settle in, so that window alternates by exactly one system clock - 6.7 ns
+- in a pattern repeating every 8 pixels. At the most likely latency the short
+window is about **zero**.
 
-The project does not overclock, so if this proves to be the cause of R19 the
-remedies are pad drive strength, a deterministic data-to-clock phase in the PIO
-program, or a lower pixel clock - not a faster processor. The ST7701S's required
-setup time is unknown to this project, so 11 ns cannot be called a violation.
+An earlier revision of this entry said the data-to-clock delay varied because
+the state machine sampled PCLK at a drifting phase, and quoted "roughly 11 ns".
+Both were wrong; `docs/milestones/M0F_TIMING_INVESTIGATION.md` §3 has the
+correction and `tests/test_scanout_timing.cpp` now checks the arithmetic.
+
+The project does not overclock, so the remedies are a lower pixel clock at the
+rated frequency (divider 5, implemented and selectable with `pclk 15`), an
+asymmetric PCLK duty cycle in the PIO program (costed, not implemented), or pad
+drive strength. The ST7701S's required setup time is unknown to this project, so
+none of these figures can be called a violation - only a difference between
+configurations.

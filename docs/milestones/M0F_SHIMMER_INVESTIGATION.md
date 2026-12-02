@@ -1,5 +1,28 @@
 # M0-F Defect B — Fine shimmering on detailed imagery
 
+> **SUPERSEDED IN PART by `M0F_TIMING_INVESTIGATION.md`, which has the owner's
+> pattern sweep.**
+>
+> Two things in this document are wrong and are corrected there:
+>
+> 1. **B1's mechanism.** This document says the data state machine "samples PCLK
+>    at a phase that cycles over 16 pixels". It does not: PIO inputs are
+>    synchronised on system-clock edges and PCLK transitions are aligned to them,
+>    so the detection latency is constant. What actually varies is the PCLK LOW
+>    PHASE DURATION - 4 or 5 system cycles, alternating, in an 8-pixel pattern -
+>    because the divider is 4.6875 and the hardware cannot produce a fractional
+>    number of cycles.
+> 2. **The "roughly 11 ns of setup" figure.** Unfounded, and nothing checked it.
+>    The corrected arithmetic gives two alternating windows differing by exactly
+>    one system clock, the shorter of which is about **zero** at the most likely
+>    latency. It now lives in `engine/include/lumen/scanout_timing.h` with tests.
+>
+> Also: **B3 (panel inversion on mid-tones) is refuted** - all three uniform
+> grays are clean - and **B4 (coupling into the undriven inputs) is weakened** -
+> severity does not vary with the number of switching data lines.
+>
+> The rest of this document, in particular what it rules out and why, stands.
+
 **Status: NOT a rendering defect. Four candidate causes in the signal path, none
 confirmed, each with a prediction the static pattern suite tests. No corrective
 change has been made, because making one before knowing which mechanism applies

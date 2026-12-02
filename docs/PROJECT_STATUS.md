@@ -5,12 +5,12 @@
 | | |
 |---|---|
 | **Milestone** | M0 — Hardware Validation and Repository Initialization |
-| **Sub-milestone** | M0-F — visual stability, round 2 (two separate defects) |
+| **Sub-milestone** | M0-F — visual stability, round 3 (RGB signal timing) |
 | **Gate A** | **PASS** |
 | **Gate B** | **PENDING** |
 | **M0** | **OPEN — awaiting physical visual validation** |
 | **M1** | **NOT STARTED** |
-| **Blocking** | The board's owner running `docs/milestones/M0F_VISUAL_VALIDATION_2.md` |
+| **Blocking** | The board's owner running `docs/milestones/M0F_VISUAL_VALIDATION_3.md` |
 
 ---
 
@@ -76,7 +76,8 @@ reproducible.
 | Visual diagnostics (M0-F) | V01–V07, independently selectable; localized dirty-region updates; `bl` / `fps` / `vsync` controls |
 | Staged updates (M0-F r2) | Complete-region composition into a bounded staging band; transitive dirty-region merging; beam-aware commits; legacy path retained for A/B |
 | Isolation workloads (M0-F r2) | 8 configurations, one scene element at a time, on either update path |
-| Shimmer diagnostics (M0-F r2) | 26 static patterns, framebuffer checksum, pad drive/slew, DMA bus priority, bus-load generator |
+| Shimmer diagnostics (M0-F r2) | 31 static patterns, framebuffer checksum, pad drive/slew, DMA bus priority, bus-load generator |
+| Timing experiment (M0-F r3) | Runtime pixel-clock selection (16 / 15 / 12.5 MHz), live timing in every report, host-tested scanout timing arithmetic |
 | Host tests | 264 passing |
 | Validation package | 20-section owner guide, 18-test matrix; plus a 14-section visual guide with the V01–V07 comparison checklist |
 | Documentation | 14 documents |

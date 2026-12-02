@@ -1,5 +1,11 @@
 # M0-F Visual Validation, Round 2 — Windows 11 + PuTTY
 
+> **PARTLY COMPLETED. The owner returned the §8 pattern sweep; those results are
+> recorded in §14 below and supersede the PENDING markers for C1–C3. Part A (the
+> blink A/B and the isolation sweep), §7 (`fbhash`) and §9–§10 (load and pad
+> drive) were NOT returned and remain outstanding — they are carried into
+> `M0F_VISUAL_VALIDATION_3.md`.**
+
 **For the owner. Your round-1 results split the problem cleanly in two, and this
 round tests each half separately.**
 
@@ -554,3 +560,57 @@ Please return:
 Say so. The staged path could introduce an artefact we have not predicted — a
 seam between bands, a trail, a region that stops refreshing. Finding that now is
 the point of the round.
+
+---
+
+## 14. Results as returned by the owner
+
+The §8 pattern sweep, on firmware commit `81c7cfdb92e9`:
+
+| Pattern | Severity |
+|---|---|
+| `gray25` | none |
+| `gray50` | none |
+| `gray75` | none |
+| `checker1` | moderate |
+| `checker1p` | moderate |
+| `checker2` | moderate |
+| `vstripe1` | moderate |
+| `hstripe1` | slight |
+| `vstripe2` | **severe** |
+| `vstripe4` | **severe** |
+| `vred1` | moderate |
+| `vgreen1` | moderate |
+| `vblue1` | moderate |
+| `vredgreen1` | moderate |
+| `gradient` | moderate |
+| V01 static landscape | slight |
+
+Also confirmed: backlight brightness has no effect; solid white, red, green and
+blue are clean; the artefact is visible directly to the eye, not only through a
+camera.
+
+### What these resolved
+
+| Criterion | Outcome |
+|---|---|
+| C1 — which patterns shimmer | **answered**: everything with detail that changes along a row |
+| C2 — which do not | **answered**: all uniform fields, including all three grays |
+| C3 — dependence on frequency, orientation, contrast, colour | **partly answered**: orientation yes, colour no, spatial frequency **non-monotonically** |
+| C4 — whether a firmware change resolves it | **still PENDING** |
+| C5 — remaining hardware limitation | **still PENDING** |
+
+### What they changed
+
+- **Panel inversion flicker on mid-tones: refuted.** All three grays clean.
+- **Coupling into the undriven `LCD_R0`/`LCD_B0` inputs: weakened.** Severity is
+  identical across patterns switching 5, 6, 11 and 16 data lines.
+- **Vertical worse than horizontal: confirmed**, which points at per-pixel data
+  timing along a row.
+- **2- and 4-pixel stripes worse than 1-pixel: unpredicted**, and now the most
+  informative single data point. Analysed in `M0F_TIMING_INVESTIGATION.md` §4.
+
+### Not returned, and therefore not assumed anywhere
+
+`fbhash` values, the legacy-versus-staged V07 comparison, the isolation sweep,
+and the load, bus-priority and pad-drive experiments. All carried into round 3.
