@@ -17,6 +17,8 @@ add_executable(lumen_tests
     test_pcf85063.cpp
     test_raster.cpp
     test_scene.cpp
+    test_stats.cpp
+    test_still_scene.cpp
     test_storage.cpp
 )
 

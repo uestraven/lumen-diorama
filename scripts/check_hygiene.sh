@@ -158,6 +158,25 @@ else
     note "WARNING: $missing file(s) without an SPDX header"
 fi
 
+section "Every test file is actually built"
+# A test source that is not listed in tests/CMakeLists.txt compiles for nobody
+# and runs for nobody, while the suite still reports a healthy pass count. This
+# happened once: test_stats.cpp sat unbuilt through the whole of M0.
+unbuilt=0
+for f in tests/test_*.cpp; do
+    [[ -f "$f" ]] || continue
+    base="$(basename "$f")"
+    if ! grep -q "$base" tests/CMakeLists.txt; then
+        note "FAIL: $base exists but is not listed in tests/CMakeLists.txt"
+        unbuilt=$((unbuilt + 1))
+    fi
+done
+if [[ "$unbuilt" -eq 0 ]]; then
+    note "all $(ls tests/test_*.cpp 2>/dev/null | wc -l) test file(s) are in the build"
+else
+    problems=$((problems + 1))
+fi
+
 section "Required documentation"
 for d in CLAUDE.md README.md docs/PROJECT_PLAN.md docs/PROJECT_STATUS.md \
          docs/hardware/HARDWARE_REFERENCE.md docs/hardware/SOURCES.md \
