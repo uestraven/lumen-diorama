@@ -57,9 +57,29 @@ std::uint8_t water_pixel(int lx, int ly, int phase) {
 // region redraw just re-runs the ones that intersect it; the surface clip does
 // the rest.
 
-void draw_cottage_details(Surface& s, const Palette& pal) {
+// Bounding box of one cottage's drawn details, in logical pixels: the chimney
+// above the roof down to the bottom of the wall row.
+Rect cottage_detail_bounds(const Cottage& k) {
+    const int roof_y = k.ty * kStillTile;
+    const int wall_y = (k.ty + 1) * kStillTile;
+    return Rect{k.tx * kStillTile, roof_y - 5, k.tw * kStillTile,
+                (wall_y + kStillTile) - (roof_y - 5)};
+}
+
+// Each overlay is culled against the region before it draws.
+//
+// The surface clip already guarantees correctness, so this is purely about
+// cost - but cost is what put the first implementation's update time over the
+// vertical blanking interval. Restoring a 16x24 sprite footprint used to run
+// 240 clipped put_logical_pixel calls for the fence and 196 for the chequer
+// patch, every time, none of which could write a pixel. Culling first makes a
+// small region cost roughly what its area suggests.
+void draw_cottage_details(Surface& s, const Palette& pal, const Rect& region) {
     for (int c = 0; c < kCottageCount; ++c) {
         const Cottage& k = kCottages[c];
+        if (!intersects(region, cottage_detail_bounds(k))) {
+            continue;
+        }
         const int lx = k.tx * kStillTile;
         const int wall_y = (k.ty + 1) * kStillTile;
 
@@ -79,48 +99,74 @@ void draw_cottage_details(Surface& s, const Palette& pal) {
     }
 }
 
-void draw_trees(Surface& s, const Palette& pal) {
+void draw_trees(Surface& s, const Palette& pal, const Rect& region) {
     const IndexedBitmap tree = tile_bitmap(kTileTree);
     // A row along the very top, plus two more beside the pond.
-    for (int i = 0; i < 5; ++i) {
-        draw_indexed(s, tree, 0, (1 + i * 3) * kStillTile, 0, pal);
+    constexpr int kTreeCount = 7;
+    constexpr int kTreeX[kTreeCount] = {1 * kStillTile,  4 * kStillTile,  7 * kStillTile,
+                                        10 * kStillTile, 13 * kStillTile, 8 * kStillTile,
+                                        14 * kStillTile};
+    constexpr int kTreeY[kTreeCount] = {0, 0, 0, 0, 0, 12 * kStillTile, 6 * kStillTile};
+    for (int i = 0; i < kTreeCount; ++i) {
+        const Rect b{kTreeX[i], kTreeY[i], kStillTile, kStillTile};
+        if (intersects(region, b)) {
+            draw_indexed(s, tree, 0, kTreeX[i], kTreeY[i], pal);
+        }
     }
-    draw_indexed(s, tree, 0, 8 * kStillTile, 12 * kStillTile, pal);
-    draw_indexed(s, tree, 0, 14 * kStillTile, 6 * kStillTile, pal);
 }
 
-void draw_fence(Surface& s, const Palette& pal) {
+constexpr int kFenceRailY = 6 * kStillTile + 12;
+constexpr Rect kFenceBounds{0, kFenceRailY - 4, kLogicalWidth, 5};
+
+void draw_fence(Surface& s, const Palette& pal, const Rect& region) {
     // A single-logical-pixel-high rail with posts every four pixels: the finest
     // detail in the scene, and the first thing that smears if the panel is not
     // addressing every pixel cleanly.
-    const int y = 6 * kStillTile + 12;
-    for (int lx = 0; lx < kLogicalWidth; ++lx) {
-        put_logical_pixel(s, lx, y, pal.at(assets::kTrunk));
+    const Rect hit = clip(region, kFenceBounds);
+    if (hit.empty()) {
+        return;
     }
-    for (int lx = 2; lx < kLogicalWidth; lx += 8) {
-        fill_logical_rect(s, Rect{lx, y - 4, 1, 5}, pal.at(assets::kTrunk));
+    const Rgb565 c = pal.at(assets::kTrunk);
+    // The rail is a run, not a sequence of pixels: one fill_logical_rect over
+    // the intersected span replaces up to 240 individually clipped writes.
+    if (kFenceRailY >= region.y && kFenceRailY < region.bottom()) {
+        fill_logical_rect(s, Rect{hit.x, kFenceRailY, hit.w, 1}, c);
+    }
+    const int first_post = ((hit.x - 2) / 8) * 8 + 2;
+    for (int lx = first_post; lx < hit.right(); lx += 8) {
+        if (lx < 2) {
+            continue;
+        }
+        fill_logical_rect(s, Rect{lx, kFenceRailY - 4, 1, 5}, c);
     }
 }
 
-void draw_test_patches(Surface& s, const Palette& pal) {
+constexpr Rect kChequerBounds{1, 1, 14, 14};
+constexpr Rect kSwatchBounds{kLogicalWidth - 14, 1, 12, 6 * 7};
+
+void draw_test_patches(Surface& s, const Palette& pal, const Rect& region) {
     // High-contrast single-pixel checkerboard. At 2x scaling each cell is a
     // 2x2 physical block; if this patch shimmers, moires or looks grey rather
     // than crisply chequered, the problem is addressing or timing, not content.
     const int cx = 1;
     const int cy = 1;
-    for (int y = 0; y < 14; ++y) {
-        for (int x = 0; x < 14; ++x) {
-            const bool on = ((x ^ y) & 1) != 0;
-            put_logical_pixel(s, cx + x, cy + y,
-                              on ? pal.at(assets::kWhite) : pal.at(assets::kBlack));
+    if (intersects(region, kChequerBounds)) {
+        for (int y = 0; y < 14; ++y) {
+            for (int x = 0; x < 14; ++x) {
+                const bool on = ((x ^ y) & 1) != 0;
+                put_logical_pixel(s, cx + x, cy + y,
+                                  on ? pal.at(assets::kWhite) : pal.at(assets::kBlack));
+            }
         }
     }
     // Saturated colour swatches, full-scale primaries and secondaries, so the
     // owner can judge colour and brightness against a known reference.
     const Rgb565 swatches[6] = {lumen::kRed,     lumen::kGreen, lumen::kBlue,
                                 lumen::kYellow,  lumen::kCyan,  lumen::kMagenta};
-    for (int i = 0; i < 6; ++i) {
-        fill_logical_rect(s, Rect{kLogicalWidth - 14, 1 + i * 7, 12, 6}, swatches[i]);
+    if (intersects(region, kSwatchBounds)) {
+        for (int i = 0; i < 6; ++i) {
+            fill_logical_rect(s, Rect{kLogicalWidth - 14, 1 + i * 7, 12, 6}, swatches[i]);
+        }
     }
 }
 
@@ -142,18 +188,22 @@ void compose_background_region(Surface& s, const Rect& logical_region, int water
     // Confine every write to the requested region. This is the whole point:
     // the identical composition code below runs for a full frame and for a
     // 16x24 patch, so a restored region matches a full compose exactly.
-    const Rect physical = to_physical(clip(logical_region, logical_viewport()));
-    if (physical.empty()) {
+    //
+    // The clipped region is used for the tile loop and the overlay culling as
+    // well, so an out-of-range request behaves exactly like the in-range one it
+    // overlaps instead of walking tiles that cannot be drawn.
+    const Rect region = clip(logical_region, logical_viewport());
+    if (region.empty()) {
         return;
     }
-    const Rect saved = s.set_clip(physical);
+    const Rect saved = s.set_clip(to_physical(region));
 
     // Terrain. Only the tiles overlapping the region are visited, so a small
     // region costs a handful of tiles rather than all 225.
-    const int tx0 = logical_region.x / kStillTile;
-    const int ty0 = logical_region.y / kStillTile;
-    const int tx1 = (logical_region.right() + kStillTile - 1) / kStillTile;
-    const int ty1 = (logical_region.bottom() + kStillTile - 1) / kStillTile;
+    const int tx0 = region.x / kStillTile;
+    const int ty0 = region.y / kStillTile;
+    const int tx1 = (region.right() + kStillTile - 1) / kStillTile;
+    const int ty1 = (region.bottom() + kStillTile - 1) / kStillTile;
 
     for (int ty = ty0; ty < ty1; ++ty) {
         for (int tx = tx0; tx < tx1; ++tx) {
@@ -162,12 +212,16 @@ void compose_background_region(Surface& s, const Rect& logical_region, int water
             }
             const TileType type = terrain_at(tx, ty);
             if (type == kTileWater) {
-                // Water is generated rather than blitted, so the phase can
-                // shift without a second set of tiles.
-                for (int y = 0; y < kStillTile; ++y) {
-                    for (int x = 0; x < kStillTile; ++x) {
-                        const int lx = tx * kStillTile + x;
-                        const int ly = ty * kStillTile + y;
+                // Water is generated per pixel rather than blitted, so the phase
+                // can shift without a second set of tiles - which makes it the
+                // most expensive terrain in the scene, and the one worth
+                // intersecting with the region rather than drawing whole and
+                // letting the clip discard most of it.
+                const Rect tile_rect{tx * kStillTile, ty * kStillTile, kStillTile,
+                                     kStillTile};
+                const Rect part = clip(tile_rect, region);
+                for (int ly = part.y; ly < part.bottom(); ++ly) {
+                    for (int lx = part.x; lx < part.right(); ++lx) {
                         put_logical_pixel(s, lx, ly,
                                           pal.at(water_pixel(lx, ly, water_phase)));
                     }
@@ -179,15 +233,14 @@ void compose_background_region(Surface& s, const Rect& logical_region, int water
         }
     }
 
-    // Static overlays. Each clips itself against the region via the surface
-    // clip, so calling them all is correct - just not always cheap. For the
-    // small rectangles localized updates use, the cost is dominated by the
-    // clipped-away work, which is why draw_* here are all simple shape calls
-    // rather than per-pixel loops.
-    draw_cottage_details(s, pal);
-    draw_trees(s, pal);
-    draw_fence(s, pal);
-    draw_test_patches(s, pal);
+    // Static overlays. The surface clip makes calling them all correct; culling
+    // each against the region first makes a small update cheap. Both matter: the
+    // clip is the correctness property the tests assert, the cull is what keeps
+    // a sprite-sized update inside the vertical blanking interval.
+    draw_cottage_details(s, pal, region);
+    draw_trees(s, pal, region);
+    draw_fence(s, pal, region);
+    draw_test_patches(s, pal, region);
 
     s.set_clip(saved);
 }
@@ -249,8 +302,18 @@ int water_phase_for(std::uint32_t ticks_ms) {
     return static_cast<int>((ticks_ms / 320u) % 3u);
 }
 
-Rect smoke_logical_rect() {
-    const Cottage& k = kCottages[kSmokingCottage];
+int smoke_step_for(std::uint32_t ticks_ms) {
+    // Must match the step used by draw_smoke, or the smoke column would be
+    // recomposed on frames where nothing changed and skipped on frames where it
+    // did. Kept adjacent so the two cannot drift apart unnoticed.
+    return static_cast<int>((ticks_ms / 300u) % 4u);
+}
+
+Rect smoke_logical_rect() { return smoke_logical_rect_of(kSmokingCottage); }
+
+Rect smoke_logical_rect_of(int cottage) {
+    const int c = (cottage >= 0 && cottage < kCottageCount) ? cottage : kSmokingCottage;
+    const Cottage& k = kCottages[c];
     const int lx = k.tx * kStillTile + 1;
     const int roof_y = k.ty * kStillTile;
     // The puffs rise from just above the chimney cap.
@@ -259,8 +322,133 @@ Rect smoke_logical_rect() {
     return clip(Rect{lx - 3, top, 12, height}, logical_viewport());
 }
 
+// --- Complete scene state and whole-region composition ------------------
+
+// The row every character shares in the overlapping-paths variant. Chosen so the
+// band sits over the pond as well, which makes the one configuration exercise
+// sprite-over-sprite AND sprite-over-animated-background at once.
+constexpr int kOverlapRowY = 148;
+
+Rect mover_rect_in(const StillSceneState& st, int i) {
+    if (i < 0 || i >= st.mover_count || i >= kStillMoverCount) {
+        return Rect{};
+    }
+    const Rect base = mover_rect(i, st.ticks_ms);
+    if (!st.overlap_paths) {
+        return base;
+    }
+    return Rect{base.x, kOverlapRowY, base.w, base.h};
+}
+
+void draw_mover_in(Surface& s, const StillSceneState& st, int i, const Palette& pal) {
+    if (i < 0 || i >= st.mover_count || i >= kStillMoverCount) {
+        return;
+    }
+    const Rect r = mover_rect_in(st, i);
+    const IndexedBitmap bmp = sprite_bitmap(kStillMovers[i].variant);
+    draw_indexed(s, bmp, mover_frame(i, st.ticks_ms), r.x, r.y, pal);
+}
+
+void still_depth_order(const StillSceneState& st, int* out) {
+    if (out == nullptr) {
+        return;
+    }
+    const int n = st.mover_count < kStillMoverCount ? st.mover_count : kStillMoverCount;
+    for (int i = 0; i < n; ++i) {
+        out[i] = i;
+    }
+    // Insertion sort: n is at most 3, and a stable sort keeps the index
+    // tie-break that makes the order deterministic when sprites share a row.
+    for (int i = 1; i < n; ++i) {
+        const int key = out[i];
+        const int key_bottom = mover_rect_in(st, key).bottom();
+        int j = i - 1;
+        while (j >= 0 && mover_rect_in(st, out[j]).bottom() > key_bottom) {
+            out[j + 1] = out[j];
+            --j;
+        }
+        out[j + 1] = key;
+    }
+}
+
+void compose_region(Surface& s, const Rect& logical_region, const StillSceneState& st) {
+    if (!s.valid()) {
+        return;
+    }
+    const Rect logical = clip(logical_region, logical_viewport());
+    if (logical.empty()) {
+        return;
+    }
+    const Rect physical = to_physical(logical);
+    const Palette pal = still_palette();
+
+    // One clip for the whole composition. Every stage below writes only inside
+    // it, which is what makes "compose this region" equivalent to "compose
+    // everything, then throw away the pixels outside this region".
+    const Rect saved = s.set_clip(physical);
+
+    compose_background_region(s, logical, st.water_phase());
+
+    if (st.animate_smoke && intersects(logical, smoke_logical_rect_of(st.smoke_cottage))) {
+        draw_smoke_of(s, st.smoke_cottage, st.ticks_ms, pal);
+    }
+
+    // Characters last, back to front, so a nearer character overlaps a farther
+    // one and both overlap the scenery.
+    int order[kStillMoverCount] = {0, 0, 0};
+    still_depth_order(st, order);
+    const int n = st.mover_count < kStillMoverCount ? st.mover_count : kStillMoverCount;
+    for (int k = 0; k < n; ++k) {
+        const int i = order[k];
+        if (intersects(logical, mover_rect_in(st, i))) {
+            draw_mover_in(s, st, i, pal);
+        }
+    }
+
+    s.set_clip(saved);
+}
+
+void compose_scene(Surface& s, const StillSceneState& st) {
+    compose_region(s, logical_viewport(), st);
+}
+
+void collect_dirty(const StillSceneState& prev, const StillSceneState& now, DirtyList& out) {
+    out.clear();
+
+    const int n = (prev.mover_count > now.mover_count ? prev.mover_count : now.mover_count);
+    for (int i = 0; i < n && i < kStillMoverCount; ++i) {
+        // Both positions, every update. The old one has to be recomposed to
+        // remove the character from where it was; the new one to draw it where
+        // it is. They usually overlap heavily - a character moving a pixel or
+        // two per frame - and the merge collapses them into one region, which is
+        // both less work and one write instead of two.
+        out.add(mover_rect_in(prev, i));
+        out.add(mover_rect_in(now, i));
+    }
+
+    // The pond, only when the phase actually changed. This is the write that
+    // used to erase the characters walking through it.
+    if (now.animate_water && now.water_phase() != prev.water_phase()) {
+        out.add(pond_logical_rect());
+    }
+
+    // The smoke column, only when its frame changed.
+    if (now.animate_smoke && now.smoke_step() != prev.smoke_step()) {
+        out.add(smoke_logical_rect_of(now.smoke_cottage));
+    }
+    // And the old column too, if the test or a caller moved it.
+    if (prev.animate_smoke && prev.smoke_cottage != now.smoke_cottage) {
+        out.add(smoke_logical_rect_of(prev.smoke_cottage));
+    }
+}
+
 void draw_smoke(Surface& s, std::uint32_t ticks_ms, const Palette& pal) {
-    const Cottage& k = kCottages[kSmokingCottage];
+    draw_smoke_of(s, kSmokingCottage, ticks_ms, pal);
+}
+
+void draw_smoke_of(Surface& s, int cottage, std::uint32_t ticks_ms, const Palette& pal) {
+    const int c = (cottage >= 0 && cottage < kCottageCount) ? cottage : kSmokingCottage;
+    const Cottage& k = kCottages[c];
     const int lx = k.tx * kStillTile + 2;
     const int chimney_top = k.ty * kStillTile - 5;
     // Four puffs drifting upward and sideways, on a 1.2 s loop.

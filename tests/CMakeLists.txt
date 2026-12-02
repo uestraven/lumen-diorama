@@ -12,12 +12,15 @@ add_executable(lumen_tests
     test_color.cpp
     test_command.cpp
     test_diag_sequence.cpp
+    test_dirty.cpp
     test_geometry.cpp
     test_patterns.cpp
     test_pcf85063.cpp
     test_raster.cpp
     test_scene.cpp
     test_stats.cpp
+    test_staged_update.cpp
+    test_still_patterns.cpp
     test_still_scene.cpp
     test_storage.cpp
 )

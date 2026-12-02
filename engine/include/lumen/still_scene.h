@@ -30,6 +30,7 @@
 
 #include "lumen/color.h"
 #include "lumen/diag_assets.h"
+#include "lumen/dirty.h"
 #include "lumen/geometry.h"
 #include "lumen/raster.h"
 
@@ -145,6 +146,96 @@ int water_phase_for(std::uint32_t ticks_ms);
 // draw call that paints the puffs for a given time.
 Rect smoke_logical_rect();
 void draw_smoke(Surface& s, std::uint32_t ticks_ms, const Palette& pal);
+
+// The same two, for a chosen cottage.
+//
+// V07 always smokes cottage 0, whose chimney is at the top of the scene where
+// no character ever walks - which means the default scene cannot exercise
+// "environmental animation overlapping a character" for smoke at all. Cottage 2
+// sits in the character rows, so a test can put the smoke where the characters
+// are and check the interaction for real instead of vacuously.
+Rect smoke_logical_rect_of(int cottage);
+void draw_smoke_of(Surface& s, int cottage, std::uint32_t ticks_ms, const Palette& pal);
+
+// Which smoke frame is showing. Exposed so an update can skip the smoke column
+// entirely on the frames where it has not changed.
+int smoke_step_for(std::uint32_t ticks_ms);
+
+// --- Complete scene state and whole-region composition ------------------
+//
+// THIS IS THE M0-F DEFECT A FIX.
+//
+// The first localized implementation composed each dirty region as *background
+// only*, then drew the sprites afterwards in a separate pass. That is wrong in a
+// way host tests could not see and the panel could: between the two passes the
+// framebuffer holds a region where a character has been erased and not yet
+// redrawn, and the scanout engine is reading the framebuffer the whole time. On
+// every water-phase change the pond restore - the largest single write in the
+// update - landed between those passes, so the characters that walk through the
+// pond were absent from the framebuffer for milliseconds, about three times a
+// second. That is the blinking the owner saw in V07.
+//
+// The fix is structural, not a reordering: a dirty region is composed COMPLETE.
+// One call produces the final pixels for that rectangle - terrain, water at the
+// current phase, static overlays, smoke, and every character intersecting it in
+// depth order. There is no intermediate state to expose, because the region is
+// only ever written once, from a finished composition.
+struct StillSceneState {
+    std::uint32_t ticks_ms = 0;
+
+    // How many characters are present, 0..kStillMoverCount.
+    int mover_count = 0;
+
+    // Put every character in the same row band so their paths cross. The
+    // default paths are on separate rows and can never overlap, which means the
+    // default scene cannot exercise sprite-over-sprite composition at all - so
+    // the isolation experiments need this variant to test it.
+    bool overlap_paths = false;
+
+    bool animate_water = false;
+    bool animate_smoke = false;
+
+    // Which cottage's chimney smokes. kSmokingCottage for everything the owner
+    // sees; a test may choose another to force the smoke over the characters.
+    int smoke_cottage = kSmokingCottage;
+
+    int water_phase() const { return animate_water ? water_phase_for(ticks_ms) : 0; }
+    int smoke_step() const { return animate_smoke ? smoke_step_for(ticks_ms) : -1; }
+};
+
+// Logical rectangle of character `i` in this state. Honours overlap_paths.
+Rect mover_rect_in(const StillSceneState& st, int i);
+
+// Draw character `i` for this state, clipped by the surface.
+void draw_mover_in(Surface& s, const StillSceneState& st, int i, const Palette& pal);
+
+// Back-to-front draw order for the characters present in `st`.
+//
+// Writes `st.mover_count` indices into `out`, sorted by the bottom edge of each
+// sprite ascending, ties broken by index so the result is deterministic. Exposed
+// rather than buried so it can be tested directly - a depth sort that is only
+// checked through rendered output passes even when it does nothing, because
+// overlapping sprites of similar colour produce identical pixels either way.
+void still_depth_order(const StillSceneState& st, int* out);
+
+// Compose `logical_region` COMPLETE: every element of the scene that covers any
+// part of it, in the right order, clipped to it. Nothing outside is touched.
+//
+// Composing the same region twice produces identical pixels, and composing a
+// region produces the same pixels as the corresponding part of compose_scene().
+// Both properties are asserted by the tests, and the second is what guarantees a
+// localized update cannot drift away from a full redraw.
+void compose_region(Surface& s, const Rect& logical_region, const StillSceneState& st);
+
+// Compose the whole scene. The reference a localized update is compared against.
+void compose_scene(Surface& s, const StillSceneState& st);
+
+// Rectangles that must be recomposed to get from `prev` to `now`.
+//
+// Includes each character's old and new position, the pond when the water phase
+// changed, and the smoke column when its frame changed. Overlapping rectangles
+// are merged, so each pixel is written exactly once per update.
+void collect_dirty(const StillSceneState& prev, const StillSceneState& now, DirtyList& out);
 
 }  // namespace lumen
 
