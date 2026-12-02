@@ -1,0 +1,140 @@
+M0-F round 3: RGB signal timing experiment
+
+Pre-release. Diagnostic firmware only - this is not a LUMEN product build.
+
+THE OWNER'S PATTERN SWEEP
+
+On commit 81c7cfdb92e9:
+
+  gray25 / gray50 / gray75        none
+  checker1 / checker1p / checker2 moderate
+  vstripe1                        moderate
+  hstripe1                        slight
+  vstripe2 / vstripe4             SEVERE
+  vred1 / vgreen1 / vblue1        moderate
+  vredgreen1                      moderate
+  gradient                        moderate
+  V01 static landscape            slight
+
+Plus: backlight has no effect, solid colours are clean, the artefact is visible
+directly rather than only through a camera.
+
+WHAT IT SETTLED
+
+REFUTED - panel inversion flicker on mid-tones. All three uniform grays clean,
+and mid-tones are where that artefact is worst.
+
+WEAKENED - coupling into the panel's two undriven colour inputs. Round 2
+predicted severity would track the number of switching data lines; the sweep
+covers 5, 6, 11 and 16 switching lines at identical spatial frequency and
+reports moderate for every one.
+
+PROMOTED - the pixel clock. Vertical worse than horizontal means the artefact
+needs data changing along a row.
+
+STILL UNTESTED - DMA starvation. The load and bus-priority experiments were
+built in round 2 and have never been run. They fit the wide-stripe severity as
+well as the timing hypothesis does.
+
+PLAUSIBLE, UNTESTABLE HERE - panel inversion interacting with the stripe period.
+Not only a mid-tone phenomenon, and the signature matches. Testing it means
+writing 0x21 or the inversion field of 0xC2, which needs a data sheet this
+project does not have. Recorded as an untested alternative, NOT as "inherent to
+the panel" and NOT as outside LUMEN's responsibility.
+
+CORRECTION TO ROUND 2
+
+Round 2 said the data state machine samples PCLK at a phase drifting over 16
+pixels, leaving "roughly 11 ns" of setup. The mechanism was wrong - PIO inputs
+are synchronised on system-clock edges and PCLK transitions align to them, so
+the detection latency is constant - and the number was unfounded and unchecked.
+
+What actually varies is the PCLK LOW PHASE DURATION. The divider 150/32 = 4.6875
+is exactly representable, so the average pixel clock really is 16 MHz with no
+drift, but it is not an INTEGER and the hardware cannot emit a fractional number
+of system cycles. It alternates: 11 of every 16 state-machine cycles take 5
+system cycles, 5 take 4. The low phase is one state-machine cycle, so the window
+the data has to settle in alternates by exactly one system clock in a pattern
+repeating every 8 pixels, and at the most likely latency the short one is about
+zero.
+
+The arithmetic is now in engine/include/lumen/scanout_timing.h with 15 tests,
+cross-checked against the firmware's compile-time constants, four mutations
+confirmed caught. The correction is recorded in place in the superseded
+documents rather than swapped out, because the old figure was quoted to the
+owner.
+
+THE EXPERIMENT
+
+  pclk 16   baseline, divider 4.6875, 61.58 Hz, window alternates 4/5 cycles
+  pclk 15   divider 5, 57.73 Hz, window constant at 5 cycles
+  pclk 12   divider 6, 48.11 Hz, dose-response diagnostic only
+
+One PIO divider changes; the other three state machines follow its outputs and
+the DMA is paced by the data FIFO. One malformed frame at the switch, then
+re-locked. No reinitialisation, no panel writes, same framebuffer content,
+backlight, panel init and rendering - so the comparison is clean.
+
+An integer divider does not create margin; it removes the worse of two windows.
+Divider 5 is the only integer divider at 150 MHz keeping refresh above 50 Hz;
+each further step buys one system clock and costs about 9.6 Hz. A 128 MHz system
+clock with divider 4 was considered and is worse - the latency is counted in
+system clocks, so a slower system clock narrows the window.
+
+Every derived figure - refresh, line period, blanking, bandwidth, the beam-aware
+commit budget, the vblank timeout - now reads from the ACTIVE configuration. At
+15 MHz a line is 34.0 us rather than 31.9; a budget from the baseline would have
+expired with the beam still inside the band.
+
+FIVE NEW PATTERNS
+
+The long/short pattern repeats every 8 pixels, so a stripe period dividing 8
+puts every edge at the same point in it and the errors move coherently.
+vstripe3/5/6 have periods 6, 10, 12 - none divides 8. vstripe8/16 have 16 and
+32 - both do. If severity follows that split rather than stripe width, the
+artefact is locked to our pixel clock. Nothing panel-side predicts an 8-pixel
+preference.
+
+ARTIFACT
+
+  lumen-m0.uf2  239,616 bytes
+  sha256        cfefebe784e04bae22381f2d47ad034930d536c5ebc716b1a96894471b1b29ae
+
+Built from 747eae2d1685, the parent of this tag, verified by reading that commit
+string back out of the ELF. Byte-identical across two clean builds from separate
+build directories.
+
+BUILD
+
+  clock       150 MHz - rated maximum, NOT overclocked
+  flash       111,552 B (0.66% of 16 MB)
+  SRAM        487,920 B of 512 KiB (93.06%), 36,368 B free
+              framebuffer 460,800 B, staging band 11,520 B unchanged
+              19,984 B uncommitted after the 16 KiB reserve
+  tests       345/345, 17,319,251 assertions, clean under ASan + UBSan + LSan
+
+PRESERVED
+
+Staged dirty-region composition, the 11,520-byte staging buffer, one native
+RGB565 framebuffer, 480x480, rated CPU operation, the animation behaviour, the
+16 KiB reserve, the artwork. No PSRAM. No panel register writes.
+
+STATUS
+
+  M0 Gate A   PASS
+  M0 Gate B   PENDING
+  M0-F        ROUND 3, awaiting physical validation
+  M0          OPEN
+  M1          NOT STARTED
+
+Nothing is marked passed. T1-T7 and X1-X5 are PENDING, and so are B1-B7 from
+round 2 - the staged animation fix has still never been reported on.
+
+Every setup and hold figure is arithmetic over the PIO programs, not a
+measurement. Measuring the real data-to-clock relationship needs an oscilloscope
+or logic analyser, which this project does not have. The ST7701S data sheet is
+not available, so none of these figures can be called a specification
+violation - only a difference between configurations. Severity ratings are one
+observer's ordinal judgements.
+
+Target hardware: Waveshare RP2350-LCD-4, non-touch variant.

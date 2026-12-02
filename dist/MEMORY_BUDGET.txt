@@ -5,20 +5,20 @@ ELF: build/firmware/firmware/lumen_m0_diagnostics.elf
 Map: build/firmware/firmware/lumen_m0_diagnostics.elf.map
 
 FLASH (16 MB, XIP)
-  used                        106,308 B (103.8 KiB)
-  free                        16,670,908 B (15.90 MiB)
-  utilisation                 0.63%
+  used                        111,552 B (108.9 KiB)
+  free                        16,665,664 B (15.89 MiB)
+  utilisation                 0.66%
 
 SRAM: main striped region (512 KiB, 0x20000000)
-  .bss                        477,668 B (466.5 KiB)
-  .data                       7,896 B (7.7 KiB)
+  .bss                        477,672 B (466.5 KiB)
+  .data                       7,928 B (7.7 KiB)
   .heap                       2,048 B (2.0 KiB)
   .ram_vector_table           272 B
   --------------------------------------------------------
-  total static                487,884 B (476.4 KiB)
+  total static                487,920 B (476.5 KiB)
   of which framebuffer        460,800 B (450.0 KiB)
-  of which everything else    27,084 B (26.4 KiB)
-  free (heap + margin)        36,404 B (35.6 KiB)
+  of which everything else    27,120 B (26.5 KiB)
+  free (heap + margin)        36,368 B (35.5 KiB)
   utilisation                 93.06%
 
 SRAM: non-striped scratch banks (2 x 4 KiB) - the stacks
@@ -44,7 +44,7 @@ Largest statically allocated objects
 
 Checks
   framebuffer size            OK (460,800 B (450.0 KiB))
-  safety margin >= 16,384 B (16.0 KiB)  OK (actual free 36,404 B (35.6 KiB))
+  safety margin >= 16,384 B (16.0 KiB)  OK (actual free 36,368 B (35.5 KiB))
 
 RESULT: within budget.
 
