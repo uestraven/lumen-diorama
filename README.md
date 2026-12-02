@@ -19,23 +19,33 @@ Entirely offline.
 | | |
 |---|---|
 | **Milestone** | **M0 — Hardware Validation and Repository Initialization** |
+| **Sub-milestone** | **M0-F — visual stability and brightness** |
 | **Gate A** (software ready for physical validation) | **PASS** |
 | **Gate B** (physical validation complete) | **PENDING** |
-| **Next action** | **The board's owner runs [`docs/milestones/M0_PHYSICAL_VALIDATION.md`](docs/milestones/M0_PHYSICAL_VALIDATION.md)** |
+| **Next action** | **The board's owner runs [`docs/milestones/M0F_VISUAL_VALIDATION.md`](docs/milestones/M0F_VISUAL_VALIDATION.md)** |
 
-Nothing in this repository has been run on hardware. 264 host-side tests pass
-and the firmware compiles cleanly, which is a necessary but entirely
-insufficient condition for anything. Every hardware-dependent claim is marked
-PENDING.
+The M0 diagnostic firmware **has** now run on the owner's board. It brought the
+panel up, the benchmark produced real numbers, and the owner reported one
+material visual defect: the picture looked **dim and flashy rather than
+stationary**. That is what M0-F investigates, and the V01–V07 diagnostic modes
+exist to test the explanation on glass.
 
-| Measured so far | |
+**The completed per-test matrix has not been returned to this repository**, so no
+individual test here is recorded as passed and Gate B remains PENDING. The eleven
+visual acceptance criteria (S1–S5, A1–A6) are all PENDING too.
+
+| Measured | Where it came from |
 |---|---|
 | Host tests | 264 passing, 3,423,622 assertions, clean under ASan/UBSan/LSan |
 | Firmware flash | 87,852 B (0.52% of 16 MB) |
 | Firmware SRAM | 475,236 B of 512 KiB (90.64%), **47.9 KiB free** |
 | Framebuffer | 460,800 B (450 KiB) — 97% of static SRAM use |
-| Computed refresh rate | 61.57 Hz |
-| Actual frame rate | **unknown — needs hardware** |
+| Computed refresh rate | 61.57 Hz — derived from the PIO timing |
+| **Measured refresh rate** | **61.58 Hz** — owner's `bench report` |
+| **Measured application rate** | **18.62 FPS** on D06, 99.97% CPU — owner's `bench report` |
+
+Those two measured figures are the owner's, against the D06 workload, which is
+unchanged. V-mode rates are a different workload and are not comparable.
 
 ---
 
@@ -77,6 +87,22 @@ repeats forever.
 | **D06** | A 15×15 tile village with ten walking characters, animated water, day/night lighting, rain and snow — the representative workload |
 | **D07** | Five backlight brightness steps |
 
+Since M0-F it also carries seven **controlled visual modes**, selected manually
+and held until changed — no cycling, no weather, no brightness ramp:
+
+| Mode | What it shows |
+|---|---|
+| **V01** | A still diorama composed once; the framebuffer is then never written again |
+| **V02** | The same image with manual backlight steps |
+| **V03** | The same image redrawn in full, continuously, with identical content |
+| **V04** | Full-frame redraw plus one walking character |
+| **V05** | The same character, updating only the ~1.3% of the screen that changed |
+| **V06** | Localized updates at a requested 10 / 15 / 20 FPS |
+| **V07** | Three characters, a shimmering pond and chimney smoke; everything else frozen |
+
+V01 against V03 is the decisive pair: the two display a byte-identical picture
+and differ only in whether the firmware keeps writing it.
+
 Connect a serial terminal for a diagnostic console:
 
 ```
@@ -85,6 +111,8 @@ display cycle | pause | test D01..D07
 bench start | stop | report
 rtc get | set YYYY-MM-DDTHH:MM:SSZ
 sd status | test
+visual 1..7 | off | status | vsync on|off
+bl 0..100 · fps 0|10|15|20
 ```
 
 `bench report` is the interesting one. It reports the **LCD refresh rate** and
@@ -162,6 +190,8 @@ third_party/ vendored dependencies and licences
 | [`CLAUDE.md`](CLAUDE.md) | Project vision, constraints, milestone boundaries, approval gates, and the things that will bite you. Read before changing anything. |
 | [`docs/milestones/M0.md`](docs/milestones/M0.md) | What M0 did, requirement by requirement, including six stated deviations |
 | [`docs/milestones/M0_PHYSICAL_VALIDATION.md`](docs/milestones/M0_PHYSICAL_VALIDATION.md) | The owner's hands-on guide and the 18-test validation matrix |
+| [`docs/milestones/M0F_VISUAL_VALIDATION.md`](docs/milestones/M0F_VISUAL_VALIDATION.md) | **Current task.** The visual validation guide (Windows 11 + PuTTY) and the V01–V07 comparison checklist |
+| [`docs/milestones/M0F_VISUAL_INVESTIGATION.md`](docs/milestones/M0F_VISUAL_INVESTIGATION.md) | Why the display looked dim and flashy: two confirmed causes, four refuted, two left as hypotheses |
 
 **Engineering**
 
@@ -174,7 +204,7 @@ third_party/ vendored dependencies and licences
 | [`docs/hardware/GPIO_SAFETY_AUDIT.md`](docs/hardware/GPIO_SAFETY_AUDIT.md) | Per-pin electrical safety audit: can this firmware harm the non-touch board? |
 | [`docs/hardware/SOURCES.md`](docs/hardware/SOURCES.md) | Every source consulted, with URL, date and SHA-256 |
 | [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md) | Toolchain installation and build instructions |
-| [`docs/RISKS.md`](docs/RISKS.md) | 15 risks and the known limitations |
+| [`docs/RISKS.md`](docs/RISKS.md) | 17 risks and the known limitations |
 | [`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md) | M0 through M6 |
 | [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) | Current state, updated as work proceeds |
 

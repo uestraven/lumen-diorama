@@ -265,9 +265,12 @@ first filter, not sufficient evidence.
 | **Severity** | Low |
 | **Status** | Accepted |
 
-M0 runs entirely on core 0. Core 1's stack is reserved (4 KiB in `SCRATCH_X`)
-but the core is never started, so its usage is reported as **UNAVAILABLE**
-rather than 0.
+M0 runs entirely on core 0, and because core 1 is never started no stack
+section is placed in `SCRATCH_X` at all: `__StackLimit` sits at that bank's
+base, so core 0's stack spans both non-striped banks contiguously — **8 KiB**.
+Core 1's own usage is reported as **UNAVAILABLE** rather than 0. Starting core 1
+in M1 would place its stack in `SCRATCH_X` and halve core 0's to 4 KiB; see
+`docs/architecture/MEMORY_BUDGET.md`.
 
 Starting it would introduce shared-state synchronisation for a problem that does
 not exist yet. If M1's measured render rate turns out to need it, the obvious

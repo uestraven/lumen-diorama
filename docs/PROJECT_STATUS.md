@@ -1,28 +1,43 @@
 # Project Status
 
-**Updated: 2026-12-01**
+**Updated: 2026-12-02**
 
 | | |
 |---|---|
 | **Milestone** | M0 — Hardware Validation and Repository Initialization |
+| **Sub-milestone** | M0-F — visual stability and brightness |
 | **Gate A** | **PASS** |
 | **Gate B** | **PENDING** |
-| **M0** | **IN PROGRESS — awaiting physical validation** |
+| **M0** | **OPEN — awaiting physical visual validation** |
 | **M1** | **NOT STARTED** |
-| **Blocking** | The board's owner running `docs/milestones/M0_PHYSICAL_VALIDATION.md` |
+| **Blocking** | The board's owner running `docs/milestones/M0F_VISUAL_VALIDATION.md` |
 
 ---
 
 ## Where things stand
 
-The software side of M0 is complete. The firmware compiles with zero warnings
-under `-Werror`, 264 host tests pass with 3,423,622 assertions and are clean
-under AddressSanitizer, UndefinedBehaviorSanitizer and LeakSanitizer, the memory
-budget is derived from the linker map with 47.9 KiB free against a 16 KiB
-requirement, and `lumen-m0.uf2` is built and checksummed.
+The firmware **has** run on the owner's board. It brought the panel up, the
+benchmark produced real figures (18.62 FPS application rate against D06, 61.58 Hz
+measured refresh, 99.97 % render CPU, zero DMA errors), and the owner reported
+one material visual defect: the picture looked **dim and flashy rather than
+stationary**.
 
-**No part of it has run on hardware.** Eighteen physical tests are defined and
-all eighteen are PENDING.
+M0-F investigated that before changing anything and found two confirmed causes —
+D06's deliberate 16–100 % day/night brightness ramp, and full-frame redraw taking
+~54 ms against a 16.24 ms scanout period, which erases sprites for part of every
+cycle. Seven controlled visual modes (V01–V07) now exist to test that explanation
+on glass. Reasoning: `docs/milestones/M0F_VISUAL_INVESTIGATION.md`.
+
+**The completed per-test matrix has not been returned to this repository.** No
+individual test is recorded as passed here, the eighteen functional tests stay
+PENDING, and so do the eleven visual criteria (S1–S5, A1–A6). The owner's
+`bench` figures above are their report, not a result this repository verified.
+
+On the software side: zero warnings under `-Werror`, 264 host tests with
+3,423,622 assertions clean under AddressSanitizer, UndefinedBehaviorSanitizer and
+LeakSanitizer, memory budget derived from the linker map with 47.9 KiB free
+against a 16 KiB requirement, and `lumen-m0.uf2` built, checksummed and
+reproducible.
 
 ---
 
@@ -38,9 +53,10 @@ all eighteen are PENDING.
 | Display architecture | 5 candidates evaluated, Architecture B selected with fallbacks per failure mode |
 | Memory budget | Derived from the ELF, enforced at build time |
 | Diagnostic firmware | D01–D07, benchmark, RTC, read-only microSD, 17-command serial console |
+| Visual diagnostics (M0-F) | V01–V07, independently selectable; localized dirty-region updates; `bl` / `fps` / `vsync` controls |
 | Host tests | 264 passing |
-| Validation package | 20-section owner guide, 18-test matrix |
-| Documentation | 12 documents |
+| Validation package | 20-section owner guide, 18-test matrix; plus a 14-section visual guide with the V01–V07 comparison checklist |
+| Documentation | 14 documents |
 
 ## Measured
 
@@ -54,20 +70,37 @@ all eighteen are PENDING.
 | — everything else | 14,436 B | derived |
 | Free SRAM | 49,052 B (47.9 KiB) | derived |
 | Uncommitted after the 16 KiB margin | 32,668 B (31.9 KiB) | derived |
-| Core 0 stack reserved | 4,096 B | `SCRATCH_Y`, raised from the SDK's 2 KiB default |
+| Core 0 stack usable | 8,192 B | `__StackTop − __StackLimit`; spans both non-striped banks because core 1 is never started |
 | UF2 size | 192,000 B | build output |
 | Computed refresh rate | 61.57 Hz | `display_timing.h`, from the PIO loop counts |
 | Computed scanout bandwidth | 28.4 MB/s | derived |
 | Vertical blanking window | 925 µs | derived |
 
+## Measured on hardware — owner-reported
+
+From the owner's `bench report` after flashing v0.0.1-m0. Reported, not verified
+here, and all against the D06 workload, which M0-F left untouched.
+
+| Metric | Value |
+|---|---|
+| Application render rate | 18.62 FPS (53.7 ms period) |
+| Worst-case render time | 53.919 ms |
+| Render CPU utilisation | 99.97 % |
+| Measured refresh rate | 61.58 Hz (16.24 ms) |
+| DMA errors | 0 |
+
+Zero DMA errors means the transfers completed. It is **not** evidence that the
+picture was visually correct — the owner's report says it was not.
+
 ## Not measured — needs hardware
 
-Frame rate, render time distribution, actual refresh rate, runtime heap use,
-stack high-water mark, DMA error count, tearing severity, panel colour accuracy,
-backlight polarity, RTC accuracy and retention, microSD behaviour, 30-minute
-stability, power-cycle recovery.
+Visual stability of V01–V07, perceived brightness at each backlight step,
+backlight polarity, tearing severity, panel colour accuracy, runtime heap use,
+stack high-water mark, RTC accuracy and retention, microSD behaviour, 30-minute
+stability, power-cycle recovery, and whether V05's localized updates leave any
+trail or seam.
 
-Every one of these appears in the validation matrix as PENDING.
+Every one of these appears in a validation matrix as PENDING.
 
 ---
 
@@ -86,12 +119,17 @@ Every one of these appears in the validation matrix as PENDING.
 
 ## Immediate next steps
 
-1. **Owner:** flash `dist/lumen-m0.uf2` and work through
-   `docs/milestones/M0_PHYSICAL_VALIDATION.md`.
-2. **Owner:** return the completed matrix, the serial log, photographs of
-   D01–D05 and D07, and ideally a video of D05.
-3. **Then:** assess against Gate B. Either approve the architecture and begin
-   M1, or document the failure and propose a corrective sub-milestone.
+1. **Owner:** flash the M0-F `dist/lumen-m0.uf2` and work through
+   `docs/milestones/M0F_VISUAL_VALIDATION.md` (~35 minutes).
+2. **Owner:** return the §11 comparison table, the serial log, photographs of
+   V01/V02/V05/V07, and ideally a video of V04 then V05 — the V01-vs-V03 and
+   V04-vs-V05 comparisons are what decide the outcome.
+3. **Then:** either confirm the localized-update approach and fold it into the
+   M1 renderer, or — if V01 itself is unstable or V02 is still dim with no
+   software dimming — investigate the ST7701S initialisation, which this round
+   deliberately did not touch.
+4. **Also outstanding:** the completed 18-test functional matrix from
+   `M0_PHYSICAL_VALIDATION.md`, which Gate B still needs.
 
 **M1 does not begin until Gate B passes and the owner says so.**
 
@@ -103,9 +141,9 @@ Every one of these appears in the validation matrix as PENDING.
 |---|---|---|
 | R1 | No schematic exists for the non-touch board; the pinout is assumed | High |
 | R2 | The display path cannot be tested without hardware | High |
-| R3 | 150 MHz may be insufficient (Waveshare use 240 MHz) | High |
 | R10 | Long-term stability unproven; 30 minutes is not weeks | High |
-| R5 | Performance may fall below 10 FPS | Medium |
+| R3 | 150 MHz may be insufficient (Waveshare use 240 MHz) | Medium — the owner measured 18.62 FPS at 150 MHz, above the 10 FPS floor but below the 20 FPS target, at 99.97 % CPU |
 | R4 | Tearing may be objectionable | Medium |
+| R5 | Performance may fall below 10 FPS | Low — 18.62 FPS measured on D06; a localized update path should raise it further |
 
 Full register with mitigations: `docs/RISKS.md`.

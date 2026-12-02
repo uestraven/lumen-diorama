@@ -183,6 +183,7 @@ firmware code indexes the framebuffer directly.
 | `runner.{h,cpp}` | Maps the engine's sequencer state to pattern draws |
 | `bench.{h,cpp}` | D06 workload timing; render rate vs refresh rate; percentiles |
 | `console.{h,cpp}` | Non-blocking USB serial command interface and reports |
+| `visual.{h,cpp}` | V01–V07 controlled visual modes: manual selection, localized updates, fixed backlight and pacing |
 
 ### `storage/`
 
@@ -211,7 +212,8 @@ call the callback.
 Core 1 is available and unclaimed. The obvious M1 use is to run the simulation
 there while core 0 renders, but that introduces shared-state synchronisation for
 a problem that does not exist yet — the measured render rate will say whether it
-is needed. Starting it now would cost 4 KiB of `SCRATCH_X` and buy nothing.
+is needed. Starting it now would halve core 0's stack — `SCRATCH_X` currently
+holds no stack section, so core 0's 8 KiB spans both banks — and buy nothing.
 
 ---
 
@@ -281,6 +283,8 @@ so the published SHA-256 identifies the source rather than the build run.
 |---|---|
 | Architecture B: single native framebuffer in SRAM | `DISPLAY_ARCHITECTURE.md` §5. Only option with hardware precedent; budget closes with 32 KiB spare. |
 | Whole-frame DMA, not vendor chunking | 925 µs re-arm slack instead of ~500 ns. `DISPLAY_ARCHITECTURE.md` §6. |
+| Localized dirty-region updates, not full-frame redraw | A full frame takes ~54 ms against a 16.24 ms scanout period, so sprites are absent from the framebuffer for part of every cycle. `M0F_VISUAL_INVESTIGATION.md` §3. |
+| `Surface` carries a clip rectangle | Makes a region compose provably identical to the same region of a full compose — the property localized updates depend on, and the one `test_still_scene.cpp` asserts. |
 | 150 MHz, not Waveshare's 240 MHz | Constraint 3. The PIO divider is exact at 150 MHz. §7. |
 | Static framebuffer, not `malloc` | Cannot fail at run time; visible in the map; makes free SRAM a compile-time quantity. |
 | Engine must not include SDK headers | Enables 264 host tests over the same code the board runs. §2. |
@@ -290,8 +294,8 @@ so the published SHA-256 identifies the source rather than the build run.
 | PIO0 entirely unused | microSD is on GPIO10–15, outside the display's forced GPIO window; only PIO0 can reach it. |
 | `DMA_IRQ_1` for scanout | Leaves `DMA_IRQ_0`, the SDK default, free for a future SD driver. |
 | `PIO_FIFO_JOIN_TX` on the data SM | Doubles DMA slack, costs nothing — the program never uses `in`. |
-| Core 1 not started | No shared state, no synchronisation, 4 KiB of `SCRATCH_X` left free. Revisit when measurements justify it. |
-| Core 0 stack raised to 4 KiB | Fills a bank nothing else can use; the `report` path nests `printf` deeply. |
+| Core 1 not started | No shared state, no synchronisation, and core 0's stack keeps both scratch banks (8 KiB). Revisit when measurements justify it. |
+| Core 0 stack left spanning both scratch banks | 8 KiB, in memory nothing else can use; the `report` path nests `printf` deeply. `MEMORY_BUDGET.md` derives the figure from the linker symbols. |
 | Histogram percentiles, not sample buffers | 36,000 samples would cost 144 KB. Constant memory; percentiles are upper bounds so they never understate. |
 | microSD write deferred to M0-F | An untested from-scratch FAT32 writer risks the owner's data for an optional diagnostic. `firmware/storage/sd_card.h`. |
 | Per-source strict warnings | SDK INTERFACE sources inherit our flags. §8. |

@@ -1,0 +1,96 @@
+M0-F controlled visual diagnostics
+
+Pre-release. Diagnostic firmware only - this is not a LUMEN product build.
+
+WHY
+
+The owner's physical validation of v0.0.1-m0 succeeded functionally but
+reported the display as dim and flashy rather than a stationary image. This
+build is the instrument for testing the explanation on real glass.
+
+CONFIRMED CAUSES
+
+  C1  D06 scales every palette entry by a day/night light value ramping
+      16%..100% every 40 s. With the 80% backlight that puts on-screen colour
+      between 12.5% and 80% of achievable, averaging ~46%. Explains both the
+      dimness and a slow pulsing.
+
+  C2  A full-frame redraw takes ~54 ms; the panel scans a frame every 16.2 ms,
+      so a redraw spans ~3.3 panel frames. The terrain pass is opaque and runs
+      first, so sprites are genuinely absent from the framebuffer for ~36 ms of
+      every cycle. That is the blinking.
+
+      The vertical blanking interval is ~925 us - 58x too short to redraw a
+      frame inside. Drawing a full frame during blanking is not available.
+
+Refuted: backlight polarity, PWM frequency, RGB565 conversion loss, DMA faults.
+Residual hypothesis: the ST7701S initialisation sequence, deliberately not
+modified. V02 is the test that decides whether it needs investigating.
+
+WHAT CHANGED
+
+  Seven independently selectable visual modes V01-V07, each holding still until
+  changed. No auto-cycling, no weather, no palette transitions, no brightness
+  ramp. V01 composes once and never writes the framebuffer again; V03 redraws
+  the identical picture continuously; V05 updates only the ~1.3% of the screen
+  that changed. V01 vs V03 and V04 vs V05 are the decisive comparisons.
+
+  New serial commands: visual 1..7 | off | status | vsync on|off, bl 0..100,
+  fps 0|10|15|20. `visual off` restores the original D01-D07 cycle.
+
+  Still one framebuffer, no PSRAM, no overclocking, 16 KiB operational reserve
+  intact with 32,668 B to spare.
+
+ALSO FIXED
+
+  tests/test_stats.cpp had never been listed in the test CMakeLists, so ~20
+  tests were never compiled during M0. They are built now and pass;
+  check_hygiene.sh fails the build if a test file is ever unlisted again.
+
+  The generated memory report claimed 4 KiB of stack per core. Core 1 is never
+  started, so core 0's stack spans both non-striped banks: 8,192 bytes. The
+  firmware's own `memory` command had been correct; the report now agrees.
+
+ARTIFACT
+
+  lumen-m0.uf2  192,000 bytes
+  sha256        3bc5940528a4b2e350e782566c26306112373eb438ec6b470eb5a42e1d9374f4
+
+PROVENANCE
+
+Built from da9e2545a73e - the parent of this tag - and verified by reading that
+commit string back out of the ELF. This tag points one commit later because
+that commit holds the dist/ metadata describing the artifact; a checksum
+manifest cannot contain its own commit hash.
+
+Reproducible: byte-identical across two clean builds at the same commit from
+separate build directories.
+
+BUILD
+
+  toolchain   Arm GNU 14.2.Rel1 (GCC 14.2.1, binutils 2.43.1)
+  SDK         Raspberry Pi Pico SDK 2.3.1
+  platform    rp2350-arm-s (Cortex-M33, secure)
+  clock       150 MHz - rated maximum, NOT overclocked
+  flash       87,852 B (0.52% of 16 MB)
+  SRAM        475,236 B of 512 KiB (90.64%), 49,052 B free
+  tests       264/264 host tests, 3,423,622 assertions, clean under
+              ASan + UBSan + LSan
+
+STATUS
+
+  M0 Gate A   PASS
+  M0 Gate B   PENDING
+  M0-F        AWAITING PHYSICAL VISUAL VALIDATION
+  M0          OPEN
+  M1          NOT STARTED
+
+No visual acceptance criterion has been passed. All eleven criteria (S1-S5,
+A1-A6) in docs/milestones/M0F_VISUAL_VALIDATION.md are PENDING. Host tests and
+screenshots cannot establish physical display stability, and zero DMA errors is
+not evidence of visual correctness.
+
+Brightness findings in this round are subjective physical observations. No
+photometric measurement was taken and none is claimed.
+
+Target hardware: Waveshare RP2350-LCD-4, non-touch variant.

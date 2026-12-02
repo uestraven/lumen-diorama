@@ -190,6 +190,10 @@ alternatives rejected. The existing ones:
 
 | Decision | Where |
 |---|---|
+| Localized dirty-region updates instead of full-frame redraw | `docs/milestones/M0F_VISUAL_INVESTIGATION.md` §3 |
+| Clip rectangle on `Surface`, so a region compose is bit-identical to a full one | `engine/include/lumen/raster.h` |
+| The M0-F diorama is unlit — no day/night multiplier | `engine/include/lumen/still_scene.h` |
+| V01–V07 are selected manually and never auto-cycle | `firmware/diagnostics/visual.h` |
 | GPIO47 driven high to deselect the PSRAM footprint | `firmware/hal/psram_guard.h` |
 | Depth ordering extracted as `depth_order()` so it is testable | `engine/include/lumen/scene.h` |
 | Heap probe moved behind `memory probe` | `firmware/hal/sysinfo.h` |

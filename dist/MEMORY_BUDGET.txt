@@ -5,26 +5,28 @@ ELF: build/firmware/firmware/lumen_m0_diagnostics.elf
 Map: build/firmware/firmware/lumen_m0_diagnostics.elf.map
 
 FLASH (16 MB, XIP)
-  used                        78,148 B (76.3 KiB)
-  free                        16,699,068 B (15.93 MiB)
-  utilisation                 0.47%
+  used                        87,852 B (85.8 KiB)
+  free                        16,689,364 B (15.92 MiB)
+  utilisation                 0.52%
 
 SRAM: main striped region (512 KiB, 0x20000000)
-  .bss                        464,920 B (454.0 KiB)
-  .data                       7,704 B (7.5 KiB)
+  .bss                        465,036 B (454.1 KiB)
+  .data                       7,880 B (7.7 KiB)
   .heap                       2,048 B (2.0 KiB)
   .ram_vector_table           272 B
   --------------------------------------------------------
-  total static                474,944 B (463.8 KiB)
+  total static                475,236 B (464.1 KiB)
   of which framebuffer        460,800 B (450.0 KiB)
-  of which everything else    14,144 B (13.8 KiB)
-  free (heap + margin)        49,344 B (48.2 KiB)
-  utilisation                 90.59%
+  of which everything else    14,436 B (14.1 KiB)
+  free (heap + margin)        49,052 B (47.9 KiB)
+  utilisation                 90.64%
 
 SRAM: non-striped scratch banks (2 x 4 KiB) - the stacks
   .stack_dummy                4,096 B (4.0 KiB) @ 0x20081000
-  core 0 stack (SCRATCH_Y)    4,096 B (4.0 KiB) reserved
-  core 1 stack (SCRATCH_X)    4,096 B (4.0 KiB) reserved
+  core 0 stack usable         8,192 B (8.0 KiB) (SCRATCH_Y + SCRATCH_X)
+  core 1 stack                0 B - core 1 is not started in M0
+  Starting core 1 (M1) would place its stack in SCRATCH_X and halve
+  core 0's usable stack to 4 KiB.
 
 Largest statically allocated objects
    460,800 B (450.0 KiB)  _ZN5lumen2fb12_GLOBAL__N_119g_lumen_framebufferE
@@ -42,7 +44,7 @@ Largest statically allocated objects
 
 Checks
   framebuffer size            OK (460,800 B (450.0 KiB))
-  safety margin >= 16,384 B (16.0 KiB)  OK (actual free 49,344 B (48.2 KiB))
+  safety margin >= 16,384 B (16.0 KiB)  OK (actual free 49,052 B (47.9 KiB))
 
 RESULT: within budget.
 
