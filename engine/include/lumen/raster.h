@@ -23,8 +23,33 @@ struct Surface {
     int h = 0;
     int stride = 0;
 
+    // Optional clip rectangle in PHYSICAL pixels. An empty clip (the default)
+    // means the whole surface.
+    //
+    // This is what makes localized dirty-region composition possible: the same
+    // scene-drawing code that composes a full frame can be pointed at one small
+    // rectangle and will touch nothing outside it. Without it, redrawing part of
+    // the background means either duplicating the composition logic with
+    // different bounds, or writing the whole frame - and writing the whole frame
+    // while the panel is scanning it out is the cause of the visible flashing
+    // this investigation is about.
+    Rect clip_rect{};
+
     constexpr bool valid() const { return pixels != nullptr && w > 0 && h > 0 && stride >= w; }
     constexpr Rect bounds() const { return Rect{0, 0, w, h}; }
+
+    // The rectangle drawing is actually confined to.
+    Rect active_clip() const {
+        return clip_rect.empty() ? bounds() : lumen::clip(clip_rect, bounds());
+    }
+
+    // Confine subsequent drawing to `r` (physical pixels). Returns the previous
+    // clip so a caller can restore it.
+    Rect set_clip(const Rect& r) {
+        const Rect old = clip_rect;
+        clip_rect = r;
+        return old;
+    }
 
     Rgb565* row(int y) { return pixels + static_cast<std::ptrdiff_t>(y) * stride; }
     const Rgb565* row(int y) const { return pixels + static_cast<std::ptrdiff_t>(y) * stride; }

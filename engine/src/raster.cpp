@@ -3,13 +3,13 @@
 
 namespace lumen {
 
-void fill(Surface& s, Rgb565 c) { fill_rect(s, s.bounds(), c); }
+void fill(Surface& s, Rgb565 c) { fill_rect(s, s.active_clip(), c); }
 
 void fill_rect(Surface& s, const Rect& r, Rgb565 c) {
     if (!s.valid()) {
         return;
     }
-    const Rect a = clip(r, s.bounds());
+    const Rect a = clip(r, s.active_clip());
     if (a.empty()) {
         return;
     }
@@ -49,7 +49,7 @@ void draw_rect_outline(Surface& s, const Rect& r, Rgb565 c) {
 }
 
 void put_pixel(Surface& s, int x, int y, Rgb565 c) {
-    if (!s.valid() || x < 0 || y < 0 || x >= s.w || y >= s.h) {
+    if (!s.valid() || !contains(s.active_clip(), x, y)) {
         return;
     }
     s.row(y)[x] = c;
@@ -80,13 +80,17 @@ void expand_logical_row(Surface& s, int lx0, int ly, const Rgb565* src, int logi
         if (py < 0 || py >= s.h) {
             continue;
         }
+        const Rect ac = s.active_clip();
+        if (py < ac.y || py >= ac.bottom()) {
+            continue;
+        }
         Rgb565* dst = s.row(py);
         for (int i = 0; i < logical_w; ++i) {
             const int px = (lx0 + i) * kScale;
             const Rgb565 c = src[i];
             for (int sx = 0; sx < kScale; ++sx) {
                 const int x = px + sx;
-                if (x >= 0 && x < s.w) {
+                if (x >= ac.x && x < ac.right()) {
                     dst[x] = c;
                 }
             }
@@ -121,7 +125,7 @@ Rect draw_indexed(Surface& s, const IndexedBitmap& bmp, int frame, int lx, int l
         return Rect{};
     }
     const Rect want = to_physical(Rect{lx, ly, bmp.w, bmp.h});
-    const Rect area = clip(want, s.bounds());
+    const Rect area = clip(want, s.active_clip());
     if (area.empty()) {
         return Rect{};
     }
