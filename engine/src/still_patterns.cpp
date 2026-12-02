@@ -105,6 +105,33 @@ constexpr Desc kPatterns[] = {
      "minimum amplitude.",
      Kind::kVStripe, 1, kPatGray50, kPatGray50Plus, ShimmerProbe::kBusWidth},
 
+    // --- Commensurability probes (round 3) ------------------------------
+    //
+    // The owner's round-2 results had one feature no hypothesis predicted:
+    // 2- and 4-pixel vertical stripes were SEVERE while 1-pixel stripes were
+    // only moderate. Under the pixel-clock-jitter model the long/short pattern
+    // of the fractional divider repeats every 8 pixels, so a stripe period that
+    // DIVIDES 8 puts every one of its edges at the same point in that pattern,
+    // every line - a coherent error that moves as a block. A period that does
+    // not divide 8 spreads its edges across the pattern instead, so the errors
+    // scatter.
+    //
+    // 1, 2, 4 and 8 divide 8. Three, five and six do not. If severity follows
+    // that split rather than the stripe width, the artefact is locked to our
+    // pixel clock. If it follows the width smoothly, it is not.
+    //
+    // Nothing panel-side predicts an 8-pixel preference, which is what makes
+    // this worth the six patterns it costs.
+    {"vstripe3", "3-pixel vertical stripes: period 6 px, does NOT divide 8.", Kind::kVStripe,
+     3, kPatBlack, kPatWhite, ShimmerProbe::kCommensurate},
+    {"vstripe5", "5-pixel vertical stripes: period 10 px, does NOT divide 8.", Kind::kVStripe,
+     5, kPatBlack, kPatWhite, ShimmerProbe::kCommensurate},
+    {"vstripe6", "6-pixel vertical stripes: period 12 px, does NOT divide 8.", Kind::kVStripe,
+     6, kPatBlack, kPatWhite, ShimmerProbe::kCommensurate},
+    {"vstripe8", "8-pixel vertical stripes: period 16 px, an exact multiple of 8.",
+     Kind::kVStripe, 8, kPatBlack, kPatWhite, ShimmerProbe::kCommensurate},
+    {"vstripe16", "16-pixel vertical stripes: period 32 px, an exact multiple of 8.",
+     Kind::kVStripe, 16, kPatBlack, kPatWhite, ShimmerProbe::kCommensurate},
     {"gradient", "Smooth horizontal gradient across all three channels.", Kind::kGradient, 0,
      kPatBlack, kPatWhite, ShimmerProbe::kRealistic},
     {"texture", "Representative detailed pixel-art texture at 2x logical scale.",
@@ -155,6 +182,7 @@ const char* shimmer_probe_name(ShimmerProbe p) {
         case ShimmerProbe::kVertical: return "constant-along-row";
         case ShimmerProbe::kUniformTone: return "uniform-mid-tone";
         case ShimmerProbe::kBusWidth: return "line-count";
+        case ShimmerProbe::kCommensurate: return "stripe-period-vs-8px";
         case ShimmerProbe::kRealistic: return "realistic-content";
     }
     return "unknown";

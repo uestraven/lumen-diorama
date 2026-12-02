@@ -242,6 +242,70 @@ LUMEN_TEST(patterns_static, stripe_and_checker_feature_sizes_are_what_they_claim
     }
 }
 
+LUMEN_TEST(patterns_static, the_commensurability_probes_have_the_periods_they_claim) {
+    // The round-3 experiment rests on these periods being exact: the model
+    // predicts that a stripe period dividing 8 pixels behaves differently from
+    // one that does not, so a pattern whose period is not what its name says
+    // would invert the conclusion.
+    struct Case {
+        const char* name;
+        int feature;
+        bool divides_eight;
+    };
+    const Case cases[] = {
+        {"vstripe1", 1, true},   // period 2
+        {"vstripe2", 2, true},   // period 4
+        {"vstripe3", 3, false},  // period 6
+        {"vstripe4", 4, true},   // period 8
+        {"vstripe5", 5, false},  // period 10
+        {"vstripe6", 6, false},  // period 12
+        {"vstripe8", 8, true},   // period 16
+        {"vstripe16", 16, true}, // period 32
+    };
+    for (const Case& c : cases) {
+        const int i = index_of(c.name);
+        CHECK_EQ(static_pattern_feature_px(i), c.feature);
+        const int period = c.feature * 2;
+        CHECK_EQ((period % 8 == 0) || (8 % period == 0), c.divides_eight);
+
+        Fb fb;
+        draw_static_pattern(fb.s, i);
+        // Column x and column x + period must be identical; x and x + feature
+        // must differ.
+        for (int x = 0; x + period < kPhysicalWidth; x += period) {
+            CHECK_EQ(static_cast<int>(fb.at(x, 7)), static_cast<int>(fb.at(x + period, 7)));
+            CHECK(fb.at(x, 7) != fb.at(x + c.feature, 7));
+        }
+        // And every row is identical, so the probe is purely horizontal.
+        for (int y = 1; y < 8; ++y) {
+            for (int x = 0; x < kPhysicalWidth; ++x) {
+                CHECK_EQ(static_cast<int>(fb.at(x, y)), static_cast<int>(fb.at(x, 0)));
+            }
+        }
+    }
+}
+
+LUMEN_TEST(patterns_static, every_stripe_probe_tiles_the_panel_with_no_partial_stripe) {
+    // 480 = 2^5 x 3 x 5, so every probe period - 2, 4, 6, 8, 10, 12, 16, 32 -
+    // divides it exactly and no probe has a truncated stripe at the right edge.
+    //
+    // Worth pinning, because a partial stripe would be a confound: the owner
+    // would see a visibly different last column and might report it as part of
+    // the artefact. An earlier version of this test asserted the opposite,
+    // having assumed 480 was not divisible by 6, 10 and 12.
+    for (const char* name : {"vstripe1", "vstripe2", "vstripe3", "vstripe4", "vstripe5",
+                             "vstripe6", "vstripe8", "vstripe16"}) {
+        const int f = static_pattern_feature_px(index_of(name));
+        CHECK_EQ(kPhysicalWidth % (f * 2), 0);
+        Fb fb;
+        draw_static_pattern(fb.s, index_of(name));
+        // The last stripe is full width: the final column matches the column one
+        // full period earlier.
+        CHECK_EQ(static_cast<int>(fb.at(kPhysicalWidth - 1, 0)),
+                 static_cast<int>(fb.at(kPhysicalWidth - 1 - f * 2, 0)));
+    }
+}
+
 LUMEN_TEST(patterns_static, checker1_alternates_on_both_axes) {
     const int i = index_of("checker1");
     Fb fb;

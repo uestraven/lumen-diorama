@@ -158,15 +158,20 @@ void report_display() {
     print_kv_u32("pio instr (data blk)", r.pio_instructions_used_data, "of 32");
     print_kv_u32("dma channel", static_cast<std::uint32_t>(r.dma_channel), "");
     print_kv_u32("dma transfers/frame", timing::kPixelsPerFrame, "x 16-bit");
-    print_kv_u32("pixel clock", timing::kPixelClockHz / 1000000u, "MHz");
+    const ScanoutTiming& t = hal::scanout_timing();
+    print_kv_str("pixel clock configuration", hal::pixel_clock_name(hal::scanout_pixel_clock()));
+    print_kv_u32("pixel clock", t.pixel_clock_hz() / 1000000u, "MHz");
     std::printf("%-28s %d x %d active, %d x %d total\n", "timing", timing::kActiveWidth,
                 timing::kActiveHeight, timing::kHTotalPixels, timing::kVTotalLines);
     std::printf("%-28s hfp %d hsw %d hbp %d / vfp %d vsw %d vbp %d\n", "porches",
                 timing::kHFrontPorch, timing::kHSyncWidth, timing::kHBackPorch,
                 timing::kVFrontPorch, timing::kVSyncWidth, timing::kVBackPorch);
-    print_centi("nominal refresh", timing::kRefreshMilliHz / 10u, "Hz (computed)");
-    print_kv_u32("vblank window", timing::kVBlankMicros, "us");
-    print_kv_u32("scanout bandwidth", timing::kScanoutBytesPerSecond / 1024u, "KiB/s");
+    print_centi("nominal refresh", t.refresh_milli_hz() / 10u, "Hz (computed)");
+    print_kv_u32("vblank window", t.vblank_micros(), "us");
+    print_kv_u32("scanout bandwidth", t.scanout_bytes_per_second() / 1024u, "KiB/s");
+    print_kv_u32("line period", t.line_period_ns(), "ns");
+    print_kv_str("pio divider", t.divider_is_integer() ? "integer - PCLK phases are all equal"
+                                                       : "fractional - PCLK phases alternate");
     print_kv_u32("frames scanned out", hal::scanout_frame_count(), "");
     print_kv_u32("dma errors", hal::scanout_dma_errors(), "");
     print_kv_u32("stall recoveries", hal::scanout_stall_recoveries(),
@@ -342,9 +347,11 @@ void report_visual() {
     print_kv_u32("  of which framebuffer write", v.last_commit_us, "us (EXPOSED)");
     print_kv_u32("framebuffer write, mean", v.mean_commit_us, "us");
     print_kv_u32("framebuffer write, worst", v.max_commit_us, "us");
-    print_kv_u32("blanking interval available", timing::kVBlankMicros, "us");
+    print_kv_u32("blanking interval available", hal::scanout_timing().vblank_micros(), "us");
     std::printf("  %-34s %s\n", "worst write fits in blanking",
-                v.max_commit_us <= timing::kVBlankMicros ? "yes" : "NO - writes overrun into "
+                v.max_commit_us <= hal::scanout_timing().vblank_micros()
+                    ? "yes"
+                    : "NO - writes overrun into "
                                                               "active scanout");
     print_kv_u32("dirty regions last update", v.regions, "");
     print_kv_u32("staging bands last update", v.bands, "");
@@ -391,17 +398,50 @@ void report_signal() {
     print_kv_str("  COLMOD programmed", "0x60 (18-bit RGB666 input)");
     print_kv_str("  effective format", "RGB565");
     print_rule();
-    std::printf("Pixel clock and sampling\n");
-    print_kv_u32("  pixel clock", timing::kPixelClockHz / 1000000u, "MHz");
-    print_kv_u32("  system clock", 150u, "MHz (rated maximum, not overclocked)");
-    print_kv_str("  data state machine clock", "150 MHz (divider 1.0)");
-    print_kv_str("  pclk generator clock", "32 MHz (divider 4.6875)");
-    std::printf("  %-34s %s\n", "  phase relationship",
-                "150/32 is not an integer, so the data state machine");
-    std::printf("  %-34s %s\n", "",
-                "samples PCLK at a phase that cycles over 16 pixels.");
-    std::printf("  %-34s %s\n", "",
-                "See docs/milestones/M0F_SHIMMER_INVESTIGATION.md.");
+    std::printf("Pixel clock, and the data setup window\n");
+    const ScanoutTiming& t = hal::scanout_timing();
+    print_kv_str("  configuration", hal::pixel_clock_name(hal::scanout_pixel_clock()));
+    print_kv_u32("  system clock", timing::kSysClockHz / 1000000u,
+                 "MHz (rated maximum, not overclocked)");
+    print_kv_u32("  pixel clock", t.pixel_clock_hz() / 1000000u, "MHz");
+    print_centi("  computed refresh", t.refresh_milli_hz() / 10u, "Hz");
+    std::printf("  %-34s %lu + %lu/256\n", "  pclk generator divider",
+                static_cast<unsigned long>(t.div_int),
+                static_cast<unsigned long>(t.div_frac256));
+    print_kv_str("  data state machine clock", "system clock, divider 1.0");
+    print_rule();
+    std::printf("PCLK low phase - the window the data has to settle in\n");
+    if (t.divider_is_integer()) {
+        std::printf("  %-34s %lu system cycles, EVERY cycle\n", "  duration",
+                    static_cast<unsigned long>(t.pclk_low_cycles_min()));
+        print_kv_str("  variation", "none - the divider is an integer");
+    } else {
+        std::printf("  %-34s %lu or %lu system cycles, alternating\n", "  duration",
+                    static_cast<unsigned long>(t.pclk_low_cycles_min()),
+                    static_cast<unsigned long>(t.pclk_low_cycles_max()));
+        std::printf("  %-34s %lu of every %lu are the SHORT kind\n", "  variation",
+                    static_cast<unsigned long>(t.short_cycles_per_pattern()),
+                    static_cast<unsigned long>(t.jitter_period_sm_cycles()));
+        std::printf("  %-34s %lu pixels\n", "  pattern repeats every",
+                    static_cast<unsigned long>(t.jitter_period_pixels()));
+    }
+    std::printf("  %-34s %lu ps\n", "  system clock period",
+                static_cast<unsigned long>(t.sys_period_ps()));
+    print_rule();
+    std::printf("CALCULATED setup margin, for latencies of 3 to 5 system cycles\n");
+    for (std::uint32_t l = 3; l <= 5; ++l) {
+        std::printf("  latency %lu cycles: %6ld ps .. %6ld ps\n",
+                    static_cast<unsigned long>(l),
+                    static_cast<long>(t.setup_ps_min(l)), static_cast<long>(t.setup_ps_max(l)));
+    }
+    std::printf("\n");
+    std::printf("  These figures are ARITHMETIC over the PIO programs, NOT measurements.\n");
+    std::printf("  Measuring the real setup time at the panel's pins needs an\n");
+    std::printf("  oscilloscope or logic analyser; this project has neither. The\n");
+    std::printf("  exact latency - input synchroniser, wait, out, pad delay - is not\n");
+    std::printf("  known to better than a cycle or two, which is why a range is given.\n");
+    std::printf("  What holds across the whole range: an integer divider removes the\n");
+    std::printf("  shorter of the two windows. See M0F_TIMING_INVESTIGATION.md.\n");
     print_rule();
     std::printf("Nothing here writes to the panel's registers. Voltage, charge-pump,\n");
     std::printf("gamma and inversion settings are exactly as the manufacturer's\n");
@@ -477,7 +517,7 @@ void report_bench() {
     std::printf("LCD scanout refresh rate (independent of rendering)\n");
     print_kv_u32("  panel frames", s.scanout_frames, "");
     print_centi("  measured refresh", s.scanout_rate_centi_hz, "Hz");
-    print_centi("  computed refresh", timing::kRefreshMilliHz / 10u, "Hz");
+    print_centi("  computed refresh", hal::scanout_timing().refresh_milli_hz() / 10u, "Hz");
     print_rule();
     std::printf("Render time distribution\n");
     print_kv_u32("  average", s.render_mean_us, "us");
@@ -581,6 +621,8 @@ void print_help() {
     std::printf("  pads slew fast | slow       pad slew rate on the display pins\n");
     std::printf("  busprio high | default      scanout DMA bus priority\n");
     std::printf("  load on | off               generate bus traffic to compete with DMA\n");
+    std::printf("  pclk 16 | 15 | 12           pixel clock: baseline, integer divider,\n");
+    std::printf("                              or the low diagnostic rate\n");
     std::printf("  bl <0..100>                 fixed backlight percentage\n");
     std::printf("  fps <0..120>                requested rate; 0 = unpaced\n");
     print_rule();
@@ -921,6 +963,59 @@ bool dispatch(const Tokens& t) {
             return true;
         }
         std::printf("pads ERROR expected 'drive' or 'slew'\n");
+        return true;
+    }
+
+    if (iequals(c0, "pclk")) {
+        const char* c1 = t.arg(1);
+        const ScanoutTiming& cur = hal::scanout_timing();
+        if (c1 == nullptr || iequals(c1, "status")) {
+            std::printf("pclk is %s\n", hal::pixel_clock_name(hal::scanout_pixel_clock()));
+            std::printf("  refresh %lu.%02lu Hz, line %lu ns, blanking %lu us\n",
+                        static_cast<unsigned long>(cur.refresh_milli_hz() / 1000u),
+                        static_cast<unsigned long>((cur.refresh_milli_hz() % 1000u) / 10u),
+                        static_cast<unsigned long>(cur.line_period_ns()),
+                        static_cast<unsigned long>(cur.vblank_micros()));
+            std::printf("  `pclk 16` baseline, `pclk 15` integer divider, "
+                        "`pclk 12` diagnostic\n");
+            std::printf("  `signal` shows the setup-window arithmetic.\n");
+            return true;
+        }
+        hal::PixelClock want = hal::PixelClock::k16MHz;
+        if (iequals(c1, "16")) {
+            want = hal::PixelClock::k16MHz;
+        } else if (iequals(c1, "15")) {
+            want = hal::PixelClock::k15MHz;
+        } else if (iequals(c1, "12") || iequals(c1, "12.5")) {
+            want = hal::PixelClock::k12MHz;
+        } else {
+            std::printf("pclk ERROR expected 16, 15 or 12\n");
+            return true;
+        }
+        if (!hal::scanout_set_pixel_clock(want)) {
+            std::printf("pclk ERROR scanout is not running\n");
+            return true;
+        }
+        const ScanoutTiming& now = hal::scanout_timing();
+        std::printf("pclk OK %s\n", hal::pixel_clock_name(hal::scanout_pixel_clock()));
+        std::printf("  refresh      %lu.%02lu Hz\n",
+                    static_cast<unsigned long>(now.refresh_milli_hz() / 1000u),
+                    static_cast<unsigned long>((now.refresh_milli_hz() % 1000u) / 10u));
+        std::printf("  line period  %lu ns\n",
+                    static_cast<unsigned long>(now.line_period_ns()));
+        std::printf("  blanking     %lu us\n",
+                    static_cast<unsigned long>(now.vblank_micros()));
+        std::printf("  pclk low     %lu%s system cycles\n",
+                    static_cast<unsigned long>(now.pclk_low_cycles_min()),
+                    now.divider_is_integer() ? " (every cycle)" : " or one more, alternating");
+        std::printf("  One malformed frame at the moment of the change is expected;\n");
+        std::printf("  the panel re-locks by the next VSYNC. Nothing was reinitialised\n");
+        std::printf("  and the panel's registers were not touched.\n");
+        if (want == hal::PixelClock::k12MHz) {
+            std::printf("  WARNING: below 50 Hz. This configuration may flicker for that\n");
+            std::printf("  reason alone, independently of the artefact under test. It is a\n");
+            std::printf("  dose-response diagnostic, not a candidate.\n");
+        }
         return true;
     }
 

@@ -16,6 +16,7 @@
 #include <cstdint>
 
 #include "lumen/geometry.h"
+#include "lumen/scanout_timing.h"
 
 namespace lumen {
 namespace timing {
@@ -140,6 +141,93 @@ constexpr std::uint32_t kScanoutBytesPerSecond = static_cast<std::uint32_t>(
 // Peak transfer rate during an active line equals the pixel clock, because the
 // PIO consumes exactly one FIFO entry per pixel clock while DE is asserted.
 constexpr std::uint32_t kPeakTransfersPerSecond = kPixelClockHz;
+
+// --- Selectable configurations (M0-F round 3) ----------------------------
+//
+// The timing above is the BASELINE and remains the default. The alternatives
+// exist because of one property of the baseline that the arithmetic in
+// lumen/scanout_timing.h makes explicit: 4.6875 is exactly representable but is
+// not an integer, so the hardware alternates between 4 and 5 system cycles per
+// state-machine cycle to achieve the average. The PCLK low phase is one
+// state-machine cycle, so the window the panel's data has to settle in
+// alternates by one system clock - 6.67 ns - and the short one is whichever
+// pixels happen to land on it, in a pattern that repeats every 8 pixels and
+// drifts from line to line and frame to frame.
+//
+// An integer divider removes the alternation. It does not create margin from
+// nothing: every pixel gets what only 11 in 16 got before.
+//
+// The trade is refresh rate. Each step of the divider buys one system clock of
+// setup and costs about 9.6 Hz:
+//
+//   divider 4.6875   16.0 MHz   61.58 Hz   setup alternates, worst case 0 ns
+//   divider 5        15.0 MHz   57.73 Hz   constant, 6.67 ns          <- test
+//   divider 6        12.5 MHz   48.11 Hz   constant, 13.3 ns          <- below
+//                                                                        50 Hz
+//
+// Divider 5 is the only integer option at 150 MHz that keeps the refresh rate
+// above 50 Hz, which is why it is the one proposed. Divider 6 is provided as a
+// dose-response diagnostic only: if it clears an artefact that divider 5 does
+// not, the margin is the issue and we know roughly how much is needed - at the
+// cost of a refresh rate low enough to flicker for unrelated reasons.
+//
+// All three are rated-frequency operation. The system clock does not change.
+
+constexpr ScanoutTiming kBaselineTiming{kSysClockHz, kHsyncDivInt, kHsyncDivFrac256,
+                                        static_cast<std::uint32_t>(kLineSmCycles),
+                                        static_cast<std::uint32_t>(kVTotalLines),
+                                        static_cast<std::uint32_t>(kVBlankLines),
+                                        static_cast<std::uint32_t>(kActiveWidth),
+                                        static_cast<std::uint32_t>(kActiveHeight)};
+
+// Cross-check the hand-derived constants above against the engine's arithmetic.
+// Either one could be wrong; they are unlikely to be wrong the same way, and the
+// engine's version is the one with tests on it.
+static_assert(kBaselineTiming.pixel_clock_hz() == kPixelClockHz, "pixel clock disagrees");
+static_assert(kBaselineTiming.line_period_ns() == kLinePeriodNs, "line period disagrees");
+static_assert(kBaselineTiming.refresh_milli_hz() == kRefreshMilliHz, "refresh disagrees");
+static_assert(kBaselineTiming.vblank_micros() == kVBlankMicros, "blanking disagrees");
+static_assert(kBaselineTiming.framebuffer_bytes() == kFramebufferBytes, "fb size disagrees");
+static_assert(!kBaselineTiming.divider_is_integer(),
+              "the baseline divider is fractional; that is the point of the round-3 test");
+static_assert(kBaselineTiming.jitter_period_pixels() == 8,
+              "the long/short pattern should repeat every 8 pixels");
+
+constexpr ScanoutTiming kInteger15MHzTiming{kSysClockHz, 5, 0,
+                                            static_cast<std::uint32_t>(kLineSmCycles),
+                                            static_cast<std::uint32_t>(kVTotalLines),
+                                            static_cast<std::uint32_t>(kVBlankLines),
+                                            static_cast<std::uint32_t>(kActiveWidth),
+                                            static_cast<std::uint32_t>(kActiveHeight)};
+
+static_assert(kInteger15MHzTiming.divider_is_integer(), "divider 5 must be integer");
+static_assert(kInteger15MHzTiming.pixel_clock_hz() == 15000000u, "expected 15 MHz");
+static_assert(kInteger15MHzTiming.refresh_milli_hz() > 50000u,
+              "the proposed configuration must stay above 50 Hz");
+static_assert(kInteger15MHzTiming.vblank_micros() > kVBlankMicros,
+              "a slower pixel clock must lengthen blanking, never shorten it");
+
+constexpr ScanoutTiming kInteger12MHzTiming{kSysClockHz, 6, 0,
+                                            static_cast<std::uint32_t>(kLineSmCycles),
+                                            static_cast<std::uint32_t>(kVTotalLines),
+                                            static_cast<std::uint32_t>(kVBlankLines),
+                                            static_cast<std::uint32_t>(kActiveWidth),
+                                            static_cast<std::uint32_t>(kActiveHeight)};
+
+static_assert(kInteger12MHzTiming.divider_is_integer(), "divider 6 must be integer");
+static_assert(kInteger12MHzTiming.refresh_milli_hz() < 50000u,
+              "divider 6 is expected to fall below 50 Hz; it is a diagnostic, not a candidate");
+
+// The latency, in system clocks, from the real PCLK falling edge to the pixel
+// data being valid on the pads: the GPIO input synchroniser, the cycle the
+// `wait` resolves in, the cycle `out pins` executes in, and the pad delay.
+//
+// Not precisely known, and not measurable without an oscilloscope. Four is the
+// value used when a single figure has to be quoted; every report that quotes a
+// margin also quotes the range across 3 to 5, because the conclusion that
+// matters - that an integer divider removes the shorter of two windows - holds
+// for every value in that range.
+constexpr std::uint32_t kAssumedSetupLatencyCycles = 4;
 
 }  // namespace timing
 }  // namespace lumen

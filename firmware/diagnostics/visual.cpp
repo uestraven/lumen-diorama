@@ -168,7 +168,11 @@ std::uint32_t sync_if_requested() {
         return 0;
     }
     const std::uint32_t t0 = time_us_32();
-    if (hal::scanout_wait_vblank(timing::kLinePeriodNs / 1000u * timing::kVTotalLines + 2000u)) {
+    // One frame of the ACTIVE configuration, plus margin. At 15 MHz a frame is
+    // 17.3 ms rather than 16.2, and a timeout sized for the baseline would
+    // expire before the vblank it is waiting for.
+    const std::uint32_t frame_us = hal::scanout_timing().frame_period_us() + 2000u;
+    if (hal::scanout_wait_vblank(frame_us)) {
         ++g_vblank_waits;
     }
     return time_us_32() - t0;

@@ -36,8 +36,12 @@ std::uint32_t wait_for_beam_to_leave(const Rect& window) {
         return 0;
     }
     // Inside the band. Wait out the remaining rows plus one line of margin.
+    // The line period comes from the ACTIVE scanout timing: at 15 MHz a line is
+    // 34.0 us rather than 31.9, and a budget computed from the baseline would
+    // expire while the beam was still inside the band.
     const std::uint32_t lines = static_cast<std::uint32_t>(window.bottom() - row) + 1u;
-    const std::uint32_t budget_us = lines * (timing::kLinePeriodNs / 1000u + 1u);
+    const std::uint32_t line_us = hal::scanout_timing().line_period_ns() / 1000u + 1u;
+    const std::uint32_t budget_us = lines * line_us;
     const std::uint32_t started = time_us_32();
     while (time_us_32() - started < budget_us) {
         const int now = hal::scanout_estimated_active_row();

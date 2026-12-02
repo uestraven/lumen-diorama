@@ -51,6 +51,11 @@ VBlankCallback g_vblank_cb = nullptr;
 bool g_running = false;
 ScanoutResources g_resources;
 
+// The active scanout timing. Every derived figure is read from here, so a
+// report cannot quote the baseline while the board runs the experiment.
+PixelClock g_pixel_clock = PixelClock::k16MHz;
+ScanoutTiming g_timing = timing::kBaselineTiming;
+
 // Shared DMA IRQ index. DMA_IRQ_1 is used so that DMA_IRQ_0, which the SDK's
 // own helpers default to, stays available for a future SD driver.
 constexpr unsigned kDmaIrqIndex = 1;
@@ -133,8 +138,11 @@ bool init_hsync(uint sm, uint offset) {
     sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_TX);
     // Side-set covers HSYNC then PCLK, in that bit order.
     sm_config_set_sideset_pins(&c, board::kLcdHsync);
-    sm_config_set_clkdiv_int_frac(&c, static_cast<std::uint16_t>(timing::kHsyncDivInt),
-                                  static_cast<std::uint8_t>(timing::kHsyncDivFrac256));
+    // From the active configuration, not the compile-time constant: if scanout
+    // is ever restarted after the pixel clock was changed, it must come back up
+    // at the selected rate rather than silently reverting.
+    sm_config_set_clkdiv_int_frac(&c, static_cast<std::uint16_t>(g_timing.div_int),
+                                  static_cast<std::uint8_t>(g_timing.div_frac256));
     pio_gpio_init(kSyncPio, board::kLcdHsync);
     pio_gpio_init(kSyncPio, board::kLcdPclk);
     pio_sm_set_consecutive_pindirs(kSyncPio, sm, board::kLcdHsync, 2, true);
@@ -424,6 +432,42 @@ std::uint32_t scanout_us_since_vblank() {
     return time_us_32() - g_last_vblank_us;
 }
 
+const char* pixel_clock_name(PixelClock p) {
+    switch (p) {
+        case PixelClock::k16MHz: return "16 MHz, divider 4.6875 (baseline, fractional)";
+        case PixelClock::k15MHz: return "15 MHz, divider 5 (integer)";
+        case PixelClock::k12MHz: return "12.5 MHz, divider 6 (integer, below 50 Hz)";
+    }
+    return "unknown";
+}
+
+bool scanout_set_pixel_clock(PixelClock p) {
+    if (!g_running || g_resources.hsync_sm < 0) {
+        return false;
+    }
+    switch (p) {
+        case PixelClock::k16MHz: g_timing = timing::kBaselineTiming; break;
+        case PixelClock::k15MHz: g_timing = timing::kInteger15MHzTiming; break;
+        case PixelClock::k12MHz: g_timing = timing::kInteger12MHzTiming; break;
+    }
+    g_pixel_clock = p;
+
+    const uint sm = static_cast<uint>(g_resources.hsync_sm);
+    // Write the divider, then restart its fractional accumulator so the new
+    // value takes effect from a known state instead of from whatever phase the
+    // old one had reached. Only this state machine is touched: the other three
+    // follow its outputs and the DMA is paced by the data FIFO, so they adopt
+    // the new rate without being disturbed.
+    pio_sm_set_clkdiv_int_frac(kSyncPio, sm, static_cast<std::uint16_t>(g_timing.div_int),
+                               static_cast<std::uint8_t>(g_timing.div_frac256));
+    pio_sm_clkdiv_restart(kSyncPio, sm);
+    return true;
+}
+
+PixelClock scanout_pixel_clock() { return g_pixel_clock; }
+
+const ScanoutTiming& scanout_timing() { return g_timing; }
+
 int scanout_estimated_active_row() {
     if (!g_running) {
         return -1;
@@ -431,9 +475,12 @@ int scanout_estimated_active_row() {
     const std::uint32_t since_us = scanout_us_since_vblank();
     // The interrupt fires at the start of the vertical front porch, so the
     // frame begins with kVBlankLines of blanking and only then the active rows.
+    // Live line period: at 15 MHz a line is 34.0 us, not 31.9, and a beam-aware
+    // commit that used the baseline figure would be wrong by 7% - enough to
+    // write into the band it was trying to avoid.
     const std::uint32_t line =
         static_cast<std::uint32_t>((static_cast<std::uint64_t>(since_us) * 1000u) /
-                                   timing::kLinePeriodNs);
+                                   g_timing.line_period_ns());
     if (line < static_cast<std::uint32_t>(timing::kVBlankLines)) {
         return -1;  // still in vertical blanking: there is no active row
     }

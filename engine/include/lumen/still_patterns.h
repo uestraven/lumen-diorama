@@ -67,6 +67,7 @@ enum class ShimmerProbe : std::uint8_t {
     kVertical,     // data lines constant along a row - distinguishes B1 from B2/B3
     kUniformTone,  // probes B3
     kBusWidth,     // probes B4
+    kCommensurate, // stripe period against the 8-pixel pixel-clock jitter period
     kRealistic,    // representative content, for the subjective judgement
 };
 
