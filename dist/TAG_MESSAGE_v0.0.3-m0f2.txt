@@ -1,0 +1,142 @@
+M0-F round 2: blink fix and shimmer diagnostics
+
+Pre-release. Diagnostic firmware only - this is not a LUMEN product build.
+
+WHY
+
+The owner's round-2 physical validation of v0.0.2-m0f returned:
+
+  V01, V02   stable, with a slight fine shimmer
+  V03, V04   visible flickering
+  V05, V06   stable up to a 60 FPS application rate
+  V07        each character visibly blinks several times per second
+
+The shimmer is fine, across the whole image, unaffected by backlight, and absent
+from solid white, red, green and blue.
+
+V01 against V03 confirmed the round-1 hypothesis: the two display a
+byte-identical picture and differ only in whether the firmware keeps writing it.
+V07 did not follow, and the shimmer was not predicted at all. Two unrelated
+defects, investigated separately.
+
+DEFECT A - CHARACTER BLINKING - FIXED
+
+A localized update restored the BACKGROUND under each character's old position,
+then animated the pond, then the smoke, and only then drew the characters.
+Between the first step and the last the framebuffer holds a frame with the
+characters missing, and the scanout DMA reads the framebuffer continuously.
+
+That explains V05 versus V07: with one character the gap between erasing and
+redrawing is the next instruction; with three plus the environment it spans all
+of that work. The characters walk 5 to 10 logical pixels per SECOND, so at 60
+updates per second each is erased and redrawn in essentially the same place
+sixty times a second.
+
+Two parts of the first explanation were wrong and the tests caught both:
+character 0's row never reaches the pond, and the characters take 12 to 19
+seconds of animation time to get there at all. Since all three blink from the
+start, the pond overlap is secondary and the per-character gap is the dominant
+mechanism. Both are fixed by the same change.
+
+FIX
+
+A dirty region is composed COMPLETE - terrain, water, overlays, smoke and every
+character intersecting it, in depth order - into an 11,520-byte staging band,
+and the finished band is copied into the framebuffer in one pass. The framebuffer
+goes straight from old content to new; no intermediate state is exposed. The
+worst single exposed write is about 3 us against a 925 us blanking interval.
+
+Overlapping dirty rectangles are merged transitively, so each pixel is written
+once. The legacy path is retained, selectable, so the defect can be reproduced
+and the fix compared on an identical workload.
+
+MEASUREMENT CORRECTED
+
+Round 1's single 9,358 us figure was measured around the whole update including
+the wait for vertical blanking, which with 60 FPS requested against a 61.58 Hz
+panel averages about half a frame. Most of it was time spent writing nothing, so
+it supports neither "the update overruns blanking" nor the opposite. Wait,
+compose and framebuffer-write are now reported separately, with the worst write
+and whether it fits in blanking.
+
+DEFECT B - FINE SHIMMER - NOT A RENDERING DEFECT, CAUSE NOT IDENTIFIED
+
+Present in V01, where the framebuffer is written once and never again. `fbhash`
+now proves that empirically: two identical CRC-32 values over 460,800 bytes mean
+the image did not change while it was seen to move, which rules out every line
+of drawing code in the project.
+
+Four candidates remain, each with a prediction that distinguishes it:
+
+  marginal RGB data setup/hold     orientation-dependent
+  DMA/PIO FIFO starvation          load-dependent
+  panel inversion                  worst on uniform mid-tones
+  coupling into LCD_R0 and LCD_B0, which this board leaves undriven
+                                   tracks the number of switching lines
+
+26 static patterns, each rendered once in physical pixels and held, test all
+four. vstripe1 against hstripe1 - same colours, same contrast, same feature
+size, opposite orientation - is the decisive pair.
+
+No speculative fix was applied. Nothing writes to the panel's registers: no
+voltage, charge-pump, gamma or inversion change. The two inversion-related
+writes in the vendor sequence are identified for whoever has the ST7701S data
+sheet.
+
+A CONSEQUENCE OF THE RATED-CLOCK DECISION, QUANTIFIED
+
+The data state machine recovers the pixel-clock phase by sampling PCLK, so the
+data-to-clock delay is measured in system clocks: roughly 12 ns at Waveshare's
+240 MHz, roughly 20 ns at our rated 150 MHz, leaving about 19 ns and 11 ns of
+setup respectively, with twice the pixel-to-pixel variation at 150 MHz because
+150/32 is not an integer. If this is the shimmer's cause the remedies are pad
+drive strength, a deterministic data-to-clock phase, or a lower pixel clock -
+NOT overclocking, which remains excluded. Recorded as R20.
+
+ARTIFACT
+
+  lumen-m0.uf2  229,376 bytes
+  sha256        22af0206df9f2c3dcd6bb7a233a4b59b54410a46c7478cda9640b930b88e3e47
+
+PROVENANCE
+
+Built from 6e3c2f6bef34 - the parent of this tag - and verified by reading that
+commit string back out of the ELF. The tag points one commit later because that
+commit holds the dist/ metadata describing the artifact.
+
+Reproducible: byte-identical across two clean builds at the same commit from
+separate build directories.
+
+BUILD
+
+  toolchain   Arm GNU 14.2.Rel1 (GCC 14.2.1, binutils 2.43.1)
+  SDK         Raspberry Pi Pico SDK 2.3.1
+  platform    rp2350-arm-s (Cortex-M33, secure)
+  clock       150 MHz - rated maximum, NOT overclocked
+  flash       106,308 B (0.63% of 16 MB)
+  SRAM        487,884 B of 512 KiB (93.06%), 36,404 B free
+              of which framebuffer 460,800 B, staging band 11,520 B
+              20,020 B uncommitted after the 16 KiB reserve
+  tests       328/328 host tests, 16,138,929 assertions, clean under
+              ASan + UBSan + LSan
+
+One framebuffer, no PSRAM, no overclocking, native 480x480.
+
+STATUS
+
+  M0 Gate A   PASS
+  M0 Gate B   PENDING
+  M0-F        ROUND 2, awaiting physical validation
+  M0          OPEN
+  M1          NOT STARTED
+
+No visual acceptance criterion is passed. S1-S5, B1-B7 and C1-C5 are all
+PENDING. Host tests and screenshots establish nothing about physical display
+stability, and zero DMA errors means the transfers completed, not that the
+picture looked right.
+
+Every shimmer and brightness finding in this round is a subjective physical
+observation. No photometric or electrical measurement was taken and none is
+claimed. The shimmer may not prove fixable in firmware.
+
+Target hardware: Waveshare RP2350-LCD-4, non-touch variant.

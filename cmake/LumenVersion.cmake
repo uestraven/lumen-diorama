@@ -25,8 +25,21 @@ if(GIT_FOUND AND EXISTS "${CMAKE_SOURCE_DIR}/.git")
         OUTPUT_STRIP_TRAILING_WHITESPACE
         ERROR_QUIET
     )
+    # dist/ is excluded, because dist/ is this build's own output.
+    #
+    # Without the exclusion the flag depends on when it is sampled relative to
+    # packaging: scripts/package_release.sh builds first and regenerates dist/
+    # afterwards, so the shipped artifact embeds "clean" while any later build -
+    # including scripts/verify_reproducible.sh - embeds "dirty" at the very same
+    # commit, and the two binaries differ. That looks exactly like a
+    # reproducibility failure and is not one.
+    #
+    # It also makes the embedded flag agree with what dist/BUILD_METADATA.txt
+    # has always claimed: "clean (excluding dist/, which is build output)". The
+    # two statements described different things, and the metadata's was the
+    # useful one.
     execute_process(
-        COMMAND ${GIT_EXECUTABLE} status --porcelain
+        COMMAND ${GIT_EXECUTABLE} status --porcelain -- . ":(exclude)dist"
         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
         OUTPUT_VARIABLE _lumen_git_status
         OUTPUT_STRIP_TRAILING_WHITESPACE
