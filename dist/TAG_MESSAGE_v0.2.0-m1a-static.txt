@@ -1,0 +1,98 @@
+M1-A static background comparison
+
+Pre-release. Three preliminary backgrounds in one build for the owner's
+artistic comparison. NO RESOLUTION STRATEGY IS SELECTED.
+
+THE THREE CANDIDATES
+
+  A   240x240 indexed 8bpp, 251-entry palette, drawn at exact 2x
+  B   480x480 raw RGB565, 15,870 distinct colours, 1:1
+  C   480x480 raw RGB565, 15,168 distinct colours, 1:1
+
+All three linked into one firmware, selected with `cand a | b | c`, each
+composed ONCE through the staging band and then held. Nothing redraws a
+stationary background and `fbhash` can prove it. NOTHING IS DRAWN OVER THE
+ARTWORK - no label, no border, no overlay; the owner is judging the picture and
+anything added to it is a thumb on the scale.
+
+VERIFICATION
+
+Every figure the art agent reported was reproduced independently by
+tools/asset_import.py: dimensions, PNG colour type, bit depth, interlace flag,
+distinct RGB565 counts, full opacity. No pixel of the magenta transparency key
+appears in any of the three.
+
+A new `compare` subcommand checked our RGB565 conversion against the art
+agent's own simulations: 230,400 of 230,400 pixels IDENTICAL for all three.
+What the owner approved in the previews is byte-for-byte what is in flash. No
+material conversion difference exists.
+
+PRELIMINARY ARTWORK - ACCEPTED FOR COMPARISON ONLY
+
+All three were BOX-resampled from independently generated 1254x1254 source
+illustrations rather than authored at target resolution, and A was then reduced
+to a 256-colour palette by median cut. The strict native-authorship requirement
+is NOT met. Recorded in assets/M1A_SUBMISSION.md with the submission's
+checksums and the art agent's own caveats.
+
+Not supplied and NOT FABRICATED: characters, water animation phases, chimney
+smoke, occlusion masks. preliminary_regions.json holds coordinate estimates
+only; its bridge routes, water rectangles and chimney clearance all need
+refinement and none is treated as navigation data.
+
+ENGINE AND BUILD
+
+draw_asset_region() covers all three formats - indexed or raw, 1x or 2x -
+because the difference between candidates is data, not control flow. It lives
+in the engine so the addressing arithmetic is host-tested: a transposition or an
+off-by-one produces a shifted or sheared image, and every one of those looks
+like an art problem on the panel. 17 tests, four mutations caught; one survived
+at first because every fixture reaching the scaled path was square.
+
+Assets are converted at BUILD time by the project's own importer rather than
+checked in as generated files, so every build re-validates the artwork against
+the specification. Three blobs, three namespaces, three symbols - three
+candidates sharing one blob symbol would collide at link time, or worse would
+not and would render the wrong artwork.
+
+BUDGET
+
+  artwork in flash   979,224 bytes - 5.84% of 16 MB
+  total flash        1,102,396 bytes - 6.57%
+  artwork in SRAM    ZERO - read from flash in place
+  static SRAM        488,052 B, 36,236 free, 19,852 uncommitted after the
+                     16 KiB reserve
+
+PRESERVED
+
+The M0 production baseline is untouched: 150 MHz rated, 15 MHz pixel clock,
+57.726 Hz, one native 480x480 RGB565 framebuffer, staged complete-region
+composition, 11,520-byte staging buffer, beam-aware commits, 16 KiB reserve, no
+PSRAM, no overclocking. The accepted M0 artifact in releases/v0.1.0-m0/ is
+unmodified and still checksums to 605913cb...f30b.
+
+The ten-character benchmark is included and kept entirely separate from the
+artwork - it runs diagnostic sprites over diagnostic scenery, so its numbers
+stay comparable with M0's, and no diagnostic character is ever drawn over a
+candidate background. It remains a diagnostic workload, not the production
+simulation.
+
+ARTIFACT
+
+  lumen-m0.uf2  2,221,568 bytes
+  sha256        3c2056e5c89bb97e8fe7f98b51c327a121aeb97e3a3f83a3a69ea0ed1f93bfae
+
+Built from b51538778e81, the parent of this tag, and byte-identical across two
+independent clean builds - which also confirms the asset importer is
+deterministic.
+
+STATUS
+
+  M0           COMPLETE, Gate B PASSED
+  M1-A         three backgrounds integrated; awaiting the owner's comparison
+  M1-B/C/D     NOT STARTED
+
+This is an intermediate artistic gate. The owner may request revisions to any
+candidate, and no final artistic resolution strategy has been selected.
+
+Target hardware: Waveshare RP2350-LCD-4, non-touch variant.

@@ -3,18 +3,18 @@
   "map": "build/firmware/firmware/lumen_m0_diagnostics.elf.map",
   "sram_total_bytes": 532480,
   "main_ram_bytes": 524288,
-  "main_ram_used_bytes": 487932,
-  "main_ram_free_bytes": 36356,
+  "main_ram_used_bytes": 488052,
+  "main_ram_free_bytes": 36236,
   "framebuffer_bytes": 460800,
-  "static_excluding_framebuffer_bytes": 27132,
+  "static_excluding_framebuffer_bytes": 27252,
   "scratch_banks_used_bytes": 4096,
-  "flash_used_bytes": 113488,
+  "flash_used_bytes": 1102396,
   "flash_total_bytes": 16777216,
   "safety_margin_required_bytes": 16384,
   "safety_margin_satisfied": true,
   "problems": [],
   "ram_sections": {
-    ".bss": 477676,
+    ".bss": 477796,
     ".data": 7936,
     ".heap": 2048,
     ".ram_vector_table": 272
@@ -30,7 +30,7 @@
     "ram_vector_table": 272,
     "_cdcd_itf": 200,
     "_usbd_qdef_buf": 192,
-    "_cdcd_epbuf": 128,
-    "_ZN5lumen4diag12_GLOBAL__N_18g_readerE": 104
+    "_ZN5lumen4diag12_GLOBAL__N_112g_prev_moverE": 160,
+    "_cdcd_epbuf": 128
   }
 }

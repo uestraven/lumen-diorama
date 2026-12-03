@@ -1,7 +1,7 @@
 LUMEN M0 diagnostic firmware - build metadata
 =============================================
 
-Generated:            2026-12-03T00:24:11Z (packaging time, not build time)
+Generated:            2026-12-03T05:10:44Z (packaging time, not build time)
 
 Source
 ------
@@ -14,8 +14,8 @@ NOTE: the commit below is the source the firmware was BUILT from.
       LATER commit produces a different - and equally correct -
       checksum. SHA256SUMS.txt describes the artifact built from the
       commit named here, which is the one in dist/lumen-m0.uf2.
-git commit:           6ecf1b388cb8f889627be673a0eabac92158e5bb
-commit in the binary: 6ecf1b388cb8 (read back from the ELF)
+git commit:           b51538778e8161903610ceef80254a5f3880bea0
+commit in the binary: b51538778e81 (read back from the ELF)
 git branch:           main
 working tree:         clean (excluding dist/, which is build output)
 

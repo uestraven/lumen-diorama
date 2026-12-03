@@ -31,8 +31,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lumen_env.sh"
 
 REPO="${LUMEN_RELEASE_REPO:-uestraven/lumen-diorama}"
-TAG="${LUMEN_RELEASE_TAG:-v0.1.0-m0}"
-TITLE="${LUMEN_RELEASE_TITLE:-LUMEN v0.1.0: M0 complete}"
+TAG="${LUMEN_RELEASE_TAG:-v0.2.0-m1a-static}"
+TITLE="${LUMEN_RELEASE_TITLE:-LUMEN v0.2.0: M1-A static background comparison (pre-release)}"
 TARGET_COMMIT="${LUMEN_RELEASE_COMMIT:-$(git rev-parse HEAD)}"
 
 # Optional pin. When LUMEN_APPROVED_SHA256 is set, the artifact must match it
@@ -88,6 +88,9 @@ GUIDE5="$LUMEN_ROOT/docs/milestones/M0_FINAL_ACCEPTANCE.md"
 GUIDE6="$LUMEN_ROOT/docs/milestones/M0_CLOSURE_CANDIDATE.md"
 GUIDE7="$LUMEN_ROOT/docs/milestones/M0_FINAL_REPORT.md"
 GUIDE8="$LUMEN_ROOT/docs/hardware/HARDWARE_REFERENCE.md"
+GUIDE9="$LUMEN_ROOT/docs/milestones/M1A_STATIC_COMPARISON.md"
+GUIDE10="$LUMEN_ROOT/docs/milestones/M1A_PLAN.md"
+GUIDE11="$LUMEN_ROOT/docs/art/M1A_ASSET_SPEC.md"
 NOTES="$LUMEN_DIST/RELEASE_NOTES_${TAG}.md"
 ASSETS=(
     "$UF2"
@@ -102,6 +105,9 @@ ASSETS=(
 [[ -f "$GUIDE6" ]] && ASSETS+=("$GUIDE6")
 [[ -f "$GUIDE7" ]] && ASSETS+=("$GUIDE7")
 [[ -f "$GUIDE8" ]] && ASSETS+=("$GUIDE8")
+[[ -f "$GUIDE9" ]] && ASSETS+=("$GUIDE9")
+[[ -f "$GUIDE10" ]] && ASSETS+=("$GUIDE10")
+[[ -f "$GUIDE11" ]] && ASSETS+=("$GUIDE11")
 for a in "${ASSETS[@]}" "$NOTES"; do
     [[ -f "$a" ]] || die "missing $a"
 done
@@ -157,6 +163,7 @@ if command -v gh >/dev/null 2>&1; then
             --repo "$REPO" \
             --title "$TITLE" \
             --notes-file "$NOTES" \
+            --prerelease \
             --verify-tag
     fi
 else
@@ -176,7 +183,7 @@ print(json.dumps({
   "name": sys.argv[3],
   "body": open(sys.argv[4], encoding="utf-8").read(),
   "draft": False,
-  "prerelease": False,
+  "prerelease": True,
 }))' "$TAG" "$TARGET_COMMIT" "$TITLE" "$NOTES")"
 
     resp="$(api -X POST "https://api.github.com/repos/$REPO/releases" -d "$body")"
