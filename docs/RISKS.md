@@ -1186,12 +1186,37 @@ silently become wrong again as elements are added.
 | | Dirty px | Share of panel |
 |---|---|---|
 | Ten characters with shadows | 17,680 | 7.7% |
-| **+ environment, expected** | 24,659 | **10.7%** |
-| **+ environment, worst case** | 63,796 | **27.7%** |
+| **+ environment, expected** | 24,900 | **10.8%** |
+| **+ environment, worst case** | 64,154 | **27.8%** |
 
-`M1A_PLAN.md` §5 costed "25% of the panel per update at 30 FPS" at **3.5 MB/s**
-of flash read, against a W25Q128 in quad mode. **27.7% is not over that; it is
-at it**, and the expected case is comfortably under.
+**An earlier version of this risk compared those coverage figures against the
+plan's 25%-of-panel / 3.5 MB/s costing and concluded the worst case "is not over
+that; it is at it". That was wrong twice**, and the owner required it corrected.
+
+**The quantities were not comparable.** The 3.5 MB/s figure is
+`0.25 × 230,400 × 30 × 2 B` — **background reads only**, at 2 bytes per dirty
+pixel. The real workload reads a background pixel **plus** an overlay or sprite
+source byte over most of the area, while an opaque RGB565 tile reads 2 bytes and
+**no background at all**.
+
+**And the direction was wrong.** Accounted per element:
+
+| | Flash read per update | Rate at 30 FPS |
+|---|---|---|
+| Expected | 70,316 B | **2.11 MB/s** |
+| **Worst case** | 182,402 B | **5.47 MB/s** |
+
+Restated in the 2 B/px convention the costed figure used, the worst case is
+equivalent to **39.6% coverage — 58% above the 3.5 MB/s point**, while the
+expected case is comfortably below it.
+
+**Staging was also omitted.** Each dirty pixel costs 6 B of SRAM traffic — 2 B
+written into the band, 2 B read, 2 B written to the framebuffer — giving
+**4.48 MB/s expected and 11.55 MB/s worst**, on top of the scanout's continuous
+26.6 MB/s: **31.1 and 38.1 MB/s** total. Small against striped SRAM, and **this
+project does not claim a bus headroom figure it has not measured.**
+
+All of these are **calculated, not measured.**
 
 The spike arises when all seven environmental elements change phase in the same
 update. Expected elements changing per update is **≈ 1.1**, so the worst case is
@@ -1200,10 +1225,16 @@ a **6.6× spike** over the typical one.
 | Mitigation | Effect |
 |---|---|
 | Mutually non-commensurate periods, staggered phase offsets | Makes a spike **rare**. Does not bound it |
-| **A per-update area budget** | **Bounds it.** Environmental phase changes have no deadline — refuse the spike and defer the element one update: 33 ms against a 125–530 ms period, imperceptible |
+| **A per-update area budget** | **Bounds it.** Correct character composition and background restoration always come first; environmental regions queue by how overdue they are, with a hard cap on consecutive deferrals so starvation is prevented by guarantee rather than by tendency |
 
-The budget is the recommended answer and is **not implemented**; it is an M1-C
-design. It is recorded now because the manifest must carry per-element period and
+**The owner's direction is to prototype the budget**, not to adopt it on paper.
+
+**And a claim is withdrawn:** an earlier version called a 33 ms deferral
+"imperceptible". That is an expectation, not a result. **Deferral under load is
+systematic rather than random**, so it would bias toward the busiest moments and
+could present as a stutter precisely when most is moving. It is a physical
+question and is asked directly in
+`docs/milestones/M1A_ENVIRONMENT_COMPARISON.md`. It is recorded now because the manifest must carry per-element period and
 area for it to be possible, and retrofitting that means re-delivered manifests.
 
 **This must be measured, not reasoned about.** `docs/art/M1A_ENVIRONMENT_CONTRACT.md`
@@ -1246,3 +1277,44 @@ they mean the reconstruction is baked into eight frames rather than one plate, s
 a mismatch repeats eight times. The compensating check is the moving-footprint
 report: pixels that differ across frames reveal whether the stationary part was
 authored from one fixed plate.
+
+---
+
+## R41 — RGB565 animation overlays are not supported, and the waterwheel needs them
+
+| | |
+|---|---|
+| **Severity** | Medium — it blocks the first environmental pilot until implemented |
+| **Status** | Open. Identified before artwork production, which is why it is cheap |
+
+`tools/asset_import.py` stores every `animation_overlay` **indexed**: the build
+path tests for `background_rgb565` and `occlusion_mask` and everything else falls
+through to `quantise_palette()`. **Raw RGB565 overlays are not supported at
+all.**
+
+That matters because of a measurement, not a preference. The owner requires
+stationary scenery inside the waterwheel tile to remain **pixel-identical to the
+original background**, and the owner-supplied crop `[76,184,86,90]` of the
+approved Candidate B background contains:
+
+| | |
+|---|---|
+| Distinct RGB888 colours | **7,260** |
+| **Distinct RGB565 colours** | **2,369** |
+| Indexed 8bpp ceiling | **256** |
+
+> **Pixel-identity and an indexed representation are mutually exclusive here.**
+> 2,369 colours cannot fit 256 palette entries without quantisation, and any
+> quantisation changes pixels. The importer refuses to quantise, so an indexed
+> wheel tile would **fail the build** rather than degrade quietly — which is the
+> right failure, but it means RGB565 is required, not merely preferable.
+
+| | |
+|---|---|
+| Cost of RGB565 for the wheel | 123,840 B against 61,920 B indexed — **+0.37% of flash** |
+| Scope | **Opaque tiles containing approved background pixels only.** Water masks stay indexed: a masked overlay paints only moving pixels, so there is no stationary scenery inside it to preserve |
+
+**Mitigation:** implement RGB565 overlays before the waterwheel pilot. It is a
+third branch in one `if` chain in the build path, plus the `AssetFormat` the
+engine already has — `AssetImage` supports `kRgb565` today because the
+backgrounds use it.

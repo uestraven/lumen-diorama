@@ -8,6 +8,11 @@ Allow about **40 minutes**, most of it looking rather than typing.
 > artwork exists and the changes in `docs/art/M1A_ENVIRONMENT_CONTRACT.md` §10
 > are implemented. It is written now so the artwork is authored against a known
 > comparison, as the static comparison was.
+>
+> **The first run covers the waterwheel alone.** Owner's direction: E01 is the
+> first environmental pilot and E02–E05 are not commissioned. §2 is written for
+> all five because the procedure outlives the first run; **for the wheel-only
+> pilot, run §1, §2's E01 row, §4, §5 and §6 and skip the rest.**
 
 ---
 
@@ -85,7 +90,7 @@ env e01          waterwheel
 
 | Element | Command | Look for |
 |---|---|---|
-| **E01** waterwheel | `env e01` | Rotation closes seamlessly — no jump as it comes round. Nothing beside the wheel moves |
+| **E01** waterwheel | `env e01` | Rotation closes seamlessly — no jump as it comes round. **Nothing beside the wheel moves**, and the foreground stone wall still occludes it correctly. **The first pilot** |
 | **E02** waterfall | `env e02` | Falls convincingly. **Rock and stonework beside it perfectly still** |
 | **E03** river | `env e03` | Drifts, does not pulse. **Banks and reeds perfectly still** |
 | **E04** chimney smoke | `env e04` | Rises and dissipates. Does not visibly restart. Does not clip at the top |
@@ -123,6 +128,23 @@ Look for **three minutes**, then again from across the room.
 | Does anything look mechanical or obviously looped? | |
 | Would you be happy glancing at this for a year? | |
 | Is anything moving that should be still? | |
+
+### If a per-update rendering budget is in the build
+
+Environmental phase changes may be **deferred by one update** when several want
+to change at once. **Whether that is visible is not established** — it is not
+claimed to be imperceptible, and deferral under load is systematic rather than
+random, so it would bias toward the busiest moments.
+
+| Question | Your answer |
+|---|---|
+| With everything moving, does any element **stutter or hesitate**? | |
+| Does it happen more when more is moving? | |
+| `env status` → `deferrals` and `max consecutive deferrals` | |
+| Is the worst deferral count bounded, or climbing? | |
+
+> Starvation prevention means **no element may be deferred indefinitely.** A
+> climbing maximum is a defect, not a tuning question.
 
 | Question | Your answer |
 |---|---|

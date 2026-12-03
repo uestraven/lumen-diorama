@@ -9,8 +9,23 @@ agreed before artwork production begins.
 > 2026-12-03.
 
 **Specification only. Nothing here is implemented.** §10 lists exactly what
-would have to change, with signatures. §4 identifies three architectural
+would have to change, with signatures. §4 identifies four architectural
 conflicts that must be settled **before** artwork is produced.
+
+> **APPROVED by the owner, 2026-12-03, subject to clarifications**, all
+> incorporated below. Three of them changed figures or conclusions in this
+> document and are flagged where they land:
+>
+> | Clarification | Where |
+> |---|---|
+> | The waterwheel region is **`[76, 184, 86, 90]`**, 7,740 px, hub ≈ `[105, 230]` | §3a — **all budgets recalculated** |
+> | The validator must check against an **explicit permitted-change mask**, not merely diff phases | §4b, §10 — **my phase-diff proposal was insufficient** |
+> | **My 27.7%-against-25% comparison was wrong** | §7a — corrected, and the worst case is **above** the costed figure, not on it |
+> | Evaluate **indexed and RGB565** for the wheel | §4b — measured: indexed cannot preserve pixel-identity here |
+> | Waterfall/wheel **composition ordering**; the foreground wall must occlude | §4c — they **overlap by 42% of the tile** |
+> | Masked overlays approved; **art agent supplies authoritative masks** | §3, §4a |
+> | **Begin with the waterwheel alone**; do not commission everything at once | §13 |
+> | **Do not claim a deferred update is imperceptible** without physical testing | §7b — claim withdrawn |
 
 ---
 
@@ -54,6 +69,35 @@ asset names to be **lowercase alphanumeric with underscores** and rejects
 anything else — `E01` fails validation today. The owner's IDs are retained as
 **documentation labels**, which is what they are useful for; the manifest uses
 the project names.
+
+### Identifiers confirmed against the implementation
+
+**The owner asks for confirmation that `env_waterwheel` and `env_waterfall` are
+accepted. They are.** The rule in `tools/asset_import.py` is
+
+```python
+_require(name.replace("_", "").isalnum() and name.islower(),
+         f"manifest: asset name {name!r} must be lowercase "
+         f"alphanumeric with underscores")
+```
+
+Exercised against every name this contract uses:
+
+| Name | Result |
+|---|---|
+| `env_waterwheel` | **ACCEPTED** |
+| `env_waterfall` | **ACCEPTED** |
+| `env_river_upstream` | **ACCEPTED** |
+| `env_river_downstream` | **ACCEPTED** |
+| `env_smoke_cottage` | **ACCEPTED** |
+| `env_vegetation_left_tree` | **ACCEPTED** |
+| `E01` | REJECTED — `islower()` is false |
+| `env-waterwheel` | REJECTED — a hyphen is not alphanumeric |
+
+One edge the rule has that is worth knowing: **a purely numeric name is
+rejected**, because `"0001".islower()` is `False` when there are no cased
+characters. So `env_1` is fine and `0001` is not. Harmless here, and noted so it
+is not discovered by accident.
 
 **Why one new region kind.** The existing kinds — `water`, `smoke`, `walkable`,
 `occlusion` — are **validation classes**, not identity labels: `water` gets a
@@ -123,13 +167,30 @@ upstream_pool [45,270,140,102] - water pixels per row
 
 | Element | Rectangle | Basis |
 |---|---|---|
+| **E01** waterwheel | **`[76, 184, 86, 90]` = 7,740 px** | **Supplied by the owner**, 2026-12-03, from independent inspection of the original background. Hub ≈ `[105, 230]`. **Provisional artistic bounds** |
 | **E04** chimney smoke | `[299, 8, 24, 40]` = 960 px | Art agent's preliminary estimate. 40 physical rows of clearance = 20 logical, **exactly at the minimum** |
-| **E01** waterwheel | **NOT SUPPLIED** | A wheel cannot be found by colour. **The art agent must supply it.** Estimated at 64 × 64 for budgeting, flagged as an estimate everywhere it appears |
 | **E05** vegetation | **NOT SUPPLIED** | "Selected" vegetation is an artistic choice. Estimated at 2 × 48 × 48 |
+
+### 3a. The supplied waterwheel region, examined
+
+Top-left origin, half-open bounds, so the tile spans **x 76…161, y 184…273**.
+`86 × 90 = 7,740` — which matches the owner's stated tile area exactly.
+
+**Still to be confirmed by the art agent**, per the owner: the complete moving
+footprint and the stationary foreground coverage. Two observations from
+inspecting the geometry, offered as questions rather than corrections:
+
+| Observation | |
+|---|---|
+| **The hub is not centred in the rectangle** | Hub `[105, 230]` sits **29 px from the left edge and 57 px from the right** — a 2:1 asymmetry — while vertically it is near-centred at 46 above and 44 below. If the wheel is circular with a radius of about 29, the rectangle extends roughly 28 px further right than the wheel itself |
+| A likely explanation | The rectangle includes the sluice or falling water to the wheel's right, which is consistent with §4c's finding that the declared waterfall lies almost entirely inside it. **If so the rectangle is correct and the wheel is simply off-centre within it** — worth confirming rather than assuming, because the moving footprint and the tile are not the same thing |
+
+**The 7,740 px figure is used for every budget below**, replacing the earlier
+64 × 64 estimate — an increase of **1.89×**.
 
 ---
 
-## 4. Three architectural conflicts, identified before production
+## 4. Four architectural conflicts, identified before production
 
 ### 4a. Rectangular water regions are wrong here — **measured, not assumed**
 
@@ -183,38 +244,161 @@ The problem is specific to the wheel and does not arise for water:
 > away from a pixel, there is nothing to restore — the background holds a spoke
 > there.
 
-| Option | What is delivered | Flash (64 × 64, 8 frames) | Verdict |
-|---|---|---|---|
-| **A — clean plate + masked wheel** | One opaque 64 × 64 plate of the scene *without* the wheel, plus 8 masked wheel frames | 4,096 + 8 × 4,096 = **36,864 B** | Correct. **Two assets, and a background reconstruction** |
-| **B — opaque complete tiles** | 8 opaque 64 × 64 frames, each containing the wheel **and** the scene behind it | 8 × 4,096 = **32,768 B** | **Recommended.** One asset, no reconstruction of a separate plate, no restore problem to get wrong |
-
-**Option B is simpler, smaller, and removes a failure mode.** There is no
+**Complete opaque animation tiles are approved in principle.** There is no
 "restore the background" step at all: the region is overwritten completely every
 phase, so no previous state can leak.
 
-**It appears to contradict §4a, and does not.** §4a's flicker risk is *differences*
-between phases in parts that should be still. If the stationary parts of the
-wheel tile are **byte-identical in all eight frames**, redrawing them is
-invisible. The requirement is therefore checkable, and should be checked:
+#### Indexed or RGB565 — measured, and the answer is forced
 
-> **Specified validator:** for an opaque multi-frame overlay, compare all frames
-> and report the **bounding box of pixels that differ**. That box is the real
-> moving footprint. If it is much larger than the declared moving element — if
-> stonework or water outside the wheel differs between frames — the frames were
-> not authored from one fixed plate, and that is a flicker waiting to happen.
+The owner asks for both to be evaluated. **The requirement that stationary
+scenery remain pixel-identical to the original background decides it**, and the
+measurement is unambiguous:
 
-**Either way, a limited background reconstruction is required**, and the owner's
+| | |
+|---|---|
+| Distinct **RGB888** colours in the crop `[76,184,86,90]` of the approved background | **7,260** |
+| Distinct **RGB565** colours after conversion | **2,369** |
+| Indexed 8bpp ceiling | **256** |
+
+> **An exact palette is impossible.** 2,369 colours cannot be represented in 256
+> palette entries without quantisation, and **any quantisation changes pixels** —
+> which is precisely what "pixel-identical to the original background" forbids.
+> The importer refuses to quantise, so an indexed wheel tile would **fail the
+> build**, not degrade quietly.
+
+| Representation | Flash, 8 frames | Pixel-identity | Importer support |
+|---|---|---|---|
+| **RGB565** | **123,840 B** | **Exact** | **NOT SUPPORTED for overlays today** — §10 |
+| Indexed 8bpp | 61,920 B + palette | **Impossible here** (2,369 > 256) | Supported |
+
+**Recommendation: RGB565, and it is not a close call.** It costs 61,920 B more —
+**0.37% of flash** — and it is the only representation in which the stationary
+scenery can be what the owner requires it to be.
+
+**One importer finding:** `animation_overlay` assets currently fall through to
+`quantise_palette()` and are **always** stored indexed. **Raw RGB565 overlays are
+not supported at all.** That is a real gap, identified before artwork production,
+and it is §10 change 2d.
+
+> This does not generalise to every element. **Water masks should stay indexed**:
+> a masked overlay paints only moving pixels, so there is no stationary scenery
+> inside it to preserve, and a few dozen water colours fit a palette comfortably.
+> RGB565 is specifically for **opaque tiles that contain approved background
+> pixels.**
+
+#### The validator must check a permitted-change mask, not diff phases
+
+**The owner is right that my earlier proposal was insufficient**, and the reason
+is worth stating because it is the kind of gap that looks closed:
+
+> **Diffing animation phases against each other cannot detect a region that is
+> wrong in the same way in every frame.** If all eight tiles render the stonework
+> two shades darker than the background, every phase agrees with every other
+> phase, the diff is empty, and the error is invisible to the check — while being
+> plainly visible on the panel as a rectangle of slightly wrong stone that never
+> moves.
+
+**The correct check compares each frame against the background**, bounded by an
+explicit mask:
+
+| Input | |
+|---|---|
+| The approved background | Already in the same manifest |
+| The tile's `origin` and dimensions | Already declared |
+| **`permitted_change_mask`** — a 1-bit PNG, tile-sized, white where pixels may differ | **New. Supplied by the art agent** |
+
+| Check | Severity |
+|---|---|
+| For every frame, every pixel **outside** the mask is **byte-identical** to the background at that position | **ERROR**, reporting the first offending coordinate |
+| Pixels **inside** the mask that never differ from the background in any frame | **Note** — the mask is larger than the real moving footprint |
+| The mask's bounding box versus the declared rectangle | **Note** — reported so the two can be reconciled |
+
+**This subsumes the phase diff and is strictly stronger.** It also gives the art
+agent something useful: the mask *is* the "complete moving footprint" the owner
+asks them to confirm, expressed as data rather than as prose.
+
+**The same check applies to masked overlays** (§3): a masked overlay's non-key
+pixels must lie inside its permitted-change mask. One validator, both cases.
+
+---
+
+### 4c. The waterfall and the wheel overlap — composition order and the wall
+
+**Measured, from the declared rectangles:**
+
+| | |
+|---|---|
+| Wheel tile | `[76, 184, 86, 90]` = 7,740 px |
+| Declared waterfall `mill_cascade` | `[98, 221, 62, 65]` = 4,030 px |
+| **Overlap** | **`[98, 221, 62, 53]` = 3,286 px** |
+| As a share of the wheel tile | **42%** |
+| As a share of the cascade rectangle | **82%** |
+| Union, if their dirty rects merge | `[76, 184, 86, 102]` = 8,772 px |
+
+**The declared waterfall lies almost entirely inside the wheel tile.** That is
+not a mistake in either rectangle — it is what a waterwheel *is*: water falling
+onto a wheel. But it creates a genuine conflict with an opaque tile:
+
+> **An opaque wheel tile drawn after the waterfall erases the waterfall inside
+> the overlap. Drawn before it, the waterfall paints over the wheel's spokes.**
+> Neither is right, because in the overlap the two elements are not layered —
+> they are the same piece of moving machinery.
+
+#### Two resolutions
+
+| | A — keep separate, with disjoint masks | B — **merge into one element** |
+|---|---|---|
+| Structure | Wheel tile is transparent wherever the waterfall owns pixels; explicit composition order | One asset: the wheel **and the water on it**, 8 frames, one period |
+| Ordering | Must be declared and correct: background → waterfall → wheel → foreground wall | **No ordering question exists** |
+| Dirty cost | Rects merge anyway (82% overlap), so a change in either recomposes the **8,772 px union** | **7,740 px**, once per wheel phase |
+| Independence | **Illusory.** Periods 125 ms and 150 ms both recompose the union, ≈ 0.49 times per update | Genuine |
+| Physical truth | The water drives the wheel; their motion is **not independent** | Matches |
+| Verdict | Workable, more moving parts | **Recommended** |
+
+**Option B is recommended on physical grounds first and cost second.** A wheel
+and the water striking it move together at the same rate; animating them as
+independent elements with unrelated periods would look wrong even if it rendered
+correctly. Merging also removes an ordering requirement rather than satisfying
+it.
+
+Under option B, **`env_waterfall` becomes the cascade *below and beside* the
+wheel** — the 744 px of the declared rectangle outside the tile, or better, a
+tighter rectangle the art agent declares for the part of the fall that is
+genuinely separate from the wheel.
+
+**This is the art agent's call**, because it changes what is authored: one
+8-frame tile containing moving water, or an 8-frame wheel plus a separately
+masked fall. The owner's requirement for correct composition ordering is
+satisfied either way — by declaration under A, by construction under B.
+
+#### The foreground stone wall
+
+**Requirement: the foreground stone wall must remain stationary and correctly
+occlude the wheel.**
+
+| Approach | |
+|---|---|
+| **Recommended: the wall is inside the tile**, drawn as part of every frame | Occlusion is then **automatic and exact** — the wall's pixels are simply what the tile contains in front of the wheel. And because the wall is stationary scenery, it sits **outside the permitted-change mask**, so the validator proves byte-for-byte that it never moves |
+| Alternative: an occlusion mask composed after the tile | Works, and needs a second asset plus an extra composition step for no benefit here |
+
+**The wall is the clearest case for the permitted-change mask earning its keep.**
+"Stationary and correctly occluding" becomes a checkable property rather than a
+hope: wall pixels outside the mask, identical to the background in all eight
+frames, **or the build fails.**
+
+**A limited background reconstruction is required either way**, and the owner's
 constraint bounds it: *reconstruction limited to regions necessary for
-independent environmental animation.* For option B the reconstruction is
-implicit — the art agent must paint the scene behind the wheel in order to draw
-eight frames of it — and it stays inside the wheel's own rectangle. **The
-environment is not regenerated.**
+independent environmental animation.* The art agent must paint the scene behind
+the wheel in order to draw eight frames of it, and that work stays inside the
+wheel's own rectangle. **The environment is not regenerated**, and the
+permitted-change mask is what proves it: every pixel outside the mask is the
+original background, unaltered.
 
 **The same question applies to any element that occludes scenery**: moving
 vegetation in front of a fence, a waterfall in front of rock. Water on open water
 does not have the problem, because water is its own background.
 
-### 4c. Dirty-region capacity overflows — **a hard conflict**
+### 4d. Dirty-region capacity overflows — **a hard conflict**
 
 | | |
 |---|---|
@@ -333,8 +517,8 @@ part of the background or the mask, so no new machinery is needed.
 
 | Metric | Value |
 |---|---|
-| Expected environment dirty area **per update** | **6,979 px — 3.0% of the panel** |
-| **Worst case: all seven change in the same update** | **46,116 px — 20.0% of the panel** |
+| Expected environment dirty area **per update** | **7,220 px — 3.1% of the panel** |
+| **Worst case: all elements change in the same update** | **46,474 px — 20.2% of the panel** |
 | Expected elements changing per update | **≈ 1.1** |
 
 So the typical update recomposes about one environmental element, and the worst
@@ -345,29 +529,109 @@ case recomposes all seven — a **6.6× spike**.
 | | Dirty px | Share of panel |
 |---|---|---|
 | Ten characters with shadows | 17,680 | 7.7% |
-| **+ environment, expected** | **24,659** | **10.7%** |
-| **+ environment, worst case** | **63,796** | **27.7%** |
+| **+ environment, expected** | **24,900** | **10.8%** |
+| **+ environment, worst case** | **64,154** | **27.8%** |
 
-**27.7% sits right on the boundary** of the 25%-of-panel case the M1-A plan
-costed at 3.5 MB/s of flash read. It is not over the limit; it is at it, and it
-is the first figure in this project where a worst case and a documented limit
-coincide. **It must be measured, not reasoned about** — §11.
+Recalculated with the supplied 7,740 px wheel tile and the merged wheel/waterfall
+region of §4c.
 
-### The recommended fix: a per-update area budget
+### 7a. Correcting the 27.7%-against-25% comparison
 
-> **Environmental phase changes have no deadline.** A water ripple arriving
-> 33 ms late is imperceptible. A character arriving late is also fine — *latency
-> does not matter; stability over weeks does.* So the worst case can simply be
-> **refused**.
+**The owner asks for this comparison to be corrected. It was wrong twice.**
+
+An earlier revision said the 27.7% worst case "sits right on the boundary" of the
+25%-of-panel case `M1A_PLAN.md` §5 costed at 3.5 MB/s, and that it was "not over
+the limit; at it". Both halves are wrong.
+
+**Error 1 — the quantities are not comparable.** The 3.5 MB/s figure was derived
+as *coverage × 2 bytes per pixel*, assuming **background reads only**, raw
+RGB565:
+
+```
+0.25 × 230,400 px × 30 /s × 2 B = 3.46 MB/s
+```
+
+The real workload does not read 2 bytes per dirty pixel. It reads **a background
+pixel plus an overlay or sprite source pixel** over most of the area, and an
+opaque RGB565 tile reads 2 bytes while reading **no background at all**. So a
+coverage percentage compared against that figure compares two different things.
+
+**Error 2 — the direction.** Accounted properly, per element:
+
+| Element | Dirty px | Flash B per px | Why |
+|---|---|---|---|
+| Wheel tile, opaque RGB565 | 7,740 | **2** | The tile replaces the background; **no background read** |
+| Masked overlays — waterfall, river, smoke, vegetation | 38,734 | **3** | 2 (background restore) + 1 (indexed source) |
+| Ten characters | 17,680 dirty, 15,360 sprite | **2 + 1 over the sprite** | Background restore plus indexed sprite source |
+
+| | Flash read per update | **Rate at 30 FPS** |
+|---|---|---|
+| **Expected** | 70,316 B | **2.11 MB/s** |
+| **Worst case** | 182,402 B | **5.47 MB/s** |
+
+**Restated in the same 2 B/px convention the 25% figure used**, so the two are
+finally comparable:
 
 | | |
 |---|---|
-| Mechanism | Characters compose first. Environmental regions queue, ordered by how **overdue** their phase change is, and are admitted until a per-update **area budget** is exhausted. The rest wait one update |
-| Effect | Converts an unbounded 7-element spike into a **bounded** per-update cost |
-| Cost of deferral | Up to one update — **33 ms** — on an element whose period is 125–530 ms. Invisible |
-| Why ordering by overdue-ness | Prevents starvation: a large slow region cannot be perpetually outbid by small fast ones |
+| The costed figure | 25% coverage → 3.46 MB/s |
+| **This worst case** | **5.47 MB/s → equivalent to 39.6% coverage** |
 
-**Proposed, not decided.** It is an M1-C design, recorded here because **the
+> **So the worst case exceeds the previously costed workload by 58%, rather than
+> sitting on it.** The expected case, at 2.11 MB/s, is comfortably *below* it —
+> which is the more useful half of the correction, and was obscured by comparing
+> the wrong quantities.
+
+**What this does and does not mean.** 5.47 MB/s is still well under a W25Q128's
+quad-mode capability, and the architecture's saving grace is unchanged: **the
+scanout DMA reads SRAM, never flash**, so a slow flash read costs frame rate,
+not stability. But the figure is **calculated, not measured**, XIP cache
+behaviour under strided reads remains unmeasured (risk R18), and a worst case
+58% above the last costed point is exactly what the per-update budget exists to
+bound.
+
+### Staging and SRAM traffic — the cost the earlier figures omitted
+
+The owner asks for staging costs to be included. Per dirty pixel the renderer
+writes 2 B into the staging band, then `blit_region` reads 2 B and writes 2 B
+into the framebuffer: **6 B of SRAM traffic per dirty pixel.**
+
+| | SRAM traffic | Plus the continuous scanout | Total |
+|---|---|---|---|
+| **Expected** | 4.48 MB/s | 26.6 MB/s | **31.1 MB/s** |
+| **Worst case** | 11.55 MB/s | 26.6 MB/s | **38.1 MB/s** |
+
+**Calculated, not measured**, and stated because the scanout is the thing that
+must not starve — the same contention question R28 raises for microSD, here from
+the renderer's own side. It is a small fraction of the striped SRAM's aggregate
+bandwidth, but **this project does not claim a bus headroom figure it has not
+measured.**
+
+**All of it must be measured, not reasoned about** — §11.
+
+### The recommended fix: a per-update area budget
+
+> **Environmental phase changes have no deadline.** A water ripple can arrive one
+> update late, and the project's own standard is that *latency does not matter;
+> stability over weeks does.* So the worst case can simply be **refused**.
+
+**Claim withdrawn, per the owner: a deferred update is not asserted to be
+visually imperceptible.** An earlier revision called 33 ms of deferral
+"invisible". That is an expectation, not a result — and deferral under load is
+**systematic rather than random**, so it would bias toward the busiest moments
+and could show as a stutter precisely when most is moving. **It is a physical
+question**, and `M1A_ENVIRONMENT_COMPARISON.md` asks it directly rather than
+assuming the answer.
+
+| | |
+|---|---|
+| Mechanism | **Correct character composition and background restoration come first, always** — the owner's priority. Environmental regions then queue, ordered by how **overdue** their phase change is, and are admitted until a per-update **area budget** is exhausted. The rest wait one update |
+| Effect | Converts an unbounded spike into a **bounded** per-update cost |
+| Cost of deferral | Up to one update — **33 ms** — on an element whose period is 125–530 ms. **Visual effect unestablished** |
+| **Starvation prevention** | Ordering by overdue-ness is the mechanism, and the owner requires it to be a **guarantee rather than a tendency**: a hard cap, so no element is deferred more than *k* consecutive updates and is admitted regardless of budget beyond that. That makes the bound explicit and testable |
+| **Prototype first** | **Owner's direction: prototype the budget**, with bounded deferral and starvation prevention, rather than adopting it on paper |
+
+**Proposed and to be prototyped, not adopted.** It is an M1-C design, recorded here because **the
 manifest must carry enough information for it** — per-element period and
 area — and retrofitting that would mean re-delivered manifests.
 
@@ -383,21 +647,29 @@ not bound it. **A budget bounds it.**
 
 ### Flash — candidate B, indexed 8bpp
 
-| Element | Bbox px | Frames | Flash | Basis |
-|---|---|---|---|---|
-| E01 waterwheel | 4,096 | 8 | 32,768 B | **ESTIMATE** — rectangle not supplied |
-| E02 waterfall | 4,030 | 4 | 16,120 B | **Measured** bbox |
-| E03a river upstream | 14,280 | 4 | 57,120 B | **Measured** bbox |
-| E03b river downstream | 18,142 | 4 | 72,568 B | **Measured** bbox |
-| E04 chimney smoke | 960 | 6 | 5,760 B | **Measured** bbox |
-| E05 vegetation ×2 | 2,304 each | 4 | 18,432 B | **ESTIMATE** |
-| **TOTAL** | | | **202,768 B** | **1.21% of 16 MB** |
+Recalculated with the supplied wheel rectangle, the merge of §4c and the RGB565
+wheel representation of §4b.
+
+| Element | Bbox px | Frames | B/px | Flash | Basis |
+|---|---|---|---|---|---|
+| **E01 wheel + its water**, opaque **RGB565** | **7,740** | 8 | 2 | **123,840 B** | **Owner-supplied** rectangle |
+| E02 waterfall remnant, masked indexed | 744 | 4 | 1 | 2,976 B | §4c: the cascade outside the tile |
+| E03a river upstream, masked indexed | 14,280 | 4 | 1 | 57,120 B | **Measured** bbox |
+| E03b river downstream, masked indexed | 18,142 | 4 | 1 | 72,568 B | **Measured** bbox |
+| E04 chimney smoke, masked indexed | 960 | 6 | 1 | 5,760 B | Art agent's estimate |
+| E05 vegetation ×2, masked indexed | 2,304 each | 4 | 1 | 18,432 B | **ESTIMATE** |
+| **TOTAL** | | | | **280,696 B** | **1.67% of 16 MB** |
 
 | Flash budget | Bytes | Share |
 |---|---|---|
 | Firmware + three backgrounds today | 1,102,396 | 6.57% |
 | + Candidate B Traveler atlas | 1,157,756 | 6.90% |
-| **+ Candidate B environment** | **1,360,524** | **8.11%** |
+| **+ Candidate B environment** | **1,438,452** | **8.57%** |
+
+**+77,928 B against the earlier estimate**, from two causes: the wheel tile is
+**1.89× larger** than the 64 × 64 placeholder, and RGB565 doubles its per-pixel
+cost. Both are consequences of real data replacing estimates, and together they
+are **0.46% of flash.**
 
 **Flash is not a constraint.** All three candidates' environments would be
 roughly 600 KB — under 4%. **Do not compromise the art for flash**, and in
@@ -413,7 +685,7 @@ saves flash too** — `[20, 159, 196, 243]` at 27.2% fill is 47,628 px of which
 | | Bytes |
 |---|---|
 | Environmental assets in SRAM | **0** — flash-resident, read in place |
-| `DirtyList` 24 → 40 regions | **+256** |
+| `DirtyList` 24 → 40 regions | **+256** — **approved by the owner** for implementation and validation |
 | Staging band | **11,520, unchanged** |
 | Second framebuffer | **none** |
 | **Uncommitted SRAM after the change** | **19,596 B**, reserve intact |
@@ -471,7 +743,8 @@ regenerated.**
 | **a** | New region kind **`animated`** — named, on-canvas, no further checks |
 | **b** | Per-element timing: `period_ms` per overlay, validated positive and sane |
 | **c** | **Reject unknown manifest keys** (risk R35). Currently a timing field would be **silently dropped** |
-| **d** | **Moving-footprint report** for opaque multi-frame overlays: the bounding box of pixels that differ across frames (§4b) |
+| **d** | **`permitted_change_mask`** support, and the check that matters: for every frame, every pixel **outside** the mask must be **byte-identical to the background**. An **error**, not a note. This replaces the phase-diff proposal, which could not detect a region wrong in the same way in every frame (§4b) |
+| **d2** | Notes alongside it: mask pixels that never change in any frame; the mask's bounding box against the declared rectangle |
 | **e** | **Loop-seam note**: last→first frame difference against the typical consecutive-frame difference (§5) |
 | **f** | **Mask fill ratio** reported per masked overlay, so a loose rectangle is visible as a number before it is visible as compose time |
 
@@ -481,6 +754,7 @@ regenerated.**
 |---|---|
 | **a** | `transparent_index` on `AssetImage` — already required by the character contract, and required here for every masked overlay |
 | **b** | Overlay drawing with a source frame rect — the same `draw_asset_frame()` the character contract specifies. **One function serves both** |
+| **d** | **RGB565 animation overlays.** `animation_overlay` assets currently fall through to `quantise_palette()` and are **always stored indexed**; raw RGB565 overlays are **not supported at all**. Required for the wheel tile, since §4b shows indexed cannot preserve pixel-identity there |
 | **c** | `kMaxDirtyRegions` 24 → **40** (+256 B), and extend the no-overflow test to the combined workload |
 
 ### Change 3 — renderer (moderate, M1-C)
@@ -517,7 +791,9 @@ path, or any accepted M0 functionality.**
 | Application rate, ten characters + full environment | **≥ 30 FPS sustained** (provisional target maintained) |
 | Worst-case update | report; compare against 33,333 µs |
 | **Worst exposed framebuffer write** | **inside 986 µs** — the baseline is 668 µs |
-| Dirty area per update, mean and worst | against the predicted 10.7% / 27.7% |
+| Dirty area per update, mean and worst | against the predicted **10.8% / 27.8%** |
+| **Flash read rate, mean and worst** | against the predicted **2.11 / 5.47 MB/s** — §7a, and the first thing to check, since the worst case is 58% above the last costed point |
+| Deferrals, and **maximum consecutive deferrals per element** | must be **bounded**. A climbing maximum is a starvation defect |
 | Regions merged per update | against 40 |
 | **DMA errors** | **0** |
 | **Stall recoveries** | **0** |
@@ -601,8 +877,9 @@ path, or any accepted M0 functionality.**
 
 | # | |
 |---|---|
-| 1 | **Where is the waterwheel?** Its rectangle is the one piece of region data that cannot be measured from the background. Everything in §8 depends on an estimate until it arrives |
-| 2 | **Which vegetation?** "Selected" is an artistic choice. Two or three small places, or more? |
+| 1 | **Confirm the wheel's complete moving footprint and its stationary foreground coverage**, as a `permitted_change_mask`. The owner has supplied the rectangle `[76,184,86,90]` and a hub at `[105,230]`; the mask is what turns that into a checkable contract. **Note the hub sits 29 px from the left edge and 57 from the right** — if that is not intentional, the rectangle or the hub needs revising (§3a) |
+| 2 | **One element or two?** §4c: the declared waterfall lies **82% inside** the wheel tile. Recommended is one merged element — wheel plus the water on it, 8 frames, one period — with `env_waterfall` becoming only the fall below and beside. Your call, because it changes what you author |
+| 3 | **Which vegetation?** "Selected" is an artistic choice. Two or three small places, or more? **Not yet — see §13**|
 | 3 | Can each water mask be **tight**? `mill_cascade` is 20.1% water as a rectangle — can it be two or three? |
 | 4 | Does any element **occlude** scenery that must be reconstructed, besides the wheel? |
 | 5 | Are the §5 frame counts and periods right for the look you want? **They are proposals** — do not treat them as fixed |
@@ -612,9 +889,39 @@ path, or any accepted M0 functionality.**
 
 ## 13. Status and scope
 
+### Production sequence — the waterwheel alone, first
+
+**Owner's direction: begin with Candidate B's waterwheel as the first
+environmental animation pilot, and do not commission all environmental assets
+simultaneously.**
+
+| Step | |
+|---|---|
+| **1** | **E01 waterwheel only.** Candidate B. The mask, the eight RGB565 tiles, and nothing else |
+| 2 | Importer and renderer changes it needs: RGB565 overlays, `permitted_change_mask`, `animated` region kind, `kMaxDirtyRegions` 40, unknown-key rejection |
+| 3 | Physical pilot: one element on one background. `M1A_ENVIRONMENT_COMPARISON.md` §2 |
+| 4 | **Only then** commission E02–E05, informed by what the wheel taught |
+| 5 | Prototype the per-update budget once there is more than one element to schedule |
+
+**Why one element first is the right call, beyond caution.** The wheel is the
+*hardest* of the five and the only one that exercises every new mechanism at
+once: an opaque tile, a background reconstruction, RGB565 overlay support, a
+permitted-change mask, foreground occlusion, and an overlap with another element.
+If it works, the other four are simpler cases of machinery already proven. If it
+does not, nothing has been commissioned on a wrong assumption.
+
+**It also keeps the budget honest.** The wheel alone is **123,840 B of flash,
+7,740 px of dirty area and one region** — comfortably inside every limit, with no
+scheduling question at all. The capacity findings of §4c and §7 only bite with
+several elements, so they can be settled with real measurements from the wheel
+before the rest exist.
+
 | | |
 |---|---|
 | Environmental animation | **Reprioritised ahead of further character animation production** |
+| Architecture | **APPROVED** by the owner, 2026-12-03, subject to the clarifications incorporated here |
+| **First pilot** | **E01 waterwheel, Candidate B, alone** |
+| E02–E05 | **Not commissioned** |
 | This contract | **Specification only.** Nothing implemented |
 | Three architectural conflicts | **Identified before production** — §4 |
 | Asset IDs E01–E05 | **Reconciled** with project naming — §2 |

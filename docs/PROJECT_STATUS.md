@@ -218,8 +218,12 @@ physical results: `M1A_PHYSICAL_VALIDATION.md`.
 | **Artistic selection** | **The owner's.** Preliminary preference is Candidate B; the final selection is **pending** |
 | Production sprite sheets | Not commissioned. The contract is agreed; the art is not drawn. **Paused**, not cancelled |
 | **Environmental animation** | **Contract COMPLETE** — `docs/art/M1A_ENVIRONMENT_CONTRACT.md`. E01 waterwheel, E02 waterfall, E03 river, E04 smoke, E05 vegetation. Ambient wildlife deferred. **Artwork production is the next step** |
-| Environment budget | **202,768 B flash (1.21%)**, total 8.11% with the Traveler. **Zero SRAM** for assets, **+256 B** for a larger dirty list |
-| Three conflicts found before production | **56.5% of the declared water rectangles is stationary scenery** (measured on the approved background) → masked overlays; **the waterwheel has no background behind it** → opaque complete tiles; **dirty-region capacity 27 against 24** → raise to 40. Risks R38–R40 |
+| Environmental architecture | **APPROVED** by the owner, 2026-12-03, subject to clarifications. **First pilot: E01 waterwheel alone, Candidate B.** E02-E05 not commissioned |
+| Waterwheel region | **`[76,184,86,90]`, 7,740 px, hub ~`[105,230]`** - owner-supplied, provisional artistic bounds |
+| Wheel representation | **RGB565 forced**: the crop has **2,369 distinct RGB565 colours** against an indexed ceiling of 256, so pixel-identity and an indexed tile are mutually exclusive. RGB565 overlays are **not supported by the importer today** |
+| Environment budget | **280,696 B flash (1.67%)**, total **8.57%** with the Traveler. **Zero SRAM** for assets, **+256 B** for a larger dirty list |
+| Four conflicts found before production | **56.5% of declared water rects is stationary scenery** -> masked overlays; **no background behind the wheel** -> opaque RGB565 tiles; **the waterfall lies 82% inside the wheel tile** -> merge them; **dirty capacity 27 against 24** -> raise to 40. Risks R38-R41 |
+| Bandwidth, corrected | Expected **2.11 MB/s**, worst **5.47 MB/s** - which is **58% above** the previously costed 3.5 MB/s, not on it. An earlier comparison of coverage against bandwidth was wrong and is corrected |
 | Environmental comparison procedure | **Written** — `docs/milestones/M1A_ENVIRONMENT_COMPARISON.md` |
 | Three specified code changes | `draw_asset_frame()`, a transparent index on `AssetImage`, and a timing field in the importer. **Identified and specified, not written** |
 | Final animated comparison | **Not done** - no animation assets exist |

@@ -256,6 +256,10 @@ alternatives rejected. The existing ones:
 | **Environmental animation is reprioritised ahead of further character animation production** - the environment must feel alive without inhabitants | `docs/art/M1A_ENVIRONMENT_CONTRACT.md` |
 | **Water animates as a MASKED overlay, never an opaque rectangle** - 56.5% of the declared water rects is stationary scenery, measured | `M1A_ENVIRONMENT_CONTRACT.md` §4a |
 | **The waterwheel ships as opaque complete tiles, not a clean plate plus masked frames** - there is no background behind the wheel to restore | `M1A_ENVIRONMENT_CONTRACT.md` §4b |
+| **The wheel tile is RGB565, not indexed** - the crop has 2,369 distinct RGB565 colours against a 256 ceiling, so pixel-identity and indexing are mutually exclusive | `M1A_ENVIRONMENT_CONTRACT.md` §4b, risk R41 |
+| **Validators compare each frame against the BACKGROUND inside a permitted-change mask, not phases against each other** - a region wrong the same way in every frame defeats a phase diff | `M1A_ENVIRONMENT_CONTRACT.md` §4b |
+| **The wheel and the water striking it are ONE element** - the declared waterfall lies 82% inside the wheel tile and their motion is not independent | `M1A_ENVIRONMENT_CONTRACT.md` §4c |
+| **One environmental element is commissioned at a time; the waterwheel is first** | `M1A_ENVIRONMENT_CONTRACT.md` §13 |
 | **Environmental phase changes have no deadline, so a per-update area budget may refuse a spike** | `M1A_ENVIRONMENT_CONTRACT.md` §7, risk R39 |
 | **Region kinds are VALIDATION CLASSES, not identity labels** - hence one new `animated` kind rather than one per element | `M1A_ENVIRONMENT_CONTRACT.md` §2 |
 | **Animation regions live in the candidate manifest, validated in the same pass as the art** | `docs/art/M1A_ANIMATION_SPEC.md` §5 |
@@ -391,6 +395,16 @@ When you make a new one, add a row and write the rationale next to the code.
 - **`kMaxDirtyRegions` is 24, and ten characters plus five environmental elements
   need 27.** Raise it to 40 (+256 B) before the combined workload exists, or
   overflow silently widens regions and inflates every measurement (risk R38).
+- **Dirty-area coverage is not comparable to a flash-bandwidth figure.** The
+  plan's "25% of the panel = 3.5 MB/s" assumed 2 B/px, background reads only.
+  The real workload reads background **plus** an indexed source byte over most of
+  the area, while an opaque RGB565 tile reads 2 B and **no background**. Account
+  per element, then restate in a single convention before comparing anything
+  (risk R39).
+- **`animation_overlay` assets are always stored indexed.** The build path tests
+  for `background_rgb565` and `occlusion_mask`; everything else falls through to
+  `quantise_palette()`, so **raw RGB565 overlays are not supported at all**
+  (risk R41).
 - **Anything composed directly into the framebuffer is visible half-finished.**
   There is no moment when the scanout is not reading it. Compose into staging
   and copy the finished region in.

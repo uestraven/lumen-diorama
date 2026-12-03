@@ -49,7 +49,7 @@ environment must feel alive independently of its inhabitants.*
 | 4 | Candidate B right-facing Traveler | **APPROVED** |
 | 5 | Candidate B Traveler toward / left / away | **DELIVERED, approval pending** |
 | **6** | **Environmental animation contract** | **DONE — `docs/art/M1A_ENVIRONMENT_CONTRACT.md`** |
-| **7** | **Environmental artwork production** | **NEXT — art agent** |
+| **7** | **E01 waterwheel only — the first environmental pilot** | **NEXT — art agent.** Candidate B. **E02–E05 are not commissioned** |
 | 8 | The three specified code changes, plus environmental ones | Specified, **not written** |
 | 9 | Physical environmental comparison | Procedure written: `M1A_ENVIRONMENT_COMPARISON.md` |
 | 10 | Physical Traveler pilot | Planned: `M1A_TRAVELER_PILOT.md`. Waits on step 5's approval |
@@ -66,23 +66,36 @@ Three architectural conflicts, identified **before** artwork production:
 | | Finding |
 |---|---|
 | **Rectangles are wrong for water — measured** | **56.5% of the declared water rectangles is stationary scenery**, measured on the approved Candidate B background. `mill_cascade` is only **20.1%** water. Resolution: masked overlays (`opaque: false`), so stationary scenery comes from the background and a phase change cannot touch it |
-| **The waterwheel has no background behind it** | The approved background contains the wheel in one position, so there are no pixels to restore when a spoke rotates away. Resolution: **opaque complete tiles** including the scene behind — simpler and smaller than a clean plate plus masked frames, and it removes the restore step entirely |
-| **Dirty-region capacity overflows** | Ten characters (20 rects) + five elements (7 regions) = **27 against `kMaxDirtyRegions` 24**. Fix: raise to 40, costing **+256 B** of static SRAM. The reserve is untouched |
+| **The waterwheel has no background behind it** | The approved background contains the wheel in one position, so there are no pixels to restore when a spoke rotates away. Resolution: **opaque complete tiles** including the scene behind — and the owner's crop has **2,369 distinct RGB565 colours**, so an indexed tile cannot preserve pixel-identity and **RGB565 is forced** |
+| **The waterfall lies 82% inside the wheel tile** | Overlap **3,286 px — 42% of the tile**. An opaque tile drawn after the fall erases it; drawn before, the fall paints over the spokes. Recommended: **merge them into one element**, since the water drives the wheel and their motion is not independent |
+| **Dirty-region capacity overflows** | Ten characters (20 rects) + five elements (7 regions) = **27 against `kMaxDirtyRegions` 24**. **Approved fix:** raise to 40, costing **+256 B** of static SRAM. The reserve is untouched |
 
 | Budget | |
 |---|---|
-| Environment flash, candidate B | **202,768 B — 1.21%** of 16 MB |
-| Flash total with Traveler and environment | **1,360,524 B — 8.11%** |
+| Environment flash, candidate B | **280,696 B — 1.67%** of 16 MB |
+| Flash total with Traveler and environment | **1,438,452 B — 8.57%** |
 | **SRAM for assets** | **0** |
 | SRAM for the larger dirty list | **+256 B** |
-| Expected dirty area, ten characters + environment | **10.7%** of the panel |
-| **Worst case, everything changing in one update** | **27.7%** — on the boundary of the 25% case the plan costed at 3.5 MB/s |
+| Expected dirty area, ten characters + environment | **10.8%** of the panel |
+| Worst case, everything changing in one update | **27.8%** |
+| **Expected flash read** | **2.11 MB/s** |
+| **Worst-case flash read** | **5.47 MB/s** — equivalent to **39.6%** coverage under the 2 B/px convention the 25% figure used |
+| SRAM traffic including the scanout | 31.1 MB/s expected, **38.1 MB/s** worst |
 
-**That worst case is the first figure in this project where a worst case and a
-documented limit coincide**, and the recommended answer is a **per-update area
-budget**: environmental phase changes have no deadline, so a spike can be
-refused and the element deferred by one update — 33 ms against periods of
-125–530 ms, imperceptible. Proposed, not decided; M1-C's call.
+**A correction the owner required.** An earlier revision compared the 27.8%
+coverage figure against the plan's 25%-of-panel / 3.5 MB/s costing and concluded
+it "sits on the boundary". That was wrong twice: coverage is not comparable to a
+bandwidth figure derived under a background-only 2 B/px convention, and
+accounted properly the worst case is **5.47 MB/s — 58% ABOVE the costed
+figure**, while the expected case at 2.11 MB/s is comfortably below it. All
+figures are **calculated, not measured.**
+
+The recommended answer remains a **per-update area budget** with correct
+character composition and background restoration always first, bounded deferral
+and an explicit starvation cap — now **to be prototyped** rather than adopted on
+paper. **The claim that a deferred update is visually imperceptible is
+withdrawn**: deferral under load is systematic rather than random, so it is a
+physical question.
 
 Three preliminary backgrounds were integrated, built into one firmware,
 flashed and validated on hardware: **A, B and C all render perfectly stably**,
