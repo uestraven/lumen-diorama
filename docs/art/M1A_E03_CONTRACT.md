@@ -1,6 +1,44 @@
 # M1-A E03 — Calm River Motion: Technical Contract
 
-**Narrowed by owner decision, 2026-12-03.** Candidate B only.
+**Narrowed by owner decision, 2026-12-03. Superseded on delivery, 2026-12-03.**
+Candidate B only.
+
+> **THIS CONTRACT'S PROVISIONAL GEOMETRY AND SCOPE ARE SUPERSEDED.** The owner
+> has approved five E03 elements, all forty frames artistically locked, and
+> **promoted pool reflections from an optional experiment to production**. The
+> delivered rectangles replace the provisional engineering estimates below.
+>
+> | | Delivered and approved |
+> |---|---|
+> | **E03-A1** approach current | `[45,302,41,28]`, 8 frames, 200 ms |
+> | **E03-A2** middle current | `[64,338,114,28]`, 8 frames, 200 ms |
+> | **E03-A3** lower outflow | `[348,437,131,42]`, 8 frames, 200 ms |
+> | **E03-B** bridge channel | `[291,380,100,55]`, 8 frames, 300 ms |
+> | **E03-C** pool reflections | `[83,368,88,22]`, 8 frames, 600 ms — **PRODUCTION, not experimental** |
+>
+> **E03-A3 is a third current this contract did not anticipate**, and the
+> delivered pool is in the lower-left millpond rather than the downstream pool
+> this document guessed at. Both are the art agent's reading of the painting and
+> both are approved.
+>
+> **The optional/locked separation of §8 no longer applies to the pool.** It is
+> enabled by the normal `env on` command and retains independent diagnostic
+> control, as §6 of the owner's brief requires. The delivered identifier is
+> already `e03_c_pool`, so the provisional `e03_pool_test` name was never used
+> and no asset had to be renamed.
+>
+> Implementation, verification and the physical procedure:
+> **`docs/milestones/M1A_E03_PHYSICAL_VALIDATION.md`**.
+>
+> **The calm-water checks of §7 were executed against the delivery and all five
+> elements passed on all three metrics.** No threshold needed adjusting and no
+> discrepancy was found. The measured amplitudes are in §2 of the validation
+> document.
+>
+> What stands below: the character of E03 (§1), the locked-artwork rules (§2),
+> and the calm-water check design (§7). What is superseded: the provisional
+> rectangles (§3), the proposed timings (§5), the resource estimates (§6) and
+> the optional-pool separation (§8).
 
 > **No E03 preparation existed before this document.** E03 has been recorded as
 > "not started" throughout, so this is the first E03 contract rather than a

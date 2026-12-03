@@ -1,6 +1,6 @@
 # Project Status
 
-**Updated: 2026-12-03 — M0 CLOSED; M1-A E01 accepted; E02 implemented and awaiting validation; E03 at the art-agent handoff**
+**Updated: 2026-12-03 — M0 CLOSED; M1-A complete water system IMPLEMENTED (8 elements), awaiting physical validation**
 
 | | |
 |---|---|
@@ -224,7 +224,12 @@ physical results: `M1A_PHYSICAL_VALIDATION.md`.
 | E02 approved assets | **E02-A tailrace** `[86,269,61,51]`, 8 frames, 120 ms, 960 ms loop, 49,776 B. **E02-B downstream wake** `[104,320,85,16]`, 10 frames, 160 ms, 1,600 ms loop, 27,200 B. Combined animation payload with E01: **289,520 B** |
 | E02 verification, reproduced by the project importer | 72/72 package checksums; background **and the E01 atlas** byte-identical to our committed copies; 8/8 and 10/10 unique frames; **zero stationary-pixel violations across all 34 frames**; three rectangles disjoint (asserted at compile time); max unmerged dirty area **11,113 px = 4.823%** |
 | E02 timing | Three **independent** clocks, combined pattern repeating only at **4,800 ms** = LCM(2400, 960, 1600). Measured: two or more elements change on 14.3% of redraws, all three on 1.5% |
-| **E03 calm river motion** | **SCOPE NARROWED by owner decision; contract and art prompt written.** APPROVED: E03-A directional currents, E03-B bridge channel. OPTIONAL: E03-C pool reflections, reviewable not locked. NOT REQUIRED: eddies. **Not implemented** - `docs/art/M1A_E03_CONTRACT.md`, `docs/art/M1A_E03_ART_PROMPT.md` |
+| **E03 complete water system** | **ALL FIVE E03 ELEMENTS APPROVED, IMPLEMENTED AND PACKAGED.** `lumen-m0.uf2`, 3,394,560 B, SHA-256 `baf6f3dee06dc2e62096b6fda3f4b833eeb0b08397f2ec2d58994e528d479d4d`, from `a3d52ddaca5f`. Tag `v0.2.3-m1a-e03`, pre-release. **Physical validation PENDING** - `docs/milestones/M1A_E03_PHYSICAL_VALIDATION.md` |
+| Eight elements, 74 frames | E01 wheel, E02-A/B tailrace and wake, E03-A1/A2/A3 currents, E03-B bridge, **E03-C pool (PRODUCTION, promoted from experimental)**. Animation payload **565,968 B**; flash **10.07%**; **zero SRAM** for assets; reserve preserved |
+| E03 verification | 189/189 checksums; background and all three earlier atlases **byte-identical**; 40/40 unique new frames; **zero stationary-pixel violations across all 74 frames**; **all 28 rectangle pairs disjoint**, asserted at compile time |
+| **Calm-water checks PASSED** | Executed against E02-A calibration: all five E03 elements calmer on luminance spread, changed fraction and amplitude. Amplitude gradient wheel 41.8 -> tailrace 23.2 -> pool 6.0. No threshold adjusted, no discrepancy |
+| **Measured finding: the worst case is not rare** | **Every approved phase duration divides 2,400 ms**, so all eight change together about **every 2.4 s** - 27 times in 67.2 s - redrawing 28,391 px (12.32%). Expected to be a rare alignment; it is not. The 280 ms current experiment makes it **9x rarer** (3 occurrences). Perceptibility unknown; a named physical check |
+| ~~E03 contract (superseded)~~ | Provisional geometry and the optional-pool separation are **superseded on delivery**. APPROVED: E03-A directional currents, E03-B bridge channel. OPTIONAL: E03-C pool reflections, reviewable not locked. NOT REQUIRED: eddies. **Not implemented** - `docs/art/M1A_E03_CONTRACT.md`, `docs/art/M1A_E03_ART_PROMPT.md` |
 | E03 regions, measured and verified disjoint | E03-A1 `[20,150,58,185]` 41.5% water, E03-A2 `[140,336,110,56]` 30.8%, E03-B `[289,384,95,40]` 43.1%; optional E03-C `[300,424,180,56]` 55.6%. All disjoint from the locked E01/E02 rectangles and from each other |
 | E03 resource estimates | **Currents + bridge:** E03 flash 165,520 B, total 9.35%, expected dirty 2.24%, **worst 13.80%**. **Plus optional pool:** +80,640 B, total 9.83%, expected 2.61%, **worst 18.18%** - the pool alone is 4.4% of the panel, which is why optional is the right call |
 | E03 timing finding | A 280 ms current phase introduces a factor of 7 absent from the existing loops, stretching the whole scene's combined pattern from **4.8 s to 33.6 s**. Free, and the cheapest defence against visible repetition |
