@@ -83,4 +83,60 @@ Rect draw_asset(Surface& dst, const AssetImage& img) {
     return draw_asset_region(dst, img, img.physical_bounds());
 }
 
+Rect draw_asset_frame(Surface& dst, const AssetImage& img, const Rect& src,
+                      int dst_x, int dst_y, bool mirror) {
+    if (!dst.valid() || !img.valid() || src.empty()) {
+        return Rect{};
+    }
+
+    // Clip the source against the image first. A frame rectangle that runs off
+    // the atlas is a manifest error the importer should have caught, but if one
+    // arrives the overlap is drawn and the rest left alone rather than reading
+    // past the blob.
+    const Rect s = clip(src, Rect{0, 0, img.width, img.height});
+    if (s.empty()) {
+        return Rect{};
+    }
+
+    const int scale = img.scale;
+    // Where the clipped source lands, in physical destination coordinates. The
+    // offset of `s` inside `src` is scaled too, so a frame clipped on its left
+    // edge still draws its remaining columns in the right place.
+    const Rect want{dst_x + (s.x - src.x) * scale,
+                    dst_y + (s.y - src.y) * scale,
+                    s.w * scale, s.h * scale};
+    const Rect area = clip(want, dst.active_clip());
+    if (area.empty()) {
+        return Rect{};
+    }
+
+    const bool keyed = img.format == AssetFormat::kIndexed8 &&
+                       img.transparent_index != kNoTransparency;
+
+    // Walk PHYSICAL destination pixels and divide back into the source, for
+    // the same reason draw_asset_region() does: a band cut from a 2x asset at
+    // an odd offset starts part-way through an authored pixel, and iterating
+    // the source instead would misplace it by one row.
+    for (int y = area.y; y < area.bottom(); ++y) {
+        const int sy = s.y + (y - want.y) / scale;
+        const std::size_t row = uz(sy) * uz(img.width);
+        Rgb565* out = dst.at(area.x, y);
+        for (int i = 0; i < area.w; ++i) {
+            const int off = (area.x + i - want.x) / scale;
+            const int sx = mirror ? (s.x + s.w - 1 - off) : (s.x + off);
+            const std::size_t idx = row + uz(sx);
+            if (img.format == AssetFormat::kRgb565) {
+                out[i] = read_le16(img.data + idx * 2u);
+            } else {
+                const std::uint8_t index = img.data[idx];
+                if (keyed && index == img.transparent_index) {
+                    continue;
+                }
+                out[i] = index < img.palette_size ? img.palette[index] : img.palette[0];
+            }
+        }
+    }
+    return area;
+}
+
 }  // namespace lumen

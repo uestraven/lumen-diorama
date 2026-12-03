@@ -87,6 +87,34 @@ KINDS = (
 # wrong way - and that looks like an art mistake.
 DIRECTIONS = ("down", "left", "right", "up")
 
+# Storage formats an animation overlay may request. Indexed is the default and
+# what every masked overlay should use: a mask paints only moving pixels, so
+# there is no stationary scenery inside it to preserve and a few dozen water
+# colours fit a palette comfortably.
+#
+# RGB565 exists for one specific case - an OPAQUE tile that contains approved
+# background pixels. Those pixels must remain byte-identical to the background,
+# the background is raw RGB565, and any quantisation changes pixels. The
+# approved waterwheel crop holds 2,013 distinct RGB565 colours against an
+# indexed ceiling of 256, so for it the two requirements are mutually
+# exclusive and raw storage is the only representation that can satisfy them.
+OVERLAY_FORMATS = ("indexed", "rgb565")
+
+# Every key the manifest schema understands, per asset entry. Anything else is
+# REJECTED rather than ignored: a manifest carrying a field the importer does
+# not read builds successfully and silently drops it, which produces firmware
+# that looks correct and animates by a rule the manifest does not state. There
+# is no failure to find, only an absence. See risk R35.
+ENTRY_KEYS = frozenset({
+    "name", "kind", "file", "_path",
+    "frame_width", "frame_height", "frames",
+    "directions", "direction_order", "mirror_left_from_right",
+    "foot_anchor", "tile_size", "logical_scale",
+    "origin", "opaque", "format", "permitted_change_mask", "background",
+    "walk_frame_ms", "walk_cycle_px", "walk_phase_px", "period_ms",
+    "palette_limit",
+})
+
 # Minimum clear rows above a chimney for smoke to rise through, in AUTHORED
 # pixels of that asset. Candidate A's background has about 19 and the suggested
 # figure was 20, which is the kind of thing worth checking mechanically rather
@@ -211,11 +239,16 @@ def read_png(path: str) -> Png:
             f"{path} is {depth}-bit. The specification requires 8 bits per channel")
     if interlace != 0:
         raise AssetError(f"{path} is interlaced. Save it without interlacing")
-    if ctype not in (2, 3, 6):
+    # Colour types 0 and 4 (greyscale, greyscale+alpha) are accepted because a
+    # permitted-change mask is naturally greyscale - an image-editing tool
+    # exporting a 1-bit black/white mask will write type 0, and refusing it
+    # would make the mask the one asset the pipeline could not read.
+    if ctype not in (0, 2, 3, 4, 6):
         raise AssetError(
-            f"{path} has PNG colour type {ctype}. Use RGB, RGBA or indexed")
+            f"{path} has PNG colour type {ctype}. Use greyscale, RGB, RGBA or "
+            f"indexed")
 
-    bpp = {2: 3, 6: 4, 3: 1}[ctype]
+    bpp = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[ctype]
     raw = _unfilter(zlib.decompress(bytes(idat)), width, height, bpp)
 
     rgba = bytearray(width * height * 4)
@@ -237,6 +270,14 @@ def read_png(path: str) -> Png:
             indices[i] = idx
             r, g, b, a = pal_rgba[idx]
             rgba[i * 4:i * 4 + 4] = bytes((r, g, b, a))
+    elif ctype in (0, 4):
+        # Grey replicated across all three channels, so a mask reads the same
+        # through pixel()[0] as any other image would.
+        for i in range(width * height):
+            src = i * bpp
+            g = raw[src]
+            a = raw[src + 1] if ctype == 4 else 255
+            rgba[i * 4:i * 4 + 4] = bytes((g, g, g, a))
     else:
         for i in range(width * height):
             src = i * bpp
@@ -429,6 +470,29 @@ def validate_asset(entry: dict, png: Png, root: str) -> list[str]:
             _require(sampled_clear == 0,
                      f"{name}: declared opaque but has transparent pixels")
 
+        fmt = entry.get("format", "indexed")
+        _require(fmt in OVERLAY_FORMATS,
+                 f"{name}: format {fmt!r} must be one of {OVERLAY_FORMATS}")
+        # Rejecting unsupported combinations rather than accepting and mangling
+        # them. A non-opaque RGB565 overlay would need per-pixel key comparison
+        # in the renderer, which nothing requires yet - so it is refused with a
+        # reason instead of silently rendering its key colour.
+        _require(fmt == "indexed" or entry["opaque"],
+                 f"{name}: format \"rgb565\" requires \"opaque\": true. A masked "
+                 f"overlay stores indexed pixels with palette entry 0 as the "
+                 f"transparency key; raw RGB565 has no key channel and the "
+                 f"renderer has no key-comparison path for it")
+
+        if "period_ms" in entry:
+            pm = int(entry["period_ms"])
+            _require(20 <= pm <= 10000,
+                     f"{name}: period_ms {pm} must be between 20 and 10000. One "
+                     f"phase shorter than a frame period cannot be seen, and one "
+                     f"longer than ten seconds is not an animation")
+
+        notes += _validate_permitted_change(entry, png, root, fw, fh, frames,
+                                            ox, oy, name)
+
     elif kind == KIND_OCCLUSION_MASK:
         _require((w, h) == (PHYSICAL_W, PHYSICAL_H),
                  f"{name}: an occlusion mask must be {PHYSICAL_W}x{PHYSICAL_H}, "
@@ -492,7 +556,110 @@ MANIFEST_SCHEMA = """{
 # coordinates the art agent is accountable for, validated here and emitted into
 # the generated header so M1-C consumes numbers rather than guesses.
 
-REGION_KINDS = ("water", "smoke", "walkable", "occlusion")
+def _validate_permitted_change(entry: dict, png: "Png", root: str,
+                               fw: int, fh: int, frames: int,
+                               ox: int, oy: int, name: str) -> list[str]:
+    """Prove that an overlay changes nothing outside its permitted-change mask.
+
+    THE CHECK THIS REPLACES, AND WHY IT WAS NOT ENOUGH
+
+    An earlier proposal compared animation phases against EACH OTHER and
+    reported the pixels that differ. That cannot detect a region that is wrong
+    in the same way in every frame: if all sixteen tiles render the stonework
+    two shades darker than the background, every phase agrees with every other
+    phase, the diff is empty - and the error is plainly visible on the panel as
+    a rectangle of slightly wrong stone that never moves.
+
+    So each frame is compared against the AUTHORITATIVE BACKGROUND, in the
+    runtime representation (RGB565), bounded by an explicit mask of pixels the
+    artwork is permitted to change. Outside that mask, every pixel of every
+    frame must be identical to the background underneath it, or the import
+    fails.
+
+    The mask is also the asset's own statement of its moving footprint, which
+    is why the ACTUAL footprint is reported separately: the difference between
+    the two is how much of the mask was never needed.
+    """
+    notes: list[str] = []
+    mask_file = entry.get("permitted_change_mask")
+    if mask_file is None:
+        return ["{}: no permitted_change_mask. Stationary pixels inside the "
+                "overlay rectangle are unverified, so nothing prevents the "
+                "artwork from altering approved background scenery".format(name)]
+
+    bg_file = entry.get("background")
+    _require(bg_file is not None,
+             f"{name}: permitted_change_mask needs \"background\" naming the "
+             f"authoritative background to compare against")
+
+    mask_path = os.path.join(root, mask_file)
+    bg_path = os.path.join(root, bg_file)
+    for label, path in (("permitted_change_mask", mask_path), ("background", bg_path)):
+        _require(os.path.isfile(path), f"{name}: {label} references missing file {path}")
+
+    mask = read_png(mask_path)
+    bg = read_png(bg_path)
+
+    _require((mask.width, mask.height) == (fw, fh),
+             f"{name}: permitted_change_mask is {mask.width}x{mask.height} but the "
+             f"frame is {fw}x{fh}. The mask covers ONE frame, not the atlas")
+    _require(ox + fw <= bg.width and oy + fh <= bg.height,
+             f"{name}: the overlay at origin ({ox}, {oy}) sized {fw}x{fh} runs "
+             f"outside the {bg.width}x{bg.height} background")
+
+    permitted = [[mask.pixel(x, y)[0] >= 128 for x in range(fw)] for y in range(fh)]
+    n_permitted = sum(sum(row) for row in permitted)
+    _require(n_permitted > 0,
+             f"{name}: permitted_change_mask is entirely black, so no pixel may "
+             f"change and the animation cannot animate")
+
+    bg565 = [[to_rgb565(*bg.pixel(ox + x, oy + y)[:3]) for x in range(fw)]
+             for y in range(fh)]
+
+    changed = [[False] * fw for _ in range(fh)]
+    violations = 0
+    first: tuple[int, int, int, int, int] | None = None
+    for f in range(frames):
+        base = f * fh
+        for y in range(fh):
+            row_bg = bg565[y]
+            row_ch = changed[y]
+            row_ok = permitted[y]
+            for x in range(fw):
+                c = to_rgb565(*png.pixel(x, base + y)[:3])
+                if c != row_bg[x]:
+                    row_ch[x] = True
+                    if not row_ok[x]:
+                        violations += 1
+                        if first is None:
+                            first = (f, x, y, c, row_bg[x])
+    if violations:
+        assert first is not None
+        f, x, y, got, want = first
+        _require(False,
+                 f"{name}: {violations} pixel(s) outside the permitted-change "
+                 f"mask differ from the background. First: frame {f} at "
+                 f"({x}, {y}) - which is background ({ox + x}, {oy + y}) - is "
+                 f"0x{got:04X} but the background there is 0x{want:04X}. "
+                 f"Stationary scenery inside an animation tile must be "
+                 f"byte-identical to the approved background")
+
+    n_changed = sum(sum(row) for row in changed)
+    xs = [x for y in range(fh) for x in range(fw) if changed[y][x]]
+    ys = [y for y in range(fh) for x in range(fw) if changed[y][x]]
+    if n_changed == 0:
+        notes.append(f"{name}: no pixel differs from the background in any frame. "
+                     f"The animation is identical to the still scene")
+    else:
+        bbox = [min(xs), min(ys), max(xs) - min(xs) + 1, max(ys) - min(ys) + 1]
+        notes.append(
+            f"{name}: moving footprint {n_changed} px, bbox within the frame "
+            f"{bbox}, against a permitted mask of {n_permitted} px - "
+            f"{n_permitted - n_changed} permitted pixels never change")
+    return notes
+
+
+REGION_KINDS = ("water", "smoke", "walkable", "occlusion", "animated")
 
 
 def validate_regions(manifest: dict) -> list[str]:
@@ -623,6 +790,13 @@ def load_manifest(path: str) -> tuple[dict, str]:
         names.add(name)
         _require(entry["kind"] in KINDS,
                  f"manifest: {name} has unknown kind {entry['kind']!r}")
+        # Rejected, not ignored. A field the importer does not read would
+        # otherwise build successfully and be silently dropped - no failure to
+        # find, only an absence. Risk R35.
+        unknown = sorted(set(entry) - ENTRY_KEYS)
+        _require(not unknown,
+                 f"manifest: {name} has unknown key(s) {', '.join(unknown)}. "
+                 f"Accepted keys: {', '.join(sorted(ENTRY_KEYS - {'_path'}))}")
         scale = int(entry.get("logical_scale", 1))
         _require(scale in (1, 2),
                  f"manifest: {name} logical_scale must be 1 or 2")
@@ -678,6 +852,18 @@ def build(manifest: dict, root: str, out_dir: str) -> dict:
             blob += bits
             payload = {"format": "bitmask", "palette": []}
 
+        elif (kind == KIND_ANIMATION_OVERLAY
+              and entry.get("format", "indexed") == "rgb565"):
+            # Raw, truncating, deterministic - the same conversion color.h
+            # performs, so a stationary pixel stored here equals the same pixel
+            # stored in an rgb565 background. That equality is the whole point:
+            # see _validate_permitted_change().
+            for y in range(png.height):
+                for x in range(png.width):
+                    r, g, b, _ = png.pixel(x, y)
+                    blob += struct.pack("<H", to_rgb565(r, g, b))
+            payload = {"format": "rgb565", "palette": []}
+
         else:
             palette, indices = quantise_palette(png, limit)
             blob += indices
@@ -701,6 +887,7 @@ def build(manifest: dict, root: str, out_dir: str) -> dict:
             "mirror_left_from_right": bool(entry.get("mirror_left_from_right", False)),
             "origin": entry.get("origin", [0, 0]),
             "opaque": bool(entry.get("opaque", True)),
+            "period_ms": int(entry.get("period_ms", 0)),
             "foot_anchor": entry.get("foot_anchor", [0, 0]),
             "tile_size": int(entry.get("tile_size", 0)),
             **payload,
@@ -789,6 +976,8 @@ def _write_header(path: str, index: dict) -> None:
         "    std::uint16_t origin_x;      // overlays: where it sits on the background",
         "    std::uint16_t origin_y;",
         "    std::uint8_t opaque;         // overlays: fills its rectangle",
+        "    std::uint8_t is_rgb565;      // 1 = raw RGB565 payload, 0 = indexed8",
+        "    std::uint16_t period_ms;     // overlays: phase duration, 0 if unset",
         "};",
         "",
         f'constexpr int kEntryCount = {len(index["assets"])};',
@@ -804,7 +993,9 @@ def _write_header(path: str, index: dict) -> None:
             f'{a["logical_scale"]}, {a["tile_size"]}, {a.get("directions", 1)}, '
             f'{1 if a.get("mirror_left_from_right") else 0}, '
             f'{origin[0]}, {origin[1]}, '
-            f'{1 if a.get("opaque", True) else 0}}},')
+            f'{1 if a.get("opaque", True) else 0}, '
+            f'{1 if a.get("format") == "rgb565" else 0}, '
+            f'{a.get("period_ms", 0)}}},')
     lines += ["};", ""]
 
     for a in index["assets"]:
@@ -1181,6 +1372,11 @@ def self_test() -> int:
               "assets": [{"name": "Bad Name", "kind": KIND_TILESET,
                           "file": "sheet.png"}]}, "lowercase",
              "a non-conforming asset name is rejected"),
+            ({"schema": 1, "candidate": "B",
+              "assets": [{"name": "typo", "kind": KIND_TILESET, "file": "sheet.png",
+                          "tile_size": 8, "walk_phase_pix": [1, 2]}]},
+             "unknown key",
+             "an unknown manifest key is REJECTED, not silently dropped"),
             ({"schema": 1, "candidate": "A",
               "assets": [{"name": "dup", "kind": KIND_TILESET, "file": "sheet.png"},
                          {"name": "dup", "kind": KIND_TILESET,
@@ -1248,8 +1444,162 @@ def self_test() -> int:
                  "file": "water.png", "frame_width": ww, "frame_height": wh,
                  "frames": phases, "origin": [100, 300], "opaque": True,
                  "_path": water}
-        check(validate_asset(wbase, read_png(water), tmp) == [],
-              "an opaque four-phase water overlay validates")
+        wnotes = validate_asset(wbase, read_png(water), tmp)
+        check(all("permitted_change_mask" in n for n in wnotes),
+              "an opaque four-phase water overlay validates, with only the "
+              "missing-mask note")
+        check(any("permitted_change_mask" in n for n in wnotes),
+              "an overlay with no permitted-change mask is flagged as unverified")
+
+        # --- format combinations -------------------------------------
+        check(validate_asset(dict(wbase, format="rgb565"),
+                             read_png(water), tmp) is not None,
+              "an opaque rgb565 overlay is accepted")
+        expect_error(
+            lambda: validate_asset(dict(wbase, format="argb"), read_png(water), tmp),
+            "must be one of", "an unknown overlay format is rejected")
+        expect_error(
+            lambda: validate_asset(dict(wbase, format="rgb565", opaque=False),
+                                   read_png(water), tmp),
+            "requires", "a non-opaque rgb565 overlay is rejected")
+        expect_error(
+            lambda: validate_asset(dict(wbase, period_ms=5), read_png(water), tmp),
+            "period_ms", "an absurdly short period is rejected")
+        check(validate_asset(dict(wbase, period_ms=150),
+                             read_png(water), tmp) is not None,
+              "a sane period_ms is accepted")
+
+        # --- permitted-change mask: the five negative cases ----------
+        # A 40x30 background; a 20x10 overlay at (4, 6) with 3 frames.
+        bgw, bgh = 40, 30
+        mfw, mfh, mfr = 20, 10, 3
+        mox, moy = 4, 6
+        bgpath = os.path.join(tmp, "pc_bg.png")
+        bgpx = [(((x * 7) % 251), ((y * 11) % 251), ((x + y) % 251), 255)
+                for y in range(bgh) for x in range(bgw)]
+        write_png(bgpath, bgw, bgh, bgpx)
+        bgat = lambda x, y: bgpx[y * bgw + x]
+
+        # Mask: the left half of the frame may change.
+        mpath = os.path.join(tmp, "pc_mask.png")
+        write_png(mpath, mfw, mfh,
+                  [((255, 255, 255, 255) if x < mfw // 2 else (0, 0, 0, 255))
+                   for y in range(mfh) for x in range(mfw)])
+
+        def atlas(mutate=None, path="pc_atlas.png"):
+            """Frames that equal the background, optionally mutated."""
+            px = []
+            for f in range(mfr):
+                for y in range(mfh):
+                    for x in range(mfw):
+                        c = bgat(mox + x, moy + y)
+                        if mutate is not None:
+                            c = mutate(f, x, y, c)
+                        px.append(c)
+            fp = os.path.join(tmp, path)
+            write_png(fp, mfw, mfh * mfr, px)
+            return fp
+
+        def pc_entry(apath, **kw):
+            e = {"name": "wheel", "kind": KIND_ANIMATION_OVERLAY,
+                 "file": os.path.basename(apath), "frame_width": mfw,
+                 "frame_height": mfh, "frames": mfr, "origin": [mox, moy],
+                 "opaque": True, "format": "rgb565",
+                 "permitted_change_mask": "pc_mask.png",
+                 "background": "pc_bg.png", "_path": apath}
+            e.update(kw)
+            return e
+
+        # Baseline: identical to the background everywhere -> passes, and the
+        # footprint report says nothing moves.
+        clean = atlas()
+        n = validate_asset(pc_entry(clean), read_png(clean), tmp)
+        check(any("no pixel differs" in x for x in n),
+              "an overlay identical to the background reports an empty footprint")
+
+        # Permitted change inside the mask -> passes.
+        inside = atlas(lambda f, x, y, c: (0, 0, 0, 255) if x < 3 else c, "pc_in.png")
+        n = validate_asset(pc_entry(inside), read_png(inside), tmp)
+        check(any("moving footprint" in x for x in n),
+              "a change inside the permitted mask passes and is reported")
+
+        # (1) a stationary pixel changed in ONE frame
+        one = atlas(lambda f, x, y, c: (0, 0, 0, 255)
+                    if (f == 1 and x == mfw - 1 and y == 0) else c, "pc_one.png")
+        expect_error(lambda: validate_asset(pc_entry(one), read_png(one), tmp),
+                     "outside the permitted-change mask",
+                     "a stationary pixel changed in ONE frame is rejected")
+
+        # (2) a stationary pixel changed IDENTICALLY IN EVERY FRAME - the case a
+        #     phase-to-phase diff cannot see at all
+        allf = atlas(lambda f, x, y, c: (0, 0, 0, 255)
+                     if (x == mfw - 1 and y == 0) else c, "pc_all.png")
+        expect_error(lambda: validate_asset(pc_entry(allf), read_png(allf), tmp),
+                     "outside the permitted-change mask",
+                     "a stationary pixel changed in EVERY frame is rejected - the "
+                     "case a phase diff cannot detect")
+
+        # (3) an incorrectly positioned tile: the artwork is right, the origin is
+        #     wrong, so every stationary pixel lands on the wrong background pixel
+        expect_error(
+            lambda: validate_asset(pc_entry(clean, origin=[mox + 1, moy]),
+                                   read_png(clean), tmp),
+            "outside the permitted-change mask",
+            "an incorrectly positioned animation tile is rejected")
+
+        # (4) invalid mask dimensions
+        badmask = os.path.join(tmp, "pc_badmask.png")
+        write_png(badmask, mfw, mfh * mfr,
+                  [(255, 255, 255, 255)] * (mfw * mfh * mfr))
+        expect_error(
+            lambda: validate_asset(
+                pc_entry(clean, permitted_change_mask="pc_badmask.png"),
+                read_png(clean), tmp),
+            "covers ONE frame", "a mask sized like the atlas is rejected")
+
+        # (5) invalid atlas dimensions
+        shortatlas = os.path.join(tmp, "pc_short.png")
+        write_png(shortatlas, mfw, mfh * (mfr - 1),
+                  [(0, 0, 0, 255)] * (mfw * mfh * (mfr - 1)))
+        expect_error(
+            lambda: validate_asset(pc_entry(shortatlas), read_png(shortatlas), tmp),
+            "overlay height", "an atlas with too few frames is rejected")
+
+        # An all-black mask forbids every change, so nothing can animate.
+        blackmask = os.path.join(tmp, "pc_black.png")
+        write_png(blackmask, mfw, mfh, [(0, 0, 0, 255)] * (mfw * mfh))
+        expect_error(
+            lambda: validate_asset(
+                pc_entry(clean, permitted_change_mask="pc_black.png"),
+                read_png(clean), tmp),
+            "entirely black", "an all-black permitted-change mask is rejected")
+
+        expect_error(
+            lambda: validate_asset(
+                {k: v for k, v in pc_entry(clean).items() if k != "background"},
+                read_png(clean), tmp),
+            "background", "a mask without a declared background is rejected")
+
+        # --- greyscale PNG support, which the mask needs --------------
+        grey = os.path.join(tmp, "grey.png")
+        import zlib as _z, struct as _s
+        rawg = bytearray()
+        for y in range(4):
+            rawg.append(0)
+            for x in range(4):
+                rawg.append(0 if (x + y) % 2 else 255)
+        def _ck(tag, body):
+            return (_s.pack(">I", len(body)) + tag + body
+                    + _s.pack(">I", _z.crc32(tag + body) & 0xFFFFFFFF))
+        with open(grey, "wb") as gh:
+            gh.write(b"\x89PNG\r\n\x1a\n")
+            gh.write(_ck(b"IHDR", _s.pack(">IIBBBBB", 4, 4, 8, 0, 0, 0, 0)))
+            gh.write(_ck(b"IDAT", _z.compress(bytes(rawg), 9)))
+            gh.write(_ck(b"IEND", b""))
+        gp = read_png(grey)
+        check((gp.width, gp.height) == (4, 4) and gp.pixel(1, 0)[:3] == (0, 0, 0)
+              and gp.pixel(0, 0)[:3] == (255, 255, 255),
+              "a greyscale PNG is decoded, with grey replicated across channels")
 
         expect_error(
             lambda: validate_asset(

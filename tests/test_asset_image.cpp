@@ -397,3 +397,230 @@ LUMEN_TEST(asset_image, a_240_image_at_1x_covers_only_a_quarter_of_the_panel) {
     CHECK_EQ(static_cast<int>(fb.at(240, 0)), static_cast<int>(kSentinel));
     CHECK_EQ(static_cast<int>(fb.at(0, 240)), static_cast<int>(kSentinel));
 }
+
+// --- draw_asset_frame: one frame out of an atlas -------------------------
+//
+// The E01 waterwheel is a 16-frame vertical atlas, 82x81 per frame, drawn at
+// its origin on the panel. Every number below is deliberately NOT square and
+// NOT a power of two, because a square fixture hid a width/height
+// transposition in draw_asset_region() until a 64x16 case was added.
+
+LUMEN_TEST(asset_image, a_frame_is_taken_from_the_right_row_of_a_vertical_atlas) {
+    constexpr int kFw = 82, kFh = 81, kFrames = 16;
+    Fb fb(kSentinel);
+    Rgb565Fixture f(kFw, kFh * kFrames, 1);
+
+    for (int frame = 0; frame < kFrames; ++frame) {
+        const Rect src{0, frame * kFh, kFw, kFh};
+        const Rect drawn = draw_asset_frame(fb.s, f.img, src, 78, 188);
+        CHECK(drawn == (Rect{78, 188, kFw, kFh}));
+        // Corners, which is where an off-by-one row lands.
+        CHECK_EQ(static_cast<int>(fb.at(78, 188)),
+                 static_cast<int>(Rgb565Fixture::expected(0, frame * kFh)));
+        CHECK_EQ(static_cast<int>(fb.at(78 + kFw - 1, 188 + kFh - 1)),
+                 static_cast<int>(Rgb565Fixture::expected(kFw - 1,
+                                                          frame * kFh + kFh - 1)));
+    }
+    // Nothing outside the rectangle was touched.
+    CHECK_EQ(static_cast<int>(fb.at(77, 188)), static_cast<int>(kSentinel));
+    CHECK_EQ(static_cast<int>(fb.at(78 + kFw, 188)), static_cast<int>(kSentinel));
+    CHECK_EQ(static_cast<int>(fb.at(78, 187)), static_cast<int>(kSentinel));
+    CHECK_EQ(static_cast<int>(fb.at(78, 188 + kFh)), static_cast<int>(kSentinel));
+}
+
+LUMEN_TEST(asset_image, every_pixel_of_a_frame_is_the_source_pixel_it_should_be) {
+    constexpr int kFw = 82, kFh = 81;
+    Fb fb(kSentinel);
+    Rgb565Fixture f(kFw, kFh * 16, 1);
+    const int frame = 11;
+    draw_asset_frame(fb.s, f.img, Rect{0, frame * kFh, kFw, kFh}, 78, 188);
+    for (int y = 0; y < kFh; ++y) {
+        for (int x = 0; x < kFw; ++x) {
+            CHECK_EQ(static_cast<int>(fb.at(78 + x, 188 + y)),
+                     static_cast<int>(Rgb565Fixture::expected(x, frame * kFh + y)));
+        }
+    }
+}
+
+LUMEN_TEST(asset_image, a_frame_from_a_sheet_with_directions_across_is_addressed_correctly) {
+    // The character layout: 4 directions across, 9 rows down, 32x48 frames.
+    // One function serves both layouts, so this is the other half of the
+    // contract draw_asset_frame() has to honour.
+    constexpr int kFw = 32, kFh = 48, kDirs = 4, kRows = 9;
+    Fb fb(kSentinel);
+    Rgb565Fixture f(kFw * kDirs, kFh * kRows, 1);
+    for (int dir = 0; dir < kDirs; ++dir) {
+        for (int row = 0; row < kRows; ++row) {
+            fb.storage.assign(fb.storage.size(), kSentinel);
+            const Rect src{dir * kFw, row * kFh, kFw, kFh};
+            draw_asset_frame(fb.s, f.img, src, 100, 200);
+            CHECK_EQ(static_cast<int>(fb.at(100, 200)),
+                     static_cast<int>(Rgb565Fixture::expected(dir * kFw, row * kFh)));
+            CHECK_EQ(static_cast<int>(fb.at(100 + kFw - 1, 200 + kFh - 1)),
+                     static_cast<int>(Rgb565Fixture::expected(
+                         dir * kFw + kFw - 1, row * kFh + kFh - 1)));
+        }
+    }
+}
+
+LUMEN_TEST(asset_image, a_frame_at_2x_covers_twice_the_physical_area) {
+    constexpr int kFw = 16, kFh = 24;
+    Fb fb(kSentinel);
+    Rgb565Fixture f(kFw, kFh * 9, 2);
+    const Rect drawn = draw_asset_frame(fb.s, f.img, Rect{0, kFh * 3, kFw, kFh}, 50, 60);
+    CHECK(drawn == (Rect{50, 60, kFw * 2, kFh * 2}));
+    // Each authored pixel becomes a 2x2 block.
+    for (int y = 0; y < kFh * 2; ++y) {
+        for (int x = 0; x < kFw * 2; ++x) {
+            CHECK_EQ(static_cast<int>(fb.at(50 + x, 60 + y)),
+                     static_cast<int>(Rgb565Fixture::expected(x / 2, kFh * 3 + y / 2)));
+        }
+    }
+}
+
+LUMEN_TEST(asset_image, a_frame_is_clipped_at_every_edge_of_the_panel) {
+    constexpr int kFw = 82, kFh = 81;
+    Rgb565Fixture f(kFw, kFh * 2, 1);
+
+    // Off the right edge: the left part draws, the rest is not written.
+    {
+        Fb fb(kSentinel);
+        const Rect drawn = draw_asset_frame(fb.s, f.img, Rect{0, 0, kFw, kFh},
+                                            kPhysicalWidth - 10, 100);
+        CHECK(drawn == (Rect{kPhysicalWidth - 10, 100, 10, kFh}));
+        CHECK_EQ(static_cast<int>(fb.at(kPhysicalWidth - 10, 100)),
+                 static_cast<int>(Rgb565Fixture::expected(0, 0)));
+        CHECK_EQ(static_cast<int>(fb.at(kPhysicalWidth - 1, 100)),
+                 static_cast<int>(Rgb565Fixture::expected(9, 0)));
+    }
+    // Off the left edge: the surviving columns must come from the right part of
+    // the source, not from column 0 shifted.
+    {
+        Fb fb(kSentinel);
+        const Rect drawn = draw_asset_frame(fb.s, f.img, Rect{0, 0, kFw, kFh}, -70, 100);
+        CHECK(drawn == (Rect{0, 100, kFw - 70, kFh}));
+        CHECK_EQ(static_cast<int>(fb.at(0, 100)),
+                 static_cast<int>(Rgb565Fixture::expected(70, 0)));
+    }
+    // Off the top.
+    {
+        Fb fb(kSentinel);
+        const Rect drawn = draw_asset_frame(fb.s, f.img, Rect{0, 0, kFw, kFh}, 100, -75);
+        CHECK(drawn == (Rect{100, 0, kFw, kFh - 75}));
+        CHECK_EQ(static_cast<int>(fb.at(100, 0)),
+                 static_cast<int>(Rgb565Fixture::expected(0, 75)));
+    }
+    // Entirely off: nothing drawn, nothing touched.
+    {
+        Fb fb(kSentinel);
+        CHECK(draw_asset_frame(fb.s, f.img, Rect{0, 0, kFw, kFh}, 600, 600).empty());
+        for (Rgb565 v : fb.storage) {
+            CHECK_EQ(static_cast<int>(v), static_cast<int>(kSentinel));
+        }
+    }
+}
+
+LUMEN_TEST(asset_image, a_source_rect_running_off_the_atlas_draws_only_the_overlap) {
+    constexpr int kFw = 82, kFh = 81;
+    Fb fb(kSentinel);
+    Rgb565Fixture f(kFw, kFh * 2, 1);
+    // Frame 2 of a two-frame atlas does not exist.
+    const Rect drawn = draw_asset_frame(fb.s, f.img, Rect{0, kFh * 2, kFw, kFh}, 78, 188);
+    CHECK(drawn.empty());
+    // Half past the end: the valid rows draw and the rest is left alone.
+    const Rect half = draw_asset_frame(fb.s, f.img,
+                                       Rect{0, kFh + kFh / 2, kFw, kFh}, 78, 188);
+    CHECK(half == (Rect{78, 188, kFw, kFh - kFh / 2}));
+}
+
+LUMEN_TEST(asset_image, an_indexed_frame_honours_its_transparency_key) {
+    constexpr int kFw = 20, kFh = 12;
+    Fb fb(kSentinel);
+    IndexedFixture f(kFw, kFh * 4, 1, 8);
+    f.img.transparent_index = 0;
+    draw_asset_frame(fb.s, f.img, Rect{0, kFh, kFw, kFh}, 30, 40);
+    for (int y = 0; y < kFh; ++y) {
+        for (int x = 0; x < kFw; ++x) {
+            const int index = (x + (kFh + y) * 3) % 8;
+            const Rgb565 got = fb.at(30 + x, 40 + y);
+            if (index == 0) {
+                CHECK_EQ(static_cast<int>(got), static_cast<int>(kSentinel));
+            } else {
+                CHECK_EQ(static_cast<int>(got),
+                         static_cast<int>(f.expected(x, kFh + y)));
+            }
+        }
+    }
+}
+
+LUMEN_TEST(asset_image, an_opaque_indexed_frame_draws_index_zero_like_any_other) {
+    constexpr int kFw = 20, kFh = 12;
+    Fb fb(kSentinel);
+    IndexedFixture f(kFw, kFh * 4, 1, 8);
+    CHECK_EQ(f.img.transparent_index, kNoTransparency);
+    draw_asset_frame(fb.s, f.img, Rect{0, kFh, kFw, kFh}, 30, 40);
+    for (int y = 0; y < kFh; ++y) {
+        for (int x = 0; x < kFw; ++x) {
+            CHECK_EQ(static_cast<int>(fb.at(30 + x, 40 + y)),
+                     static_cast<int>(f.expected(x, kFh + y)));
+        }
+    }
+}
+
+LUMEN_TEST(asset_image, mirroring_reverses_the_source_horizontally) {
+    constexpr int kFw = 33, kFh = 17;  // odd, so a centre-column slip shows
+    Fb fb(kSentinel);
+    Rgb565Fixture f(kFw, kFh * 2, 1);
+    draw_asset_frame(fb.s, f.img, Rect{0, kFh, kFw, kFh}, 10, 20, /*mirror=*/true);
+    for (int y = 0; y < kFh; ++y) {
+        for (int x = 0; x < kFw; ++x) {
+            CHECK_EQ(static_cast<int>(fb.at(10 + x, 20 + y)),
+                     static_cast<int>(Rgb565Fixture::expected(kFw - 1 - x, kFh + y)));
+        }
+    }
+}
+
+LUMEN_TEST(asset_image, mirroring_a_column_of_a_multi_direction_sheet_uses_that_column) {
+    // The trap: mirroring must reverse within the SOURCE RECT, not within the
+    // whole atlas, or column 2 mirrored would show column 1's pixels.
+    constexpr int kFw = 32, kFh = 48;
+    Fb fb(kSentinel);
+    Rgb565Fixture f(kFw * 4, kFh * 9, 1);
+    const int dir = 2;
+    draw_asset_frame(fb.s, f.img, Rect{dir * kFw, kFh, kFw, kFh}, 0, 0, true);
+    for (int x = 0; x < kFw; ++x) {
+        CHECK_EQ(static_cast<int>(fb.at(x, 0)),
+                 static_cast<int>(Rgb565Fixture::expected(dir * kFw + kFw - 1 - x, kFh)));
+    }
+}
+
+LUMEN_TEST(asset_image, a_frame_respects_the_surfaces_clip_rectangle) {
+    // How the wheel reaches a staging band: the band is a surface whose clip
+    // rectangle is the band's window, so only the rows inside it are written.
+    constexpr int kFw = 82, kFh = 81;
+    Fb fb(kSentinel);
+    Rgb565Fixture f(kFw, kFh * 16, 1);
+    fb.s.clip_rect = Rect{0, 192, kPhysicalWidth, 12};
+    const Rect drawn = draw_asset_frame(fb.s, f.img, Rect{0, 0, kFw, kFh}, 78, 188);
+    CHECK(drawn == (Rect{78, 192, kFw, 12}));
+    CHECK_EQ(static_cast<int>(fb.at(78, 191)), static_cast<int>(kSentinel));
+    CHECK_EQ(static_cast<int>(fb.at(78, 192)),
+             static_cast<int>(Rgb565Fixture::expected(0, 4)));
+    CHECK_EQ(static_cast<int>(fb.at(78, 203)),
+             static_cast<int>(Rgb565Fixture::expected(0, 15)));
+    CHECK_EQ(static_cast<int>(fb.at(78, 204)), static_cast<int>(kSentinel));
+}
+
+LUMEN_TEST(asset_image, an_invalid_frame_request_draws_nothing) {
+    Fb fb(kSentinel);
+    Rgb565Fixture f(82, 81 * 16, 1);
+    CHECK(draw_asset_frame(fb.s, f.img, Rect{0, 0, 0, 81}, 0, 0).empty());
+    CHECK(draw_asset_frame(fb.s, f.img, Rect{0, 0, 82, 0}, 0, 0).empty());
+    AssetImage broken{};
+    CHECK(draw_asset_frame(fb.s, broken, Rect{0, 0, 10, 10}, 0, 0).empty());
+    Surface none{};
+    CHECK(draw_asset_frame(none, f.img, Rect{0, 0, 82, 81}, 0, 0).empty());
+    for (Rgb565 v : fb.storage) {
+        CHECK_EQ(static_cast<int>(v), static_cast<int>(kSentinel));
+    }
+}

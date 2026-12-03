@@ -1,0 +1,124 @@
+{
+  "status": "owner artistic review; importer not executed",
+  "source_sha256": "3ec4cc3ad187f227c6a9bcf515cfe7995ee6155c92bc05b91fcc6c577f9709c1",
+  "provisional_rectangle": [
+    76,
+    184,
+    86,
+    90
+  ],
+  "confirmed_pilot_rectangle": [
+    78,
+    188,
+    82,
+    81
+  ],
+  "actual_changed_bbox": [
+    78,
+    188,
+    82,
+    81
+  ],
+  "permitted_pixels": 4101,
+  "ever_changed_pixels": 3742,
+  "outside_permission_pixel_violations_all_frames": 0,
+  "foreground_wall_and_water_mask": "hand-traced; protected outside permission, visual review pending",
+  "front_hub_center": [
+    105.5,
+    230.0
+  ],
+  "hub_locked_pixel_count": 255,
+  "geometry": {
+    "front_projection": [
+      [
+        29.0,
+        -0.7
+      ],
+      [
+        3.1,
+        40.6
+      ]
+    ],
+    "axial_offset": [
+      23.0,
+      -3.0
+    ],
+    "spokes": 8,
+    "paddles": 16,
+    "period_deg": 45,
+    "phase_step_deg": 2.8125,
+    "rotation": "clockwise as viewed from front; inferred, feed partly hidden"
+  },
+  "frames": 16,
+  "unique_frames": 16,
+  "sheet_dimensions": [
+    82,
+    1296
+  ],
+  "png_rgba8_noninterlaced": true,
+  "opaque_alpha": true,
+  "unique_rgb_colors": 9936,
+  "unique_rgb565_colors": 2013,
+  "rgb565_key_collision_pixels": 0,
+  "atlas_crops_equal_frames": true,
+  "editable_layers_exact": true,
+  "lossless_environment_frames_equal": true,
+  "period_end_difference_pixels": 0,
+  "adjacent_changed_pixels_including_loop": [
+    1603,
+    1592,
+    1577,
+    1560,
+    1569,
+    1558,
+    1579,
+    1551,
+    1561,
+    1540,
+    1552,
+    1577,
+    1610,
+    1629,
+    1606,
+    1599
+  ],
+  "preview_pose_duration_ms": 150,
+  "speeds_rpm": [
+    1.875,
+    3.125,
+    4.6875
+  ],
+  "exploration_counts": [
+    8,
+    12,
+    16
+  ],
+  "notes": [
+    "Source rim lighting retained in place; rotating join seams/bolts model rim movement.",
+    "8/16 geometry counts inferred from visible source; hidden portions reconstructed.",
+    "No importer, renderer or physical display validation.",
+    "Newer environmental-specific contract unavailable; entry follows supplied M1A_ANIMATION_SPEC.md \u00a74. Confirm opaque overlay storage and palette budget with coding agent."
+  ],
+  "environment_gif_frame_count": 16,
+  "environment_gif_stationary_changes": 0,
+  "environment_gif_durations_ms": [
+    150,
+    150,
+    150,
+    150,
+    150,
+    150,
+    150,
+    150,
+    150,
+    150,
+    150,
+    150,
+    150,
+    150,
+    150,
+    150
+  ],
+  "speed_gif_frame_counts_and_timings_verified": true,
+  "original_source_bytes_match": true
+}

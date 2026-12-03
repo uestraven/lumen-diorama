@@ -48,6 +48,15 @@ struct AssetImage {
 
     int scale = 1;  // 1 for native, 2 for logical-resolution artwork
 
+    // Indexed images only: the palette slot treated as "do not draw", or
+    // kNoTransparency for an opaque image. The importer guarantees entry 0 is
+    // the magenta key, so sprites and masked overlays set this to 0 and
+    // backgrounds and opaque tiles leave it alone.
+    //
+    // Raw RGB565 images are always opaque: there is no key channel, and the
+    // importer refuses a non-opaque rgb565 overlay for exactly that reason.
+    int transparent_index = kNoTransparency;
+
     constexpr bool valid() const {
         return data != nullptr && width > 0 && height > 0 && scale > 0 &&
                (format == AssetFormat::kRgb565 ||
@@ -86,6 +95,34 @@ Rect draw_asset_region(Surface& dst, const AssetImage& img, const Rect& physical
 
 // Draw the whole image at the origin. Convenience for a full-screen background.
 Rect draw_asset(Surface& dst, const AssetImage& img);
+
+// Draw ONE FRAME of a multi-frame asset.
+//
+// `src` is a rectangle in AUTHORED image coordinates - for a vertical atlas of
+// `frames` frames each `fh` tall, frame f is {0, f * fh, fw, fh}; for a
+// character sheet with directions across, frame (dir, f) is
+// {dir * fw, f * fh, fw, fh}. One function therefore serves both layouts, and
+// the difference between an environmental overlay and a character sprite is
+// arithmetic in the caller rather than a second blitter.
+//
+// `dst_x`, `dst_y` are PHYSICAL coordinates in `dst`'s scene space: where the
+// frame's top-left lands on the panel. The frame is drawn at `img.scale`, so a
+// 2x asset covers 2*src.w by 2*src.h physical pixels.
+//
+// `mirror` reverses the source horizontally, for a 3-direction character sheet
+// whose left column is the mirror of its right. Unused by the character set,
+// which authors all four directions, and retained so the capability is not
+// lost.
+//
+// NOTHING IS COPIED. Source pixels are read straight from flash, one at a
+// time, into whatever surface `dst` wraps - so a 212,544-byte atlas costs no
+// SRAM at all and only the frame's own footprint is touched.
+//
+// Clipped three ways, like draw_asset_region(): against `src`'s intersection
+// with the image, against the surface, and against its clip rectangle. Returns
+// the physical rectangle actually written, empty if nothing was.
+Rect draw_asset_frame(Surface& dst, const AssetImage& img, const Rect& src,
+                      int dst_x, int dst_y, bool mirror = false);
 
 }  // namespace lumen
 

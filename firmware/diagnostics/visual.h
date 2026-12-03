@@ -46,6 +46,8 @@ enum class VisualMode : int {
     kPattern,        // a single static pattern, composed once and held
     kBench10,        // M1-A: ten characters, for the performance baseline
     kCandidate,      // M1-A: one artistic candidate background, composed once
+    kWheelE01,       // M1-A E01: candidate B's background, with the waterwheel
+                     // turning. The first production environmental animation.
 };
 
 const char* visual_mode_name(VisualMode m);
@@ -116,6 +118,11 @@ bool visual_select_bench10();
 // the owner is judging the picture, and anything added to it is a thumb on the
 // scale.
 bool visual_select_candidate(int n);
+
+// E01: compose candidate B's approved background once, then animate the
+// waterwheel in its own 82x81 region. Everything else on the panel is static,
+// which is what makes a flicker in stationary scenery attributable.
+bool visual_select_wheel();
 int visual_current_candidate();
 
 // Select static pattern `index` (0..static_pattern_count()-1). Renders it once

@@ -68,7 +68,7 @@ Three architectural conflicts, identified **before** artwork production:
 | **Rectangles are wrong for water — measured** | **56.5% of the declared water rectangles is stationary scenery**, measured on the approved Candidate B background. `mill_cascade` is only **20.1%** water. Resolution: masked overlays (`opaque: false`), so stationary scenery comes from the background and a phase change cannot touch it |
 | **The waterwheel has no background behind it** | The approved background contains the wheel in one position, so there are no pixels to restore when a spoke rotates away. Resolution: **opaque complete tiles** including the scene behind — and the owner's crop has **2,369 distinct RGB565 colours**, so an indexed tile cannot preserve pixel-identity and **RGB565 is forced** |
 | **The waterfall lies 82% inside the wheel tile** | Overlap **3,286 px — 42% of the tile**. An opaque tile drawn after the fall erases it; drawn before, the fall paints over the spokes. Recommended: **merge them into one element**, since the water drives the wheel and their motion is not independent |
-| **Dirty-region capacity overflows** | Ten characters (20 rects) + five elements (7 regions) = **27 against `kMaxDirtyRegions` 24**. **Approved fix:** raise to 40, costing **+256 B** of static SRAM. The reserve is untouched |
+| **Dirty-region capacity overflows** | Ten characters (20 rects) + five elements (7 regions) = **27 against `kMaxDirtyRegions` 24**. **Approved fix:** raise to 40, costing **+256 B of stack** (the list is a local, not a global). The reserve is untouched |
 
 | Budget | |
 |---|---|

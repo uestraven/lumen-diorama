@@ -115,6 +115,51 @@ void commit_region(const Rect& logical_region, const StillSceneState& st, Commit
     }
 }
 
+void commit_physical_region(const Rect& physical_region, ComposeBandFn compose,
+                            void* ctx, CommitMode mode, CommitStats& stats) {
+    if (compose == nullptr) {
+        return;
+    }
+    const Rect region = clip(physical_region, Rect{0, 0, kPhysicalWidth, kPhysicalHeight});
+    if (region.empty()) {
+        return;
+    }
+    ++stats.regions;
+
+    // Bands are aligned to the band grid rather than to the region's own top,
+    // so a region starting at an odd row still produces windows the staging
+    // buffer can hold and the beam check can reason about.
+    for (int y = region.y; y < region.bottom(); ) {
+        const int next = ((y / kStageRows) + 1) * kStageRows;
+        const int bottom = next < region.bottom() ? next : region.bottom();
+        const Rect window{region.x, y, region.w, bottom - y};
+
+        Surface s = stage_surface(window);
+
+        const std::uint32_t t0 = time_us_32();
+        compose(s, window, ctx);
+        stats.compose_us += time_us_32() - t0;
+
+        if (mode == CommitMode::kBeamAware) {
+            const std::uint32_t waited = wait_for_beam_to_leave(window);
+            if (waited > 0) {
+                ++stats.beam_waits;
+                stats.beam_wait_us += waited;
+            }
+        }
+
+        Surface dst = fb::surface();
+        const std::uint32_t t2 = time_us_32();
+        blit_region(dst, s, window);
+        stats.commit_us += time_us_32() - t2;
+
+        ++stats.bands;
+        stats.pixels += static_cast<std::uint32_t>(window.w) *
+                        static_cast<std::uint32_t>(window.h);
+        y = bottom;
+    }
+}
+
 std::uintptr_t stage_base_address() { return reinterpret_cast<std::uintptr_t>(g_stage); }
 
 }  // namespace fb

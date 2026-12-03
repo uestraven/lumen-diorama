@@ -22,6 +22,7 @@
 #include "firmware/diagnostics/visual.h"
 #include "firmware/hal/signal_tuning.h"
 #include "firmware/renderer/candidates.h"
+#include "firmware/renderer/waterwheel.h"
 #include "firmware/renderer/staging.h"
 #include "firmware/hal/backlight.h"
 #include "firmware/hal/board_pins.h"
@@ -361,6 +362,13 @@ void describe_active_workload(char* out, std::size_t cap) {
             std::snprintf(out, cap, "mode=cand%c held",
                           'A' + static_cast<char>(visual_current_candidate() - 1));
             return;
+        case VisualMode::kWheelE01:
+            std::snprintf(out, cap, "mode=wheel frame=%d/%d %s%s",
+                          fb::waterwheel_frame(),
+                          static_cast<int>(fb::waterwheel_frames()),
+                          fb::wheel_speed_name(fb::waterwheel_speed()),
+                          fb::waterwheel_paused() ? " paused" : "");
+            return;
         case VisualMode::kBench10:
             std::snprintf(out, cap, "mode=bench10 path=%s fps=%d",
                           visual_path() == VisualPath::kStaged ? "staged" : "legacy",
@@ -488,6 +496,55 @@ void report_visual() {
 //
 // Every metric the M1-A brief asks for, in one block, so the owner can paste it
 // back as a single artefact. Deliberately explicit about what it is NOT.
+// The E01 waterwheel report. Serial only, like every other report here: the
+// diagnostic controls must not put a menu or a label on the panel, because the
+// owner is looking at a diorama.
+void report_wheel() {
+    print_rule();
+    std::printf("E01 WATERWHEEL - candidate B\n");
+    print_rule();
+    if (!fb::waterwheel_available()) {
+        std::printf("  E01 artwork is NOT LINKED into this build\n");
+        print_rule();
+        return;
+    }
+    const Rect r = fb::waterwheel_rect();
+    const std::uint32_t pm = fb::wheel_speed_period_ms(fb::waterwheel_speed());
+    const std::uint32_t loop = pm * fb::waterwheel_frames();
+    const std::uint32_t mrpm = fb::wheel_milli_rpm(pm);
+
+    std::printf("  state           %s%s\n",
+                fb::waterwheel_enabled() ? "animating" : "disabled",
+                fb::waterwheel_paused() ? ", PAUSED" : "");
+    std::printf("  frame           %d of %d\n", fb::waterwheel_frame(),
+                static_cast<int>(fb::waterwheel_frames()));
+    print_kv_u32("phase changes", fb::waterwheel_phase_changes(), "");
+    std::printf("  speed           %s%s\n",
+                fb::wheel_speed_name(fb::waterwheel_speed()),
+                fb::waterwheel_speed() == fb::WheelSpeed::kModerate
+                    ? " (owner-approved)" : "");
+    print_kv_u32("phase duration", pm, "ms");
+    print_kv_u32("loop duration", loop, "ms");
+    // One revolution is eight loops: the wheel has eightfold symmetry, so 45
+    // degrees returns it to an identical pose.
+    print_kv_u32("revolution", loop * 8u, "ms");
+    std::printf("  rotation        %lu.%03lu RPM\n",
+                static_cast<unsigned long>(mrpm / 1000u),
+                static_cast<unsigned long>(mrpm % 1000u));
+    print_rule();
+    std::printf("  rectangle       [%d,%d,%d,%d]  %d px\n", r.x, r.y, r.w, r.h,
+                r.w * r.h);
+    print_kv_u32("atlas flash", fb::waterwheel_flash_bytes(), "bytes");
+    std::printf("  storage         raw RGB565, opaque complete tiles\n");
+    std::printf("  SRAM for assets 0 bytes - read from flash in place\n");
+    print_rule();
+    std::printf("  Stationary scenery inside the tile is byte-identical to the\n");
+    std::printf("  approved background, proven at BUILD time against an explicit\n");
+    std::printf("  permitted-change mask. The waterfall and river beside the\n");
+    std::printf("  wheel are STILL - no waterfall animation exists.\n");
+    print_rule();
+}
+
 // The M1-A candidate report. Serial only - nothing is ever drawn over the
 // artwork, because the owner is judging the picture.
 void report_candidates() {
@@ -852,6 +909,10 @@ void print_help() {
     std::printf("M1-A ARTISTIC COMPARISON\n");
     std::printf("  cand a | b | c              show one candidate background, held\n");
     std::printf("  cand status                 all three, with flash and format detail\n");
+    std::printf("  wheel on | off              E01 waterwheel on candidate B\n");
+    std::printf("  wheel pause [n] | resume    hold the current or frame n, 0..15\n");
+    std::printf("  wheel slow|moderate|fast    1.875 | 3.125 | 4.6875 RPM\n");
+    std::printf("  wheel status                phase, timing, rectangle, flash\n");
     std::printf("  visual path legacy | staged how a localized update reaches the panel\n");
     std::printf("  visual beam on | off        staged commits wait for the scanout\n");
     print_rule();
@@ -1132,6 +1193,82 @@ bool dispatch(const Tokens& t) {
                         visual_vsync() ? "on" : "off",
                         visual_requested_fps() > 0 ? "paced" : "unpaced");
         }
+        return true;
+    }
+
+    if (iequals(c0, "wheel") || iequals(c0, "e01")) {
+        const char* c1 = t.arg(1);
+        if (c1 == nullptr || iequals(c1, "status")) {
+            report_wheel();
+            return true;
+        }
+        if (!fb::waterwheel_available()) {
+            std::printf("wheel ERROR E01 artwork is not linked into this build\n");
+            return true;
+        }
+        if (iequals(c1, "on") || iequals(c1, "start")) {
+            if (!visual_select_wheel()) {
+                std::printf("wheel ERROR could not select E01\n");
+                return true;
+            }
+            std::printf("wheel ON candidate B background + E01, %s\n",
+                        fb::wheel_speed_name(fb::waterwheel_speed()));
+            return true;
+        }
+        if (iequals(c1, "off") || iequals(c1, "stop")) {
+            // Restores the original background over the wheel's rectangle, so
+            // the panel shows the approved still scene rather than a frozen
+            // rotation phase.
+            fb::waterwheel_disable();
+            std::printf("wheel OFF original background restored over [%d,%d,%d,%d]\n",
+                        fb::waterwheel_rect().x, fb::waterwheel_rect().y,
+                        fb::waterwheel_rect().w, fb::waterwheel_rect().h);
+            return true;
+        }
+        if (iequals(c1, "pause") || iequals(c1, "hold")) {
+            const char* c2 = t.arg(2);
+            if (c2 != nullptr) {
+                int frame = 0;
+                if (!parse_uint(c2, fb::waterwheel_frames() - 1, &frame)) {
+                    std::printf("wheel ERROR expected a frame 0..%d\n",
+                                static_cast<int>(fb::waterwheel_frames()) - 1);
+                    return true;
+                }
+                fb::waterwheel_hold(frame);
+            } else {
+                fb::waterwheel_pause();
+            }
+            fb::CommitStats cs;
+            fb::waterwheel_redraw(cs);
+            std::printf("wheel PAUSED frame=%d/%d\n", fb::waterwheel_frame(),
+                        static_cast<int>(fb::waterwheel_frames()));
+            return true;
+        }
+        if (iequals(c1, "resume") || iequals(c1, "play")) {
+            fb::waterwheel_resume();
+            std::printf("wheel RESUMED %s\n",
+                        fb::wheel_speed_name(fb::waterwheel_speed()));
+            return true;
+        }
+        if (iequals(c1, "slow") || iequals(c1, "moderate") || iequals(c1, "normal") ||
+            iequals(c1, "fast")) {
+            const fb::WheelSpeed sp = iequals(c1, "slow") ? fb::WheelSpeed::kSlow
+                                    : iequals(c1, "fast") ? fb::WheelSpeed::kFast
+                                                          : fb::WheelSpeed::kModerate;
+            fb::waterwheel_set_speed(sp);
+            const std::uint32_t pm = fb::wheel_speed_period_ms(sp);
+            const std::uint32_t mrpm = fb::wheel_milli_rpm(pm);
+            std::printf("wheel SPEED %s phase=%lums loop=%lums %lu.%03lu RPM%s\n",
+                        fb::wheel_speed_name(sp),
+                        static_cast<unsigned long>(pm),
+                        static_cast<unsigned long>(pm * fb::waterwheel_frames()),
+                        static_cast<unsigned long>(mrpm / 1000u),
+                        static_cast<unsigned long>(mrpm % 1000u),
+                        sp == fb::WheelSpeed::kModerate ? " (approved)" : "");
+            return true;
+        }
+        std::printf("wheel ERROR expected on|off|pause [n]|resume|slow|moderate|"
+                    "fast|status\n");
         return true;
     }
 

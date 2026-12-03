@@ -38,7 +38,20 @@ namespace lumen {
 // overflow is handled by WIDENING a region - which is correct but does more
 // work, and a benchmark that silently did more work than a well-sized list
 // would is a benchmark that measures the wrong thing.
-constexpr int kMaxDirtyRegions = 24;
+// Ten characters contribute 22 rectangles before merging - a previous and a
+// current position each, plus water and smoke. Five environmental elements add
+// seven more, which is 27 against the old limit of 24: overflow is handled by
+// WIDENING a region, which is correct but does more work, and a renderer that
+// silently does more work than a well-sized list would is what this constant
+// was raised from 12 to 24 to avoid in the first place.
+//
+// 40 costs 16 bytes per entry: DirtyList grows from 392 to 648 bytes. The
+// increase lands on the STACK rather than in static SRAM, because the only
+// instance in the firmware is a local in visual_tick() - core-0 stack
+// high-water was 1,776 bytes of 8,192, so +256 takes it to roughly 2,032.
+// Static SRAM and the 16 KiB reserve are untouched.
+// Approved by the owner, 2026-12-03. docs/art/M1A_ENVIRONMENT_CONTRACT.md §4d.
+constexpr int kMaxDirtyRegions = 40;
 
 // An accumulate-and-merge list of rectangles.
 //

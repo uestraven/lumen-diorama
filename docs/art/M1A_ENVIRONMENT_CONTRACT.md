@@ -413,7 +413,7 @@ well-sized list would is exactly what the benchmark was sized to avoid.
 
 | Fix | Cost |
 |---|---|
-| Raise `kMaxDirtyRegions` to **40** | `DirtyList` grows from **392 B to 648 B** — **+256 B** of static SRAM |
+| Raise `kMaxDirtyRegions` to **40** | `DirtyList` grows from **392 B to 648 B** — **+256 B of STACK**, not static SRAM: the list is a local in `visual_tick()`, not a global |
 
 **+256 B against 19,852 B uncommitted after the 16 KiB reserve.** The reserve is
 untouched. This is a one-constant change with a test already asserting the list
@@ -685,10 +685,10 @@ saves flash too** — `[20, 159, 196, 243]` at 27.2% fill is 47,628 px of which
 | | Bytes |
 |---|---|
 | Environmental assets in SRAM | **0** — flash-resident, read in place |
-| `DirtyList` 24 → 40 regions | **+256** — **approved by the owner** for implementation and validation |
+| `DirtyList` 24 → 40 regions | **+256 B of STACK, not static SRAM** — the list is a local in `visual_tick()`. Approved by the owner, now implemented |
 | Staging band | **11,520, unchanged** |
 | Second framebuffer | **none** |
-| **Uncommitted SRAM after the change** | **19,596 B**, reserve intact |
+| **Uncommitted SRAM after the change** | **unchanged by the dirty list.** Measured at 19,824 B after E01's own 28 B of globals |
 
 ### Staging band capacity — no conflict
 

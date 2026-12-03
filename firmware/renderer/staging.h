@@ -101,6 +101,23 @@ void commit_region(const Rect& logical_region, const StillSceneState& st, Commit
 // same addressing rather than a second copy of this logic.
 Surface stage_surface(const Rect& physical_window);
 
+// Compose an arbitrary PHYSICAL region band by band and commit it.
+//
+// `commit_region()` above composes the diagnostic scene; this is the same
+// machinery - the same bounded band, the same beam-aware wait, the same
+// one-pass copy - with the composition left to the caller. An environmental
+// element supplies a function that fills one band window, and gets atomicity
+// and beam awareness for free rather than reimplementing them.
+//
+// `compose` must fill the whole window: the band is NOT cleared first, so a
+// partial fill leaves whatever the previous band left behind. That is the same
+// contract compose_region() honours, and the reason environmental elements
+// draw the background before they draw themselves.
+using ComposeBandFn = void (*)(Surface& stage, const Rect& physical_window, void* ctx);
+
+void commit_physical_region(const Rect& physical_region, ComposeBandFn compose,
+                            void* ctx, CommitMode mode, CommitStats& stats);
+
 // Address of the staging buffer, for the memory report.
 std::uintptr_t stage_base_address();
 

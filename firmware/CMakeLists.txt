@@ -85,6 +85,7 @@ add_executable(lumen_m0_diagnostics
     hal/st7701.cpp
     hal/sysinfo.cpp
     renderer/candidates.cpp
+    renderer/waterwheel.cpp
     renderer/framebuffer.cpp
     renderer/staging.cpp
     storage/sd_backend.cpp

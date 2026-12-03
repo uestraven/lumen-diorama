@@ -15,6 +15,7 @@
 #include "firmware/hal/display_timing.h"
 #include "firmware/hal/rgb_scanout.h"
 #include "firmware/renderer/candidates.h"
+#include "firmware/renderer/waterwheel.h"
 #include "firmware/renderer/framebuffer.h"
 #include "firmware/renderer/staging.h"
 
@@ -316,6 +317,8 @@ const char* visual_mode_name(VisualMode m) {
         case VisualMode::kPattern: return "static pattern, composed once";
         case VisualMode::kBench10: return "M1-A ten-character benchmark";
         case VisualMode::kCandidate: return "M1-A artistic candidate, composed once";
+        case VisualMode::kWheelE01:
+            return "M1-A E01 waterwheel on candidate B, everything else still";
     }
     return "unknown";
 }
@@ -394,6 +397,7 @@ bool visual_select(int id) {
         case VisualMode::kPattern:
         case VisualMode::kBench10:
         case VisualMode::kCandidate:
+        case VisualMode::kWheelE01:
             break;
     }
     return true;
@@ -417,6 +421,23 @@ bool visual_select_candidate(int n) {
 }
 
 int visual_current_candidate() { return g_candidate; }
+
+bool visual_select_wheel() {
+    if (!fb::waterwheel_available()) {
+        return false;
+    }
+    g_mode = VisualMode::kWheelE01;
+    reset_counters(time_us_64());
+    hal::backlight_set(g_brightness);
+    // Candidate B's approved background, composed once through the staging band
+    // exactly as `cand b` does. Nothing redraws it afterwards: only the wheel's
+    // own 82x81 rectangle is ever written again, which is what makes a flicker
+    // anywhere else attributable to something other than this renderer.
+    g_candidate_commit_us = fb::candidate_render(fb::Candidate::kB);
+    g_candidate = static_cast<int>(fb::Candidate::kB);
+    fb::waterwheel_enable();
+    return true;
+}
 
 bool visual_select_bench10() {
     g_mode = VisualMode::kBench10;
@@ -514,6 +535,39 @@ void visual_tick(std::uint64_t now_us) {
         return;
     }
 
+    // E01 is paced by its own phase clock, not by the frame pacer: the wheel
+    // must turn at 3.125 RPM whatever rate the render loop achieves, and it
+    // writes nothing at all on the updates where the frame has not changed.
+    if (g_mode == VisualMode::kWheelE01) {
+        const std::uint32_t t_start = time_us_32();
+        fb::CommitStats cs;
+        const bool drew = fb::waterwheel_tick(now_us / 1000ull, cs);
+        ++g_frames;
+        if (drew) {
+            g_last_compose_us = cs.compose_us;
+            g_last_commit_us = cs.commit_us;
+            g_regions = cs.regions;
+            g_bands = cs.bands;
+            g_pixels_written = cs.pixels;
+            g_commit_us_sum += cs.commit_us;
+            if (cs.commit_us > g_max_commit_us) {
+                g_max_commit_us = cs.commit_us;
+            }
+            g_beam_waits += cs.beam_waits;
+            g_beam_wait_us += cs.beam_wait_us;
+            if (cs.beam_wait_us > g_max_beam_wait_us) {
+                g_max_beam_wait_us = cs.beam_wait_us;
+            }
+            const std::uint32_t total = time_us_32() - t_start;
+            g_total_us_sum += total;
+            g_last_total_us = total;
+            if (total > g_max_total_us) {
+                g_max_total_us = total;
+            }
+        }
+        return;
+    }
+
     // Frame pacing. Monotonic deadlines rather than sleeps, so a slow update
     // does not shift every later deadline.
     if (g_requested_fps > 0) {
@@ -597,6 +651,7 @@ void visual_tick(std::uint64_t now_us) {
         case VisualMode::kV02Brightness:
         case VisualMode::kPattern:
         case VisualMode::kCandidate:
+        case VisualMode::kWheelE01:
             break;
     }
 

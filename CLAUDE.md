@@ -393,7 +393,7 @@ When you make a new one, add a row and write the rationale next to the code.
   (`opaque: false`) so the background supplies the still parts and a phase change
   cannot touch them.
 - **`kMaxDirtyRegions` is 24, and ten characters plus five environmental elements
-  need 27.** Raise it to 40 (+256 B) before the combined workload exists, or
+  need 27.** Raise it to 40 (+256 B of STACK - the list is a local in visual_tick(), not a global) before the combined workload exists, or
   overflow silently widens regions and inflates every measurement (risk R38).
 - **Dirty-area coverage is not comparable to a flash-bandwidth figure.** The
   plan's "25% of the panel = 3.5 MB/s" assumed 2 B/px, background reads only.

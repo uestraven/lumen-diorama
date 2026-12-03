@@ -1166,9 +1166,11 @@ work, and a renderer that silently does more work than a well-sized list would i
 exactly what `kMaxDirtyRegions` was raised from 12 to 24 to avoid when the
 ten-character benchmark was built.
 
-**Fix:** raise to **40**. `DirtyList` grows from **392 B to 648 B** — **+256 B**
-of static SRAM against 19,852 B uncommitted, leaving **19,596 B** and the 16 KiB
-reserve untouched.
+**Fix:** raise to **40**. `DirtyList` grows from **392 B to 648 B** — and the
+increase lands on the **STACK**, not in static SRAM, because the list is a local
+in `visual_tick()` rather than a global. Core-0 stack high-water was 1,776 B of
+8,192, so **+256 B takes it to roughly 2,032 B**. Static SRAM and the 16 KiB
+reserve are untouched.
 
 **Mitigation beyond the constant:** extend the existing no-overflow test from the
 benchmark workload to the combined environmental workload, so the number cannot

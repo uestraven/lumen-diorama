@@ -6,6 +6,7 @@
 # board (see docs/architecture/ARCHITECTURE.md, "Two-tier source layout").
 
 add_library(lumen_engine STATIC
+    src/anim_phase.cpp
     src/asset_image.cpp
     src/calendar.cpp
     src/checksum.cpp
