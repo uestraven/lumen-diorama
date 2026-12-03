@@ -1,0 +1,49 @@
+LUMEN M0 diagnostic firmware - build metadata
+=============================================
+
+Generated:            2026-12-03T05:10:44Z (packaging time, not build time)
+
+Source
+------
+NOTE: the commit below is the source the firmware was BUILT from.
+      This file is itself committed afterwards, so the commit that
+      contains it is one later. That offset is expected: a checksum
+      manifest cannot contain its own commit hash.
+
+      The firmware embeds its source commit, so rebuilding at any
+      LATER commit produces a different - and equally correct -
+      checksum. SHA256SUMS.txt describes the artifact built from the
+      commit named here, which is the one in dist/lumen-m0.uf2.
+git commit:           b51538778e8161903610ceef80254a5f3880bea0
+commit in the binary: b51538778e81 (read back from the ELF)
+git branch:           main
+working tree:         clean (excluding dist/, which is build output)
+
+Toolchain
+---------
+arm-none-eabi-gcc:    arm-none-eabi-gcc (Arm GNU Toolchain 14.2.Rel1 (Build arm-14.52)) 14.2.1 20241119
+arm-none-eabi-ld:     GNU ld (Arm GNU Toolchain 14.2.Rel1 (Build arm-14.52)) 2.43.1.20241119
+cmake:                cmake version 4.5.1
+ninja:                1.13.2
+python3:              Python 3.15.2
+
+Pico SDK
+--------
+path:                 $HOME/.lumen-toolchain/pico-sdk
+tag:                  2.3.1
+commit:               079c6f39023649b154152db30f1d781e884879bc
+tinyusb commit:       86ad6e56c1700e85f1c5678607a762cfe3aa2f47
+
+Build configuration
+-------------------
+board header:         firmware/boards/lumen_rp2350_lcd_4.h
+platform:             rp2350-arm-s (Cortex-M33, secure)
+target:               lumen_m0_diagnostics
+system clock:         150 MHz (SDK default; NOT overclocked)
+
+Host
+----
+uname:                Linux 5.10.273-289.1137.amzn2int.x86_64 x86_64
+distribution:         Amazon Linux 2
+glibc:                2.26
+unknown

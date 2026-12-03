@@ -89,7 +89,7 @@ implementation detail, and needs the owner's agreement.
 | Milestone | Scope |
 |---|---|
 | **M0** | Dev environment, hardware investigation, diagnostic firmware, host tests, physical validation package. **COMPLETE — Gate B passed 2026-12-03. `docs/milestones/M0_FINAL_REPORT.md`.** |
-| M1 | Rendering engine and first Willowbrook scene. **Current milestone.** M1-A artistic resolution study **in progress, at the art-agent handoff** (`docs/milestones/M1A_PLAN.md`); then M1-B asset architecture, M1-C production renderer, M1-D artistic proof of concept. |
+| M1 | Rendering engine and first Willowbrook scene. **Current milestone.** M1-A artistic resolution study **in progress, at the character-art handoff**: static comparison validated on hardware (`docs/milestones/M1A_PHYSICAL_VALIDATION.md`), **artistic selection pending**, animation formats confirmed (`docs/art/M1A_ANIMATION_SPEC.md`); then M1-B asset architecture, M1-C production renderer, M1-D artistic proof of concept. |
 | M2 | Village construction and environment art. |
 | M3 | Inhabitant simulation: occupations, routines, needs. |
 | M4 | Time, weather, seasons, events. |
@@ -97,8 +97,9 @@ implementation detail, and needs the owner's agreement.
 | M6 | Enclosure design and fabrication. |
 | M7 | Battery-operation evaluation and the production configuration mechanism. `docs/architecture/POWER_AND_TIME.md`. |
 
-**M0 is closed; M1 is ready but not started.** Do not implement M1 work until
-the owner says to begin.
+**M0 is closed. M1-A is in progress and stops at the character-art handoff.**
+Do not begin M1-B, M1-C or M1-D, and do not make the artistic selection — that
+is the owner's.
 
 **Art and engineering are separate responsibilities**, by owner decision:
 
@@ -137,7 +138,7 @@ lumen-diorama/
 ### The two-tier source rule
 
 **`engine/` must not include a single Pico SDK header.** This is load-bearing,
-not stylistic. It is what lets 328 host tests exercise the same code that runs
+not stylistic. It is what lets 371 host tests exercise the same code that runs
 on the board: colour conversion, coordinate transforms, integer scaling,
 clipping, sprite transparency, animation indexing, calendar arithmetic, RTC
 register packing, command parsing, benchmark statistics and the storage safety
@@ -219,6 +220,10 @@ alternatives rejected. The existing ones:
 | **The M0 architecture baseline is LOCKED** | `docs/milestones/M0_FINAL_REPORT.md` §13 |
 | **Assets are flash-resident and read in place; they cost zero SRAM** | `docs/art/M1A_ASSET_SPEC.md` §9 |
 | **No permanent asset architecture until the candidate comparison justifies one** | `docs/milestones/M1A_PLAN.md` §4 |
+| **One `draw_asset_region()` for all candidate formats, not three band-fill functions** | `engine/include/lumen/asset_image.h` |
+| **Four character movement directions, directions-across/frames-down sheets; eight rejected** | `docs/art/M1A_ANIMATION_SPEC.md` §2-3 |
+| **Animation regions live in the candidate manifest, validated in the same pass as the art** | `docs/art/M1A_ANIMATION_SPEC.md` §5 |
+| **Full-length checksums everywhere, never abbreviations** | risk R27 |
 | Heartbeat and `status` share one workload description | `firmware/diagnostics/console.cpp` |
 | **Production baseline: 15 MHz / divider 5 / staged updates / 30 FPS, selected at boot** | `firmware/hal/display_timing.h`, `firmware/main.cpp` |
 | **Power: USB primary; battery evaluated in M7** | `docs/architecture/POWER_AND_TIME.md` §2 |

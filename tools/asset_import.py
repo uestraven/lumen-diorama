@@ -60,6 +60,7 @@ KIND_BACKGROUND_INDEXED = "background_indexed"
 KIND_SPRITE_SHEET = "sprite_sheet"
 KIND_TILESET = "tileset"
 KIND_OCCLUSION_MASK = "occlusion_mask"
+KIND_ANIMATION_OVERLAY = "animation_overlay"
 
 KINDS = (
     KIND_BACKGROUND_RGB565,
@@ -67,7 +68,30 @@ KINDS = (
     KIND_SPRITE_SHEET,
     KIND_TILESET,
     KIND_OCCLUSION_MASK,
+    KIND_ANIMATION_OVERLAY,
 )
+
+# --- Character facing ----------------------------------------------------
+#
+# Four directions, in this order, always. The composition is a raised
+# three-quarter view with a winding path, so characters move both across and up
+# the screen; horizontal-only facing would look wrong the moment one walked
+# toward the bridge.
+#
+# Eight directions was considered and rejected: it doubles the character art for
+# a diorama whose paths are mostly one axis at a time, and diagonal movement
+# renders perfectly acceptably using the dominant axis.
+#
+# The order is fixed rather than declared, because a sheet whose columns are in
+# a different order than the manifest claims renders a character facing the
+# wrong way - and that looks like an art mistake.
+DIRECTIONS = ("down", "left", "right", "up")
+
+# Minimum clear rows above a chimney for smoke to rise through, in AUTHORED
+# pixels of that asset. Candidate A's background has about 19 and the suggested
+# figure was 20, which is the kind of thing worth checking mechanically rather
+# than by eye.
+MIN_SMOKE_CLEARANCE = 20
 
 BLOB_MAGIC = b"LUMA"
 BLOB_VERSION = 1
@@ -312,11 +336,34 @@ def validate_asset(entry: dict, png: Png, root: str) -> list[str]:
         fw = int(entry["frame_width"])
         fh = int(entry["frame_height"])
         frames = int(entry["frames"])
+        dirs = int(entry.get("directions", 1))
+        mirror = bool(entry.get("mirror_left_from_right", False))
         _require(fw > 0 and fh > 0 and frames > 0,
                  f"{name}: frame_width, frame_height and frames must be positive")
-        _require(w == fw,
-                 f"{name}: sheet width {w} must equal frame_width {fw} - frames "
-                 f"are stacked vertically, one column")
+        _require(dirs in (1, 3, 4),
+                 f"{name}: directions must be 1, 3 or 4, got {dirs}. Four is the "
+                 f"supported set {DIRECTIONS}; three means left is mirrored from "
+                 f"right; one means the character has a single facing")
+        _require(not mirror or dirs == 3,
+                 f"{name}: mirror_left_from_right only applies to a 3-direction "
+                 f"sheet")
+        _require(dirs != 3 or mirror,
+                 f"{name}: a 3-direction sheet must set "
+                 f"mirror_left_from_right: true and omit the LEFT column; the "
+                 f"order is then {DIRECTIONS[0]}, {DIRECTIONS[2]}, {DIRECTIONS[3]}")
+        order = entry.get("direction_order")
+        if order is not None:
+            expected = ([DIRECTIONS[0], DIRECTIONS[2], DIRECTIONS[3]] if dirs == 3
+                        else list(DIRECTIONS[:dirs]))
+            _require(list(order) == expected,
+                     f"{name}: direction_order must be {expected}; the column "
+                     f"order is fixed, and a sheet whose columns disagree with it "
+                     f"renders a character facing the wrong way")
+        # Directions across, animation frames down. A 1-direction sheet is the
+        # single-column layout the M0 diagnostic sprites use, unchanged.
+        _require(w == fw * dirs,
+                 f"{name}: sheet width {w} must be frame_width x directions "
+                 f"= {fw * dirs} - directions run ACROSS, frames run DOWN")
         _require(h == fh * frames,
                  f"{name}: sheet height {h} must be frame_height x frames "
                  f"= {fh * frames}")
@@ -344,6 +391,43 @@ def validate_asset(entry: dict, png: Png, root: str) -> list[str]:
         _require(ts > 0, f"{name}: tile_size must be positive")
         _require(w % ts == 0 and h % ts == 0,
                  f"{name}: {w}x{h} is not a whole number of {ts}x{ts} tiles")
+
+    elif kind == KIND_ANIMATION_OVERLAY:
+        fw = int(entry["frame_width"])
+        fh = int(entry["frame_height"])
+        frames = int(entry["frames"])
+        origin = entry.get("origin")
+        _require(fw > 0 and fh > 0 and frames >= 2,
+                 f"{name}: frame_width, frame_height must be positive and frames "
+                 f"must be at least 2 - a one-phase animation is a static asset")
+        _require(w == fw,
+                 f"{name}: overlay width {w} must equal frame_width {fw} - phases "
+                 f"are stacked vertically, one column")
+        _require(h == fh * frames,
+                 f"{name}: overlay height {h} must be frame_height x frames "
+                 f"= {fh * frames}")
+        _require(isinstance(origin, list) and len(origin) == 2,
+                 f"{name}: origin must be [x, y] - where the overlay sits on the "
+                 f"background, in that background's authored coordinates")
+        ox, oy = int(origin[0]), int(origin[1])
+        _require(ox >= 0 and oy >= 0,
+                 f"{name}: origin ({ox}, {oy}) must be non-negative")
+        scale = int(entry.get("logical_scale", 1))
+        canvas_w = LOGICAL_W if scale == 2 else PHYSICAL_W
+        canvas_h = LOGICAL_H if scale == 2 else PHYSICAL_H
+        _require(ox + fw <= canvas_w and oy + fh <= canvas_h,
+                 f"{name}: the overlay at origin ({ox}, {oy}) sized {fw}x{fh} "
+                 f"runs off a {canvas_w}x{canvas_h} canvas")
+        # Water is opaque inside its rectangle; smoke is not. Declaring it is
+        # what tells the renderer whether to skip transparent pixels.
+        _require("opaque" in entry,
+                 f"{name}: set \"opaque\": true for water (fills its rectangle) "
+                 f"or false for smoke and other overlays with transparency")
+        if entry["opaque"]:
+            sampled_clear = sum(1 for y in range(0, h, 5) for x in range(0, w, 5)
+                                if png.pixel(x, y)[3] == 0)
+            _require(sampled_clear == 0,
+                     f"{name}: declared opaque but has transparent pixels")
 
     elif kind == KIND_OCCLUSION_MASK:
         _require((w, h) == (PHYSICAL_W, PHYSICAL_H),
@@ -402,6 +486,115 @@ MANIFEST_SCHEMA = """{
 }"""
 
 
+# --- Animation regions ---------------------------------------------------
+#
+# Replaces preliminary_regions.json, which held estimates. These are AUTHORED
+# coordinates the art agent is accountable for, validated here and emitted into
+# the generated header so M1-C consumes numbers rather than guesses.
+
+REGION_KINDS = ("water", "smoke", "walkable", "occlusion")
+
+
+def validate_regions(manifest: dict) -> list[str]:
+    """Check the regions block. Returns advisory notes."""
+    notes: list[str] = []
+    regions = manifest.get("regions")
+    if regions is None:
+        return ["no regions block: animation areas are undefined, so water, "
+                "smoke and character routes cannot be implemented"]
+
+    _require(isinstance(regions, dict),
+             "manifest: 'regions' must be an object keyed by region kind")
+    for key in regions:
+        _require(key in REGION_KINDS,
+                 f"manifest: unknown region kind {key!r}; expected one of "
+                 f"{', '.join(REGION_KINDS)}")
+
+    scale = int(manifest.get("region_scale", 1))
+    _require(scale in (1, 2),
+             "manifest: region_scale must be 1 (regions in 480x480 physical "
+             "coordinates) or 2 (regions in 240x240 logical coordinates)")
+    canvas_w = LOGICAL_W if scale == 2 else PHYSICAL_W
+    canvas_h = LOGICAL_H if scale == 2 else PHYSICAL_H
+
+    def check_rect(label: str, rect) -> tuple[int, int, int, int]:
+        _require(isinstance(rect, list) and len(rect) == 4,
+                 f"manifest: {label} rect must be [x, y, w, h]")
+        x, y, rw, rh = (int(v) for v in rect)
+        _require(rw > 0 and rh > 0, f"manifest: {label} has a non-positive size")
+        _require(x >= 0 and y >= 0 and x + rw <= canvas_w and y + rh <= canvas_h,
+                 f"manifest: {label} [{x}, {y}, {rw}, {rh}] runs outside the "
+                 f"{canvas_w}x{canvas_h} region canvas")
+        return x, y, rw, rh
+
+    for i, r in enumerate(regions.get("water", [])):
+        label = f"water[{i}] ({r.get('name', 'unnamed')})"
+        _x, _y, rw, rh = check_rect(label, r.get("rect"))
+        area = rw * rh
+        # A water rectangle covering a large share of the canvas almost
+        # certainly contains stationary scenery, which would then be redrawn
+        # every phase change and appear to shimmer. The preliminary estimates
+        # had exactly this problem.
+        if area > (canvas_w * canvas_h) // 6:
+            notes.append(
+                f"{label} covers {100.0 * area / (canvas_w * canvas_h):.1f}% of "
+                f"the canvas. Water rectangles should be tight: anything inside "
+                f"one is recomposed on every phase change, so stationary "
+                f"scenery caught in it will appear to move")
+        _require("name" in r, f"manifest: {label} needs a 'name'")
+
+    for i, r in enumerate(regions.get("smoke", [])):
+        label = f"smoke[{i}] ({r.get('name', 'unnamed')})"
+        _x, y, _rw, rh = check_rect(label, r.get("rect"))
+        _require("name" in r, f"manifest: {label} needs a 'name'")
+        clearance = int(r.get("clear_rows", rh))
+        _require(clearance > 0, f"manifest: {label} clear_rows must be positive")
+        if clearance < MIN_SMOKE_CLEARANCE:
+            notes.append(
+                f"{label} declares {clearance} clear rows above the chimney "
+                f"against a minimum of {MIN_SMOKE_CLEARANCE}. Smoke will either "
+                f"be cut off or overlap scenery")
+        _require(y >= 0, f"manifest: {label} starts above the canvas")
+
+    for i, r in enumerate(regions.get("walkable", [])):
+        label = f"walkable[{i}] ({r.get('name', 'unnamed')})"
+        pts = r.get("polyline")
+        _require(isinstance(pts, list) and len(pts) >= 2,
+                 f"manifest: {label} needs a polyline of at least two points")
+        for j, pt in enumerate(pts):
+            _require(isinstance(pt, list) and len(pt) == 2,
+                     f"manifest: {label} point {j} must be [x, y]")
+            px, py = int(pt[0]), int(pt[1])
+            _require(0 <= px < canvas_w and 0 <= py < canvas_h,
+                     f"manifest: {label} point {j} ({px}, {py}) is outside the "
+                     f"{canvas_w}x{canvas_h} region canvas")
+        width = int(r.get("width", 0))
+        _require(width > 0, f"manifest: {label} needs a positive 'width'")
+        # A route narrower than a character is a route the character cannot
+        # stay on, which reads as the character walking through scenery.
+        min_width = 16 if scale == 2 else 32
+        if width < min_width:
+            notes.append(
+                f"{label} is {width} wide against a character roughly "
+                f"{min_width} across at this scale. Characters will overlap the "
+                f"scenery either side")
+        # Segments must be axis-aligned or the renderer has to interpolate a
+        # diagonal, which four-direction facing cannot express cleanly.
+        for j in range(len(pts) - 1):
+            ax, ay = int(pts[j][0]), int(pts[j][1])
+            bx, by = int(pts[j + 1][0]), int(pts[j + 1][1])
+            if ax != bx and ay != by:
+                notes.append(
+                    f"{label} segment {j} is diagonal ({ax},{ay})->({bx},{by}). "
+                    f"With four-direction facing it will render using the "
+                    f"dominant axis, which may look like sliding")
+
+    for i, r in enumerate(regions.get("occlusion", [])):
+        check_rect(f"occlusion[{i}]", r.get("rect"))
+
+    return notes
+
+
 def load_manifest(path: str) -> tuple[dict, str]:
     with open(path, "r", encoding="utf-8") as fh:
         manifest = json.load(fh)
@@ -414,6 +607,9 @@ def load_manifest(path: str) -> tuple[dict, str]:
     assets = manifest.get("assets")
     _require(isinstance(assets, list) and assets,
              "manifest: 'assets' must be a non-empty list")
+
+    if "regions" in manifest or "region_scale" in manifest:
+        validate_regions(manifest)
 
     names = set()
     for entry in assets:
@@ -501,6 +697,10 @@ def build(manifest: dict, root: str, out_dir: str) -> dict:
             "frame_width": int(entry.get("frame_width", png.width)),
             "frame_height": int(entry.get("frame_height", png.height)),
             "frames": int(entry.get("frames", 1)),
+            "directions": int(entry.get("directions", 1)),
+            "mirror_left_from_right": bool(entry.get("mirror_left_from_right", False)),
+            "origin": entry.get("origin", [0, 0]),
+            "opaque": bool(entry.get("opaque", True)),
             "foot_anchor": entry.get("foot_anchor", [0, 0]),
             "tile_size": int(entry.get("tile_size", 0)),
             **payload,
@@ -516,6 +716,8 @@ def build(manifest: dict, root: str, out_dir: str) -> dict:
     index = {
         "schema": 1,
         "candidate": manifest["candidate"],
+        "regions": manifest.get("regions", {}),
+        "region_scale": int(manifest.get("region_scale", 1)),
         "blob": os.path.basename(blob_path),
         "blob_bytes": len(header) + len(blob),
         "header_bytes": len(header),
@@ -582,6 +784,11 @@ def _write_header(path: str, index: dict) -> None:
         "    std::uint16_t anchor_y;",
         "    std::uint8_t logical_scale;",
         "    std::uint8_t tile_size;",
+        "    std::uint8_t directions;     // 1, 3 (left mirrored) or 4",
+        "    std::uint8_t mirror_left;    // left is the mirror of right",
+        "    std::uint16_t origin_x;      // overlays: where it sits on the background",
+        "    std::uint16_t origin_y;",
+        "    std::uint8_t opaque;         // overlays: fills its rectangle",
         "};",
         "",
         f'constexpr int kEntryCount = {len(index["assets"])};',
@@ -589,11 +796,15 @@ def _write_header(path: str, index: dict) -> None:
     ]
     for a in index["assets"]:
         anchor = a["foot_anchor"]
+        origin = a.get("origin", [0, 0])
         lines.append(
             f'    {{"{a["name"]}", {a["offset"]}u, {a["bytes"]}u, '
             f'{a["width"]}, {a["height"]}, {a["frame_width"]}, '
             f'{a["frame_height"]}, {a["frames"]}, {anchor[0]}, {anchor[1]}, '
-            f'{a["logical_scale"]}, {a["tile_size"]}}},')
+            f'{a["logical_scale"]}, {a["tile_size"]}, {a.get("directions", 1)}, '
+            f'{1 if a.get("mirror_left_from_right") else 0}, '
+            f'{origin[0]}, {origin[1]}, '
+            f'{1 if a.get("opaque", True) else 0}}},')
     lines += ["};", ""]
 
     for a in index["assets"]:
@@ -606,6 +817,39 @@ def _write_header(path: str, index: dict) -> None:
                 f'constexpr std::uint16_t k{a["name"].title().replace("_", "")}'
                 f"Palette[] = {{{vals}}};")
             lines.append("")
+
+    regions = index.get("regions") or {}
+    if regions:
+        lines += [
+            "// Animation regions, authored and validated. Coordinates are in the",
+            f"// region canvas: scale {index.get('region_scale', 1)} means"
+            f" {'240x240 logical' if index.get('region_scale', 1) == 2 else '480x480 physical'}.",
+            "struct Region { const char* name; std::uint16_t x, y, w, h; };",
+            "",
+        ]
+        for kind in ("water", "smoke", "occlusion"):
+            items = regions.get(kind, [])
+            cname = kind.title()
+            lines.append(f"constexpr int k{cname}RegionCount = {len(items)};")
+            if items:
+                lines.append(f"constexpr Region k{cname}Regions[k{cname}RegionCount] = {{")
+                for r in items:
+                    x, y, w_, h_ = (int(v) for v in r["rect"])
+                    lines.append(f'    {{"{r.get("name", kind)}", {x}, {y}, {w_}, {h_}}},')
+                lines.append("};")
+            lines.append("")
+        walk = regions.get("walkable", [])
+        lines.append(f"constexpr int kWalkableRouteCount = {len(walk)};")
+        for i, r in enumerate(walk):
+            pts = r["polyline"]
+            lines.append(f"constexpr int kWalkableRoute{i}PointCount = {len(pts)};")
+            vals = ", ".join(f"{{{int(px)}, {int(py)}}}" for px, py in pts)
+            lines.append(
+                f"constexpr std::uint16_t kWalkableRoute{i}"
+                f"[kWalkableRoute{i}PointCount][2] = {{{vals}}};")
+            lines.append(f"constexpr std::uint16_t kWalkableRoute{i}Width = "
+                         f"{int(r.get('width', 0))};")
+        lines.append("")
 
     lines += [
         f"}}  // namespace candidate_{suffix}",
@@ -951,6 +1195,147 @@ def self_test() -> int:
             with open(bp, "w", encoding="utf-8") as fh:
                 json.dump(bad_man, fh)
             expect_error(lambda path=bp: load_manifest(path), fragment, what)
+
+        # --- Character facing and sheet layout ------------------------
+        # Four directions across, frames down.
+        dirs4 = os.path.join(tmp, "dirs4.png")
+        d_px = []
+        for y in range(fr_h * frames):
+            for x in range(fr_w * 4):
+                inside = (x % fr_w) >= 4 and (y % fr_h) >= 4
+                d_px.append((180, 140, 90, 255) if inside else (0, 0, 0, 0))
+        write_png(dirs4, fr_w * 4, fr_h * frames, d_px)
+        base4 = {"name": "walker", "kind": KIND_SPRITE_SHEET, "file": "dirs4.png",
+                 "frame_width": fr_w, "frame_height": fr_h, "frames": frames,
+                 "directions": 4, "foot_anchor": [8, 23], "_path": dirs4}
+        check(validate_asset(base4, read_png(dirs4), tmp) == [],
+              "a four-direction sheet validates")
+
+        check(DIRECTIONS == ("down", "left", "right", "up"),
+              "the direction order is down, left, right, up")
+
+        expect_error(
+            lambda: validate_asset(dict(base4, directions=2), read_png(dirs4), tmp),
+            "directions must be 1, 3 or 4", "two directions is rejected")
+
+        expect_error(
+            lambda: validate_asset(dict(base4, directions=3), read_png(dirs4), tmp),
+            "must set", "a three-direction sheet without the mirror flag is rejected")
+
+        expect_error(
+            lambda: validate_asset(
+                dict(base4, direction_order=["up", "down", "left", "right"]),
+                read_png(dirs4), tmp),
+            "direction_order must be", "a shuffled direction_order is rejected")
+
+        # A four-direction sheet whose width is that of a single column.
+        expect_error(
+            lambda: validate_asset(
+                dict(good, directions=4), read_png(sheet), tmp),
+            "directions run ACROSS",
+            "a four-direction sheet with one column of width is rejected")
+
+        # The single-direction layout the M0 diagnostic sprites use still works.
+        check(validate_asset(good, read_png(sheet), tmp) == [],
+              "the original single-direction layout still validates")
+
+        # --- Animation overlays (water phases, smoke) -----------------
+        water = os.path.join(tmp, "water.png")
+        phases, ww, wh = 4, 64, 32
+        write_png(water, ww, wh * phases,
+                  [(30, 90, 160, 255)] * (ww * wh * phases))
+        wbase = {"name": "millpond", "kind": KIND_ANIMATION_OVERLAY,
+                 "file": "water.png", "frame_width": ww, "frame_height": wh,
+                 "frames": phases, "origin": [100, 300], "opaque": True,
+                 "_path": water}
+        check(validate_asset(wbase, read_png(water), tmp) == [],
+              "an opaque four-phase water overlay validates")
+
+        expect_error(
+            lambda: validate_asset(
+                {k: v for k, v in wbase.items() if k != "origin"},
+                read_png(water), tmp),
+            "origin must be", "an overlay without an origin is rejected")
+
+        expect_error(
+            lambda: validate_asset(
+                {k: v for k, v in wbase.items() if k != "opaque"},
+                read_png(water), tmp),
+            "opaque", "an overlay that does not declare opacity is rejected")
+
+        expect_error(
+            lambda: validate_asset(dict(wbase, frames=1), read_png(water), tmp),
+            "at least 2", "a single-phase overlay is rejected")
+
+        expect_error(
+            lambda: validate_asset(dict(wbase, origin=[460, 460]),
+                                   read_png(water), tmp),
+            "runs off", "an overlay running off the canvas is rejected")
+
+        smoke_png = os.path.join(tmp, "smoke.png")
+        write_png(smoke_png, 24, 40 * 4,
+                  [(255, 255, 255, 0)] * (24 * 40 * 4))
+        expect_error(
+            lambda: validate_asset(
+                {"name": "smoke", "kind": KIND_ANIMATION_OVERLAY,
+                 "file": "smoke.png", "frame_width": 24, "frame_height": 40,
+                 "frames": 4, "origin": [50, 20], "opaque": True,
+                 "_path": smoke_png}, read_png(smoke_png), tmp),
+            "declared opaque", "an overlay declared opaque with holes is rejected")
+
+        # --- Animation regions ----------------------------------------
+        good_regions = {
+            "schema": 1, "candidate": "B", "region_scale": 1,
+            "regions": {
+                "water": [{"name": "millpond", "rect": [120, 300, 160, 90]}],
+                "smoke": [{"name": "chimney", "rect": [200, 60, 24, 40],
+                           "clear_rows": 40}],
+                "walkable": [{"name": "path", "width": 40,
+                              "polyline": [[60, 400], [240, 400], [240, 300]]}],
+                "occlusion": [{"rect": [0, 380, 100, 100]}],
+            },
+        }
+        check(validate_regions(good_regions) == [],
+              "a complete regions block validates with no notes")
+
+        check(validate_regions({"schema": 1, "candidate": "B"}) != [],
+              "a manifest with no regions block is flagged")
+
+        expect_error(
+            lambda: validate_regions({
+                "regions": {"water": [{"name": "w", "rect": [400, 400, 200, 200]}]}}),
+            "runs outside", "a region off the canvas is rejected")
+
+        expect_error(
+            lambda: validate_regions({"regions": {"unknown": []}}),
+            "unknown region kind", "an unknown region kind is rejected")
+
+        expect_error(
+            lambda: validate_regions({"region_scale": 3, "regions": {}}),
+            "region_scale must be", "an invalid region scale is rejected")
+
+        notes = validate_regions({
+            "regions": {"smoke": [{"name": "c", "rect": [10, 10, 24, 19],
+                                   "clear_rows": 19}]}})
+        check(any("clear rows" in n for n in notes),
+              "19 rows of chimney clearance is flagged against the minimum of 20")
+
+        notes = validate_regions({
+            "regions": {"walkable": [{"name": "p", "width": 12,
+                                      "polyline": [[10, 10], [100, 10]]}]}})
+        check(any("wide against a character" in n for n in notes),
+              "a route narrower than a character is flagged")
+
+        notes = validate_regions({
+            "regions": {"walkable": [{"name": "p", "width": 40,
+                                      "polyline": [[10, 10], [100, 80]]}]}})
+        check(any("diagonal" in n for n in notes),
+              "a diagonal route segment is flagged")
+
+        notes = validate_regions({
+            "regions": {"water": [{"name": "w", "rect": [0, 0, 400, 400]}]}})
+        check(any("tight" in n for n in notes),
+              "a water rectangle covering much of the canvas is flagged")
 
         # A truncated PNG must be refused, not half-decoded.
         trunc = os.path.join(tmp, "trunc.png")

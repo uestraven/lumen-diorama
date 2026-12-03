@@ -105,7 +105,7 @@ byte-identical across two independent clean builds, which also confirms the
 asset importer is deterministic.
 
 **The accepted M0 artifact is untouched** — archived at `releases/v0.1.0-m0/`,
-still `605913cb…f30b`.
+still `605913cb5873e3ddd201fcf446dc83e6c6ba3f00b69828a65e42911cd4299fca`.
 
 ---
 

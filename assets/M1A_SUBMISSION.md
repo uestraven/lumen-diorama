@@ -3,6 +3,11 @@
 **The submission as received, with checksums. Nothing in `m1a_review/` is
 modified by this project.**
 
+> **Checksums here are full-length, deliberately.** An abbreviated hash cannot
+> be verified by reading it, and abbreviating one is how a wrong value survives:
+> the M0 archive carried `605913cb…f30b` through several documents before anyone
+> noticed the real value ends `d4299fca`. Full value or nothing.
+
 | | |
 |---|---|
 | Archive | `LUMEN_M1A_background_review.zip` |
@@ -32,26 +37,26 @@ below:
 
 | File | Bytes | SHA-256 |
 |---|---:|---|
-| `README.md` | 3,089 | `1dcd02cfceef799c…` |
-| `assets/candidate_a/background.png` | 50,852 | `dcc395e72332987d…` |
-| `assets/candidate_b/background.png` | 510,193 | `3ec4cc3ad187f227…` |
-| `assets/candidate_c/background.png` | 475,953 | `396fd8a5e220edc3…` |
-| `checks.json` | 859 | `74a52935f597e81c…` |
-| `preliminary_regions.json` | 5,904 | `1a9bf1cdcae438f1…` |
-| `previews/A_RGB565_480.png` | 130,856 | `b428fb1eba7eaf6e…` |
-| `previews/A_nearest_960.png` | 189,752 | `63429554b7c835b2…` |
-| `previews/A_preliminary_regions.png` | 161,000 | `c0b383cc223265cf…` |
-| `previews/B_RGB565_480.png` | 366,058 | `446fb59cb60f95fb…` |
-| `previews/B_nearest_960.png` | 677,446 | `3e8df08e639201b2…` |
-| `previews/B_preliminary_regions.png` | 507,871 | `adc099c62188a78c…` |
-| `previews/C_RGB565_480.png` | 333,196 | `71801be0d5b020c9…` |
-| `previews/C_nearest_960.png` | 642,476 | `baad530e944bc503…` |
-| `previews/C_preliminary_regions.png` | 474,929 | `6f55f5ef0ebf5b36…` |
-| `previews/comparison_480.png` | 1,198,200 | `9dc34ce49bf4336a…` |
-| `previews/comparison_RGB565.png` | 864,293 | `5ae90f13ce30986f…` |
-| `sources/candidate_a_generated_source.png` | 2,549,338 | `afe5a83007758f00…` |
-| `sources/candidate_b_generated_source.png` | 2,802,157 | `22b816403e80ce79…` |
-| `sources/candidate_c_generated_source.png` | 2,509,075 | `0006e4ed10b35a5d…` |
+| `README.md` | 3,089 | `1dcd02cfceef799cfffe8b6dd53243bcd3ee26196b1e9a89d9a45c389a7ec6f9` |
+| `assets/candidate_a/background.png` | 50,852 | `dcc395e72332987d1852b2bc0ae2f0cd51781a0568b1fe680fb88e8cc38d2999` |
+| `assets/candidate_b/background.png` | 510,193 | `3ec4cc3ad187f227c6a9bcf515cfe7995ee6155c92bc05b91fcc6c577f9709c1` |
+| `assets/candidate_c/background.png` | 475,953 | `396fd8a5e220edc3c86ed02abca835a36477cec05de14740f185304cd99fbb06` |
+| `checks.json` | 859 | `74a52935f597e81c3d726715598ae2c9c704a775c803ef5e9bba91e42774081b` |
+| `preliminary_regions.json` | 5,904 | `1a9bf1cdcae438f1678408861be773ea72449de57bef7bb6086e0e83f4e1f84d` |
+| `previews/A_RGB565_480.png` | 130,856 | `b428fb1eba7eaf6e603ba55afc820b82be39cf09db08242f864f97e881929cc1` |
+| `previews/A_nearest_960.png` | 189,752 | `63429554b7c835b2ee45dcdea4aa389214e77e46e5a5cdb718049fcc31db1770` |
+| `previews/A_preliminary_regions.png` | 161,000 | `c0b383cc223265cf4cd562a145237d7adabfacdf7a78b8ad62d01400738b33bc` |
+| `previews/B_RGB565_480.png` | 366,058 | `446fb59cb60f95fb3b3a472d17826d2e747ef110e913f8376cc54b01d49d67cd` |
+| `previews/B_nearest_960.png` | 677,446 | `3e8df08e639201b21b3e987c1a3954a056e46534863776f098e4821c570d474a` |
+| `previews/B_preliminary_regions.png` | 507,871 | `adc099c62188a78c54e7167f0c324b8ac3ad0dc520bc5d531cfd53392e83d9b5` |
+| `previews/C_RGB565_480.png` | 333,196 | `71801be0d5b020c90905b975313e7bb7edf7caa7906189a58b1b7281f62d9a9d` |
+| `previews/C_nearest_960.png` | 642,476 | `baad530e944bc503a0586bff580ab85d642db00c7739a872b86f05b5d23e1e9f` |
+| `previews/C_preliminary_regions.png` | 474,929 | `6f55f5ef0ebf5b36047dc1693af8d0ed497009455ac4eaa4530b3c78902a019b` |
+| `previews/comparison_480.png` | 1,198,200 | `9dc34ce49bf4336a729e0d45edf88383ddfff0ab87b2c1979c0af6699cb565ae` |
+| `previews/comparison_RGB565.png` | 864,293 | `5ae90f13ce30986f075572b7a3355ab6207ccf38e5a0be26eb3b544792ebea87` |
+| `sources/candidate_a_generated_source.png` | 2,549,338 | `afe5a83007758f00735b983a7d132fd8330542e8cda0fae7d1da2e4ffdd39fc9` |
+| `sources/candidate_b_generated_source.png` | 2,802,157 | `22b816403e80ce7913f0e1564add4c74937d331c04db5f2f01500bacc3ea7653` |
+| `sources/candidate_c_generated_source.png` | 2,509,075 | `0006e4ed10b35a5df34178ea4c911e68b11ca40665301ff5a968551b7053e8a5` |
 
 ## What the project's importer measured, independently
 
@@ -90,9 +95,9 @@ artefact in git goes stale silently.
 
 | Candidate | Format | Authored | Scale | Payload | Blob | Palette | Blob SHA-256 |
 |---|---|---|---|---:|---:|---:|---|
-| A | indexed8 | 240×240 | 2× | 57,600 | 57,608 | 251 | `182e1e9e9d2a6f0a…` |
-| B | rgb565 | 480×480 | 1× | 460,800 | 460,808 | — | `44baa134d694edf5…` |
-| C | rgb565 | 480×480 | 1× | 460,800 | 460,808 | — | `d21d6c0ca6834f91…` |
+| A | indexed8 | 240×240 | 2× | 57,600 | 57,608 | 251 | `182e1e9e9d2a6f0a72e177af4d7b83b3a4d9d06a57de6da7697dbe2dbc75260f` |
+| B | rgb565 | 480×480 | 1× | 460,800 | 460,808 | — | `44baa134d694edf56b2e7f1c0f1d9156e185d54403890bf96464faa89b74075d` |
+| C | rgb565 | 480×480 | 1× | 460,800 | 460,808 | — | `d21d6c0ca6834f91f296442f349f66002de3fb424cdbd1745215a24dc3c552d8` |
 
 Each asset's recorded offset is 8 bytes — the blob header is included in the
 offset deliberately, so the firmware indexes the linked symbol directly and

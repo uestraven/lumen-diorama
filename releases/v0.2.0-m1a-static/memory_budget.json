@@ -1,0 +1,36 @@
+{
+  "elf": "build/firmware/firmware/lumen_m0_diagnostics.elf",
+  "map": "build/firmware/firmware/lumen_m0_diagnostics.elf.map",
+  "sram_total_bytes": 532480,
+  "main_ram_bytes": 524288,
+  "main_ram_used_bytes": 488052,
+  "main_ram_free_bytes": 36236,
+  "framebuffer_bytes": 460800,
+  "static_excluding_framebuffer_bytes": 27252,
+  "scratch_banks_used_bytes": 4096,
+  "flash_used_bytes": 1102396,
+  "flash_total_bytes": 16777216,
+  "safety_margin_required_bytes": 16384,
+  "safety_margin_satisfied": true,
+  "problems": [],
+  "ram_sections": {
+    ".bss": 477796,
+    ".data": 7936,
+    ".heap": 2048,
+    ".ram_vector_table": 272
+  },
+  "largest_symbols": {
+    "_ZN5lumen2fb12_GLOBAL__N_119g_lumen_framebufferE": 460800,
+    "_ZN5lumen2fb12_GLOBAL__N_17g_stageE": 11520,
+    "_ZN5lumen4diag12_GLOBAL__N_114g_render_statsE": 1048,
+    "hw_endpoints": 1024,
+    "_ZN5lumen3hal12_GLOBAL__N_114g_load_scratchE": 1024,
+    "default_alarm_pool_entries": 384,
+    "__sf": 312,
+    "ram_vector_table": 272,
+    "_cdcd_itf": 200,
+    "_usbd_qdef_buf": 192,
+    "_ZN5lumen4diag12_GLOBAL__N_112g_prev_moverE": 160,
+    "_cdcd_epbuf": 128
+  }
+}

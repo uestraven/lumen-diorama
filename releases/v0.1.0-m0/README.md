@@ -18,11 +18,26 @@ reproducing it.
 | Release tag | `v0.1.0-m0` → the closure commit |
 | Milestone | **M0 COMPLETE, Gate B PASSED** |
 
+## A correction to this file
+
+An earlier revision abbreviated the checksum as `605913cb…f30b` in this README
+and in four other documents. **That abbreviation was wrong** - the true value
+ends `d4299fca`. The full-length value below, and the one in `SHA256SUMS.txt`,
+were always correct; the short form had been typed rather than copied, and
+because an abbreviation cannot be verified by reading it, nothing caught it.
+
+Verified in full on correction: `sha256sum -c SHA256SUMS.txt` reports
+`lumen-m0.uf2: OK`, and the artifact's full SHA-256 matches the value recorded
+here, in the manifest, in the release notes and in the tag message.
+
+**Checksums in this project are written full-length from here on.** The archived
+artifact itself was never in doubt and has not been touched.
+
 ## Verify it
 
 ```bash
 sha256sum -c SHA256SUMS.txt          # covers the build artifacts
-sha256sum lumen-m0.uf2               # must be 605913cb…f30b
+sha256sum lumen-m0.uf2               # must be 605913cb5873e3ddd201fcf446dc83e6c6ba3f00b69828a65e42911cd4299fca
 ```
 
 ```powershell

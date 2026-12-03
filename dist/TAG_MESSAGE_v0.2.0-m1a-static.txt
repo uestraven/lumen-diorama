@@ -69,7 +69,7 @@ The M0 production baseline is untouched: 150 MHz rated, 15 MHz pixel clock,
 57.726 Hz, one native 480x480 RGB565 framebuffer, staged complete-region
 composition, 11,520-byte staging buffer, beam-aware commits, 16 KiB reserve, no
 PSRAM, no overclocking. The accepted M0 artifact in releases/v0.1.0-m0/ is
-unmodified and still checksums to 605913cb...f30b.
+unmodified and still checksums to 605913cb5873e3ddd201fcf446dc83e6c6ba3f00b69828a65e42911cd4299fca.
 
 The ten-character benchmark is included and kept entirely separate from the
 artwork - it runs diagnostic sprites over diagnostic scenery, so its numbers

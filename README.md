@@ -26,8 +26,10 @@ shows a menu, a prompt or a configuration screen.
 | **Milestone** | **M0 — COMPLETE.** Closed 2026-12-03 on the owner's authorization |
 | **Gate A** (software ready for physical validation) | **PASS** |
 | **Gate B** (physical validation complete) | **PASSED** |
-| **Accepted firmware** | `v0.1.0-m0` — SHA-256 `605913cb…f30b`, built from `6ecf1b38` |
-| **Next milestone** | **M1-A — three backgrounds integrated, awaiting the owner's comparison** |
+| **Accepted firmware** | `v0.1.0-m0` — SHA-256 `605913cb5873e3ddd201fcf446dc83e6c6ba3f00b69828a65e42911cd4299fca`, built from `6ecf1b38` |
+| **Next milestone** | **M1-A — static comparison validated on hardware; at the character-art handoff** |
+| **Validated M1-A build** | `v0.2.0-m1a-static` — SHA-256 `3c2056e5c89bb97e8fe7f98b51c327a121aeb97e3a3f83a3a69ea0ed1f93bfae`, built from `b5153877` |
+| **Awaiting** | the owner's final artistic selection. Preliminary preference: **Candidate B** |
 | **Final report** | [`docs/milestones/M0_FINAL_REPORT.md`](docs/milestones/M0_FINAL_REPORT.md) |
 
 The firmware has run on the owner's board through three M0-F rounds. **Both
@@ -86,11 +88,25 @@ preliminary backgrounds for the same watermill scene — classic 16-bit at
 integrated into one firmware build and selected with `cand a | b | c`. Each is
 composed once and held, with nothing drawn over the artwork.
 
-The next step is the owner's comparison:
-[`M1A_STATIC_COMPARISON.md`](docs/milestones/M1A_STATIC_COMPARISON.md). The
-artwork is **preliminary** and no resolution strategy has been selected;
-characters, water animation and occlusion masks were not supplied and were not
-fabricated.
+The owner has run the comparison on hardware: **all three render perfectly
+stably**, and the ten-character benchmark is **smooth and stable**. The worst
+exposed framebuffer write was **668 µs**, comfortably inside the 986 µs
+blanking interval. Full record:
+[`M1A_PHYSICAL_VALIDATION.md`](docs/milestones/M1A_PHYSICAL_VALIDATION.md).
+
+**Static physical visual validation is complete. The artistic selection is
+not.** The owner's preliminary preference is Candidate B; the final selection
+is pending, and revisions to any candidate remain a legitimate outcome. The
+artwork is **preliminary** — all three were resampled from generated sources
+rather than authored at target resolution. Characters, water animation and
+occlusion masks were not supplied and were not fabricated.
+
+The next step is the art agent's, to
+[`M1A_ANIMATION_SPEC.md`](docs/art/M1A_ANIMATION_SPEC.md), which confirms the
+four formats the owner required before animation production: four movement
+directions, directions-across/frames-down sprite sheets, the water-phase
+overlay format, and the animation-region metadata. All four are implemented as
+validation in the importer, not merely written down.
 
 | Measured | Where it came from |
 |---|---|
@@ -265,7 +281,9 @@ third_party/ vendored dependencies and licences
 | [`CLAUDE.md`](CLAUDE.md) | Project vision, constraints, milestone boundaries, approval gates, and the things that will bite you. Read before changing anything. |
 | [`docs/milestones/M0.md`](docs/milestones/M0.md) | What M0 did, requirement by requirement, including six stated deviations |
 | [`docs/milestones/M0_PHYSICAL_VALIDATION.md`](docs/milestones/M0_PHYSICAL_VALIDATION.md) | The owner's hands-on guide and the 18-test validation matrix |
-| [`docs/milestones/M1A_STATIC_COMPARISON.md`](docs/milestones/M1A_STATIC_COMPARISON.md) | **Current task.** How the owner compares the three backgrounds on the panel |
+| [`docs/milestones/M1A_PHYSICAL_VALIDATION.md`](docs/milestones/M1A_PHYSICAL_VALIDATION.md) | **The owner's physical results**: all three stable, telemetry, what it does and does not establish |
+| [`docs/art/M1A_ANIMATION_SPEC.md`](docs/art/M1A_ANIMATION_SPEC.md) | **Current task — the character-art handoff.** Movement directions, sprite-sheet layout, water-phase format, region metadata |
+| [`docs/milestones/M1A_STATIC_COMPARISON.md`](docs/milestones/M1A_STATIC_COMPARISON.md) | How the owner compared the three backgrounds on the panel. Executed |
 | [`assets/M1A_SUBMISSION.md`](assets/M1A_SUBMISSION.md) | The artwork submission: checksums, the art agent's caveats, what the importer measured, and the conversion cross-check |
 | [`docs/art/M1A_ASSET_SPEC.md`](docs/art/M1A_ASSET_SPEC.md) | **The art-agent handoff**: canvases, formats, transparency, anchors, animation regions, the manifest schema and the budgets |
 | [`docs/milestones/M1A_PLAN.md`](docs/milestones/M1A_PLAN.md) | M1-A: the candidate rendering architecture, flash and SRAM budgets, the ten-character benchmark, risks |

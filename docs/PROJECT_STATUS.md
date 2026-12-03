@@ -1,6 +1,6 @@
 # Project Status
 
-**Updated: 2026-12-03 — M0 CLOSED**
+**Updated: 2026-12-03 — M0 CLOSED; M1-A static physical validation COMPLETE**
 
 | | |
 |---|---|
@@ -8,9 +8,10 @@
 | **Gate A** | **PASS** |
 | **Gate B** | **PASSED 2026-12-03** |
 | **M0** | **COMPLETE** — closed on the owner's explicit authorization |
-| **M1** | **M1-A IN PROGRESS — at the art-agent handoff** |
+| **M1** | **M1-A IN PROGRESS — at the character-art handoff.** Static physical validation **COMPLETE**; artistic selection **PENDING** |
 | **M7** | Battery-operation evaluation and the production configuration mechanism |
-| **Blocking** | **Owner's static background comparison.** `docs/milestones/M1A_STATIC_COMPARISON.md` |
+| **Blocking** | **The owner's final artistic selection**, then animation assets from the art agent. `docs/art/M1A_ANIMATION_SPEC.md` |
+| **Latest physical result** | A, B, C all **perfectly stable**; benchmark **smooth and stable**; preliminary preference **Candidate B**. `docs/milestones/M1A_PHYSICAL_VALIDATION.md` |
 | **Final report** | `docs/milestones/M0_FINAL_REPORT.md` |
 
 ---
@@ -76,16 +77,18 @@ presenting it as the time would mean a confidently wrong clock.
 
 ## M1-A — artistic resolution study
 
-**In progress, at the art-agent handoff.** Three artistic approaches will be
-compared on the physical panel and the owner chooses. Plan: `M1A_PLAN.md`.
+**In progress, at the character-art handoff.** Three artistic approaches were
+compared on the physical panel; the owner chooses. Plan: `M1A_PLAN.md`;
+physical results: `M1A_PHYSICAL_VALIDATION.md`.
 
 | Built | |
 |---|---|
 | R24 fixed | The heartbeat reports the active visual mode; one shared description so `status` and the heartbeat cannot disagree |
 | Verbosity control | `log quiet | normal | verbose`. Production should eventually default to quiet |
 | Ten-character benchmark | `visual bench` + `visual bench status`, reporting every metric the brief lists. Six regression tests |
-| Asset pipeline | `tools/asset_import.py` - validates against the spec, converts, packs a flash blob, generates the header. 40 self-checks, wired into `scripts/check_tools.sh` |
+| Asset pipeline | `tools/asset_import.py` - validates against the spec, converts, packs a flash blob, generates the header. **63 self-checks**, wired into `scripts/check_tools.sh` |
 | Asset specification | `docs/art/M1A_ASSET_SPEC.md` - the art-agent handoff |
+| Animation specification | `docs/art/M1A_ANIMATION_SPEC.md` - four directions, sheet layout, water-phase format, region metadata. All four implemented as importer validation |
 | Comparison procedure | `M1A_COMPARISON_PROCEDURE.md` - written now so artwork is authored against a known comparison |
 | M0 archived | `releases/v0.1.0-m0/`, binary committed, provenance verified |
 
@@ -94,14 +97,25 @@ compared on the physical panel and the owner chooses. Plan: `M1A_PLAN.md`.
 | Three backgrounds imported | A 240×240 indexed (251 colours, 2×), B and C 480×480 raw RGB565. Every figure the art agent reported was reproduced independently |
 | Conversion verified | `asset_import.py compare` against the art agent's own RGB565 simulations: **230,400 of 230,400 pixels identical for all three**. What the owner approved in the previews is byte-for-byte what is in flash |
 | All three in one build | `cand a | b | c`, composed once and held, no reflash between, nothing drawn over the artwork |
-| Engine asset reader | `draw_asset_region()` - indexed or raw, 1× or 2×, region-clipped, host-tested with 15 tests and four mutations |
+| Engine asset reader | `draw_asset_region()` - indexed or raw, 1× or 2×, region-clipped, host-tested with 20 tests and four mutations caught |
 | Flash | 979,224 bytes of artwork, **5.84% of 16 MB**. Zero SRAM |
+
+| Physically validated | |
+|---|---|
+| A, B, C rendered and held | **Perfectly stable**, all three, on the panel at 15 MHz |
+| Ten-character benchmark | **Smooth and stable** |
+| Worst exposed framebuffer write | **668 µs**, inside the 986 µs blanking interval - 1.8% of the mean update |
+| Memory | heap used **0 B**, stack high-water 1,776 B of 8,192, 0 DMA errors, 0 stall recoveries |
+| Static physical visual validation | **COMPLETE** |
+| Validated build archived | `releases/v0.2.0-m1a-static/`, `3c2056e5…1f93bfae`, 2,221,568 B |
 
 | Still blocked | |
 |---|---|
+| **Artistic selection** | **The owner's.** Preliminary preference is Candidate B; the final selection is **pending** |
+| Final animated comparison | **Not done** - no animation assets exist |
 | Characters, water phases, occlusion masks | **Not supplied.** Not fabricated |
-| Animation regions | `preliminary_regions.json` holds estimates only - bridge routes, water rectangles and chimney clearance all need refinement |
-| Artistic selection | The owner's, after the static comparison |
+| Animation regions | `preliminary_regions.json` holds estimates only - bridge routes, water rectangles and chimney clearance all need refinement, and several route segments are diagonal |
+| Achieved application rate at 30 FPS | **Unavailable** - truncated from the owner's log, not reconstructed. Risk R25 |
 
 **The artwork is preliminary.** All three were BOX-resampled from generated
 1254×1254 sources rather than authored at target resolution, so the strict

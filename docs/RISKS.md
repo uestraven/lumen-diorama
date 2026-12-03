@@ -500,6 +500,14 @@ stripe period was never excluded as a contributor. The artefact is gone; why it
 was there rests on arithmetic that matched the outcome, which is weaker than a
 measurement and is recorded as such.
 
+**Strengthened by M1-A, but still not proven.** Three 480×480 backgrounds far
+more detailed than any pattern in the M0-F sweep - 15,870 and 15,168 distinct
+colours in B and C, a 251-colour palette in A - were each held on the panel at
+the production 15 MHz clock, and the owner reported all three **perfectly
+stable** with no shimmer. Detail is what provoked the original artefact, so this
+is the most demanding test the artefact has survived. It remains observation
+across a harder set of images, not a measurement of the mechanism.
+
 ---
 
 ## R20 — Running at the rated 150 MHz halves the data setup margin
@@ -646,7 +654,7 @@ whether to proceed at all.
 | | |
 |---|---|
 | **Severity** | Low — cosmetic, but it misleads in the evidence channel |
-| **Status** | Open. Found during M0 closure; deliberately NOT fixed in the accepted binary |
+| **Status** | **Closed** in the M1-A firmware. Still present in the accepted M0 binary, deliberately |
 
 `console_periodic()` prints its periodic heartbeat as:
 
@@ -671,3 +679,94 @@ correct a log label would produce an unaccepted build. First item of
 post-closure housekeeping: the heartbeat should report the active visual mode
 when one is selected, and the sequencer's state only when it is actually
 running.
+
+**Fixed in M1-A.** `describe_active_workload()` now produces the label and
+**both** the heartbeat and `status` call it, so the two cannot disagree. The
+`switch` over `VisualMode` is exhaustive with no `default`, which makes
+`-Wswitch-enum` reject a new mode that nobody labelled — and that has already
+failed the build twice, once for the benchmark mode and once for the candidate
+mode. `releases/v0.1.0-m0/` still contains the original behaviour and is not
+modified.
+
+---
+
+## R25 — The ten-character application rate at 30 FPS has never been measured
+
+| | |
+|---|---|
+| **Severity** | Medium — it is the figure that would settle whether the 30 FPS target survives ten characters |
+| **Status** | Open. Recoverable in one command on the next physical session |
+
+The owner's M1-A benchmark log was **truncated before the achieved application
+rate**. Everything either side of it survived: mean update 21,389 µs, worst
+39,097 µs, framebuffer write worst 668 µs, 0 DMA errors, 0 stall recoveries.
+
+**The rate has not been reconstructed and must not be.** It is not derivable
+from the mean update duration, because the mean says nothing about how the
+pacing loop actually behaved, and an estimate dressed as a measurement is worse
+than a gap. `docs/milestones/M1A_PHYSICAL_VALIDATION.md` §2 records it as
+unavailable.
+
+What is known from the durations: the mean fits the 30 FPS budget (33,333 µs)
+and the worst does not, while the worst fits the 20 FPS budget (50,000 µs). A
+worst case inside the 20 FPS budget is **consistent with** sustaining 20 FPS and
+is **not a measurement of it** — one slow update says nothing about how often
+slow updates occur.
+
+**Mitigation:** `visual bench` then `visual bench status` on the next physical
+session, with the full block captured. Until then the 30 FPS figure remains a
+provisional target, which is what it has always been.
+
+---
+
+## R26 — 116 bytes of free heap are unaccounted for
+
+| | |
+|---|---|
+| **Severity** | Low — no conclusion depends on it, and the reserve is untouched |
+| **Status** | Open, unexplained |
+
+`M1A_STATIC_COMPARISON.md` §7 predicted 38,384 B free in the heap region, from
+the linked image. The owner measured **38,268 B** — 116 bytes less.
+
+**The cause is not established.** Lazily allocated stdio buffering on first
+serial output, or an allocation made during console use before `memory` ran,
+are both plausible and neither is confirmed. Heap **used** reads 0 B in the same
+report, which makes the discrepancy harder to explain rather than easier.
+
+It is recorded rather than dismissed because an unexplained memory figure is
+the kind of thing that turns out to matter during M5's long-run stability work.
+It is 0.3% of the free region and does not approach the 16 KiB reserve.
+
+**Mitigation:** when the heap report is next touched, have it print the heap
+region's base and limit alongside the free figure, so a discrepancy can be
+attributed instead of guessed at.
+
+---
+
+## R27 — The published v0.2.0 tag message carries a wrong checksum abbreviation
+
+| | |
+|---|---|
+| **Severity** | Low — documentation only; no artifact is affected |
+| **Status** | Accepted as a permanent erratum. The tag will not be rewritten |
+
+The published `v0.2.0-m1a-static` tag message states that the archived M0
+artifact "still checksums to `605913cb…f30b`". The true value is
+`605913cb5873e3ddd201fcf446dc83e6c6ba3f00b69828a65e42911cd4299fca` — it ends
+`d4299fca`. The owner caught it; the abbreviation had propagated through five
+documents.
+
+**The tag is not being rewritten.** It is published, and rewriting a published
+tag means anyone who already fetched it silently holds a different object under
+the same name — a worse failure than a documented erratum. The abbreviation is
+corrected everywhere in the repository and the erratum is recorded in
+`releases/v0.2.0-m1a-static/README.md`.
+
+The M0 artifact was never in doubt. It was re-verified in full and matches its
+manifest exactly, 243,712 bytes.
+
+**Mitigation, adopted:** **full-length checksums everywhere, or none.** A wrong
+abbreviation looks exactly like a right one and survives review indefinitely; a
+wrong 64-character hash does not. `assets/M1A_SUBMISSION.md` carries the policy
+note.

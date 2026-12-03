@@ -21,15 +21,25 @@ chooses.
 | 3. Art-agent asset specification | **done** — `docs/art/M1A_ASSET_SPEC.md` |
 | 4. Candidate rendering architecture | **proposed** — §4 |
 | 5. Flash and SRAM budget | **done** — §5 |
-| 6. Asset import and validation tooling | **done** — `tools/asset_import.py`, 40 self-checks |
-| 7. Ten-character benchmark | **implemented** — `visual bench` — §6 |
-| 8. Owner comparison procedure | **written** — `M1A_COMPARISON_PROCEDURE.md` |
+| 6. Asset import and validation tooling | **done** — `tools/asset_import.py`, 63 self-checks |
+| 7. Ten-character benchmark | **implemented and physically validated** — `visual bench` — §6 |
+| 8. Owner comparison procedure | **written and executed** — `M1A_STATIC_COMPARISON.md` |
 | 9. Dependencies and risks | **§8** |
-| Candidate render modes | **BLOCKED on artwork** — §7 |
+| Candidate render modes | **built, flashed and validated** — §7 |
+| Static physical visual validation | **COMPLETE** — `M1A_PHYSICAL_VALIDATION.md` |
+| Animation format confirmation | **COMPLETE** — `docs/art/M1A_ANIMATION_SPEC.md` |
+| Artistic selection | **PENDING — the owner's** |
+| Final animated comparison | **NOT DONE** — no animation assets exist |
 
-**M1-A is at the art-agent handoff.** The pipeline, the benchmark and the
-procedure are ready; nothing further can be built or measured until artwork
-exists. No substitute artwork was created.
+**M1-A is at the character-art handoff.**
+
+Three preliminary backgrounds were integrated, built into one firmware,
+flashed and validated on hardware: **A, B and C all render perfectly stably**,
+and the ten-character benchmark is **smooth and stable**. The owner's
+preliminary preference is **Candidate B**; the **final artistic selection is
+pending** and is not made here. Nothing further can be built until the owner
+selects a candidate and the art agent delivers animation to
+`docs/art/M1A_ANIMATION_SPEC.md`. No substitute artwork was created.
 
 ---
 
@@ -81,14 +91,17 @@ out of that stream. Reports on request (`status`, `report`, `memory`,
 
 | | |
 |---|---|
-| Host tests | **351 passing**, 17,650,130 assertions, clean under ASan/UBSan/LSan |
+| Host tests | **371 passing**, 19,277,952 assertions, clean under ASan/UBSan/LSan |
 | Firmware | builds with **0 warnings** under `-Werror` |
-| Memory | 488,044 B static, 36,244 B free, **19,860 B uncommitted** after the 16 KiB reserve |
+| Memory | 488,052 B static, 36,236 B free, **19,852 B uncommitted** after the 16 KiB reserve |
 | Hygiene | clean |
-| Tools | `scripts/check_tools.sh` — 40 self-checks pass |
+| Tools | `scripts/check_tools.sh` — importer self-test passes, now including the animation formats |
+| Flash | 1,102,396 B — 6.57% of 16 MB, of which 979,224 B is artwork |
 
-Six tests are new, covering the benchmark workload (§6). The M0 artifact is
-untouched and archived — §3.
+Twenty-six tests are new since M0: six covering the benchmark workload (§6) and
+twenty covering `draw_asset_region()`, which is what turns a flash-resident
+image into pixels in a staging band. The M0 artifact is untouched and
+archived — §3.
 
 ---
 
@@ -106,15 +119,34 @@ Provenance verified at archival:
 | Tag `v0.1.0-m0` → closure commit | `8b30a3f` ✓ |
 | Build commit `6ecf1b38` is an ancestor of the tag | ✓ |
 | Commit embedded in the ELF | `6ecf1b388cb8` ✓ matches `BUILD_METADATA.txt` |
-| Artifact SHA-256 | `605913cb…f30b` ✓ matches `SHA256SUMS.txt` |
+| Artifact SHA-256 | `605913cb5873e3ddd201fcf446dc83e6c6ba3f00b69828a65e42911cd4299fca` ✓ matches `SHA256SUMS.txt` |
 | Size | 243,712 B ✓ |
 
 `.gitignore` had blanket `*.uf2` / `*.elf` / `*.bin` rules that would have
 silently excluded the archive; a negation for `releases/**` is restated after
 them, where it takes effect.
 
-**Nothing in `releases/` is modified by M1 work.** The firmware built from here
-on is a different binary and is not the accepted one.
+`sha256sum -c SHA256SUMS.txt` against that archive reported five missing files —
+the `.elf`, `.map`, `.bin`, `.hex` and `.dis` intermediates, which are not
+archived. Correct behaviour that reads like a failure, so both archives now also
+carry `SHA256SUMS_ARCHIVE.txt`, covering exactly the files present, which
+verifies cleanly.
+
+### The validated M1-A build is archived too
+
+`releases/v0.2.0-m1a-static/` holds the exact firmware the owner flashed:
+`3c2056e5c89bb97e8fe7f98b51c327a121aeb97e3a3f83a3a69ea0ed1f93bfae`,
+2,221,568 B, built from `b51538778e81`.
+
+**Erratum:** the published `v0.2.0-m1a-static` tag message abbreviates the M0
+checksum as `605913cb…f30b`. The true value ends `d4299fca`. **The published tag
+is not being rewritten** — anyone who already fetched it would silently hold a
+different object under the same name — and the erratum is recorded in
+`releases/v0.2.0-m1a-static/README.md`. Full-length checksums are used
+everywhere now: a wrong abbreviation looks like a checksum and survives review.
+
+**Nothing in `releases/` is modified by later work.** The firmware built from
+here on is a different binary and is not an accepted one.
 
 ---
 
@@ -324,32 +356,61 @@ M0 three being unmoved.
 
 ---
 
-## 7. Candidate modes — blocked on artwork
+## 7. Candidate modes — built and validated
 
-The brief requires independently selectable modes for A, B and C with identical
-brightness, pixel clock, framing and animation speeds, and no automatic cycling.
-**They cannot be built yet**, and no substitute artwork was created.
+Three independently selectable modes, `cand a | b | c`, all in one firmware with
+identical brightness, pixel clock and framing, no automatic cycling, and nothing
+drawn over the artwork. Each is composed **once** through the staging band and
+then held indefinitely; `fbhash` proves the framebuffer is not touched again.
 
-What is ready for them:
-
-| Ready | Where |
+| Delivered | Where |
 |---|---|
-| Mode selection framework | `firmware/diagnostics/visual.{h,cpp}` — adding a mode is a table entry plus a label |
-| Staged composition, dirty regions, beam-aware commit | unchanged from M0 |
-| Asset validation, conversion, blob packing, header generation | `tools/asset_import.py` |
-| Flash linkage via `.incbin` | emitted by the tool; not wired into CMake until assets exist |
-| The comparison procedure | `M1A_COMPARISON_PROCEDURE.md` |
+| One band-fill function for all three formats | `engine/src/asset_image.cpp` — `draw_asset_region()` |
+| Candidate table, render and reporting | `firmware/renderer/candidates.{h,cpp}` |
+| Mode entry and selection | `firmware/diagnostics/visual.{h,cpp}`, `cand` in `console.cpp` |
+| Build-time asset conversion | `firmware/CMakeLists.txt` loops the importer over `a b c` |
+| Owner procedure, executed | `M1A_STATIC_COMPARISON.md` |
+| Physical results | `M1A_PHYSICAL_VALIDATION.md` |
 
-What arrives with the artwork:
+**One function, not three.** The original plan called for three band-fill
+functions — indexed-and-scale, raw-strided, and a mix. Writing the first made it
+obvious they were one function with different data: `draw_asset_region()` takes
+format, palette and scale as fields of the image rather than as control flow.
+That is why the three candidates differ only in the bytes they point at, and why
+twenty host tests cover all three paths instead of each being separately
+trusted.
 
-1. Run `tools/asset_import.py build` per candidate.
-2. Add the generated `.S` and header to the firmware target (one CMake block).
-3. Three band-fill functions — indexed-and-scale, raw-strided, and the mix.
-4. Three mode entries, `cand a|b|c`, static first, then animated.
-5. Measure each with `visual bench`, then hand the panel to the owner.
+### Owner's result
 
-Estimated at a day's work once assets land, most of it in the three band-fill
-functions and their tests.
+| | Result |
+|---|---|
+| A, B, C rendered and held | **Perfectly stable**, all three |
+| Ten-character benchmark | **Smooth and stable** |
+| Worst exposed framebuffer write | **668 µs**, inside the 986 µs blanking interval |
+| Preliminary preference | **Candidate B** |
+| Final selection | **PENDING** |
+
+Full telemetry, and what it does and does not establish, in
+`M1A_PHYSICAL_VALIDATION.md`. The achieved application rate was **truncated
+from the owner's log and is unavailable**; it has not been reconstructed.
+
+### Conversion fidelity
+
+`tools/asset_import.py compare` checked the project's own conversion against the
+art agent's RGB565 simulations: **230,400 of 230,400 pixels identical** for each
+of the three. What the owner approved in the previews is byte-for-byte what is
+in flash.
+
+### What arrives with the owner's selection
+
+1. Animation assets for **one** candidate, to `docs/art/M1A_ANIMATION_SPEC.md`.
+2. Water and smoke overlay compositing, and sprite-sheet frame addressing.
+3. The animated comparison, then the owner's final selection.
+4. Re-run `visual bench` against real artwork — the first measurement of
+   strided flash reads under repeated recomposition (risk R18).
+
+**Do not produce animation for all three candidates.** Two thirds of it would be
+discarded.
 
 ---
 
