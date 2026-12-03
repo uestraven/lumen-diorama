@@ -17,14 +17,29 @@ OUT="$LUMEN_FIRMWARE_OUT"
 ELF="$OUT/lumen_m0_diagnostics.elf"
 UF2="$OUT/lumen-m0.uf2"
 
-# Always rebuild before packaging.
+# Always rebuild from SCRATCH before packaging.
 #
-# The firmware embeds the git commit (cmake/LumenVersion.cmake) so that a
-# diagnostic log the owner returns can be tied to an exact source revision. That
-# means the binary legitimately changes whenever the commit does - and packaging
-# a stale build would record one commit in BUILD_METADATA.txt while the binary
-# reported another. Rebuilding keeps them consistent by construction.
-printf '==> Rebuilding so the embedded and recorded commits agree\n'
+# Two reasons, and the second was found the hard way.
+#
+# 1. The firmware embeds the git commit (cmake/LumenVersion.cmake) so that a
+#    diagnostic log the owner returns can be tied to an exact source revision.
+#    Packaging a stale build would record one commit in BUILD_METADATA.txt while
+#    the binary reported another.
+#
+# 2. An INCREMENTAL build of this project is not always byte-identical to a
+#    clean one. Packaging the M0 closure candidate produced an artifact whose
+#    checksum differed from two clean builds that agreed with each other - same
+#    commit, same clean working tree, equivalent CMake caches. Wiping the build
+#    directory and rebuilding reproduced the clean-build result exactly.
+#
+#    That matters because the published SHA-256 is supposed to be the checksum
+#    anyone can reproduce, and scripts/verify_reproducible.sh only ever compares
+#    two CLEAN builds to each other - so a published incremental artifact was
+#    never actually covered by it. The root cause in the build graph is not
+#    identified; recorded as R22. Building clean here makes the published
+#    checksum verifiable regardless of it.
+printf '==> Rebuilding from scratch so the artifact matches a clean build\n'
+rm -rf "$LUMEN_BUILD_FIRMWARE"
 cmake --preset firmware > /dev/null
 cmake --build --preset firmware > /dev/null
 

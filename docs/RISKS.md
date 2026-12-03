@@ -559,3 +559,35 @@ recommendation for M1 is flash-persisted time as the default, with the RTC used
 when trustworthy and a fitted cell as an optional accuracy upgrade. Note that
 constraint 5 says the project must not *require* additional electronics, so a
 cell cannot be the only answer.
+
+---
+
+## R22 — An incremental build is not always byte-identical to a clean one
+
+| | |
+|---|---|
+| **Severity** | Medium - it undermines the published checksum, not the firmware |
+| **Status** | Mitigated; root cause not identified |
+
+Found while packaging the M0 closure candidate. Two clean builds in separate
+directories agreed with each other and with a clean rebuild of the normal build
+directory, and all three differed from the artifact produced by an *incremental*
+build at the same commit with the same clean working tree and equivalent CMake
+caches.
+
+**Why it matters.** The published SHA-256 is meant to be a checksum anyone can
+reproduce from the source. `scripts/verify_reproducible.sh` compares two clean
+builds to each other, so an artifact packaged from an incremental build was
+never actually inside its scope - the two agreeing told us nothing about the
+file being shipped. In earlier rounds they happened to coincide.
+
+**Mitigation.** `scripts/package_release.sh` now deletes the firmware build
+directory before building, so the published artifact is by construction the one
+a clean build produces, and the reproducibility check covers it.
+
+**Not diagnosed.** Something in the build graph does not force a rebuild that a
+clean configure does - a plausible candidate is a generated header whose
+consumers do not depend on it, but this has not been chased down. It does not
+affect the firmware's correctness: every build is a valid build of the source at
+that commit. It affects only whether a third party can reproduce the exact
+bytes.
