@@ -97,7 +97,12 @@ rather than the renderer:
 Flash is not the reason — flash is not a constraint (§6). The reason is that
 eight directions buys nothing the composition can show.
 
-### Three directions, with left mirrored
+### Three directions, with left mirrored — **not used by the characters**
+
+> **The owner requires independently authored left-facing and right-facing
+> artwork** for the character set, and the renderer implements no horizontal
+> flip. The mechanism below is retained for some future symmetrical prop.
+> `M1A_MOTION_STUDY_04.md` §6a.
 
 Permitted and reasonable: author `down`, `right`, `up` and set
 
@@ -211,10 +216,11 @@ layout makes both possible by scrolling in a straight line.
 | Work animation (M3) | Not yet specified | Do not produce for M1-A |
 
 **Eight walk frames is the owner's approved anatomical reference**, superseding
-this document's earlier four. Whether eight *distinguishable* poses survive
-candidate A and C's 16 × 24 is an open question for the art agent —
-`M1A_MOTION_STUDY_04.md` §6 — and the answer is useful input to the candidate
-comparison rather than a reason to change the count.
+this document's earlier four. At candidate A and C's 16 × 24 some of the eight
+may rasterise identically, and **that is permitted**: repeated poses are reported
+for artistic review, never treated as defects. Which rows repeat is useful input
+to the candidate comparison rather than a reason to change the count.
+`M1A_MOTION_STUDY_04.md` §6.
 
 ### Dimensions per candidate
 

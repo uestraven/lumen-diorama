@@ -240,6 +240,10 @@ alternatives rejected. The existing ones:
 | **Four character movement directions, directions-across/frames-down sheets; eight rejected** | `docs/art/M1A_ANIMATION_SPEC.md` §2-3 |
 | **36 frames per character: 4 directions x (1 dedicated idle row + 8 walk rows)** | `docs/art/M1A_CHARACTER_CONTRACT.md` §3, `M1A_MOTION_STUDY_04.md` |
 | **Contact-adjusted gait adjusts animation PHASE, never world POSITION** - nonuniform position steps would make characters surge and hesitate eight times a cycle | `M1A_MOTION_STUDY_04.md` §4 |
+| **Distance phasing REDUCES foot skating and bounds slip to one phase interval; it does not eliminate it** | `M1A_MOTION_STUDY_04.md` §4a |
+| **Repeated raster poses are permitted and reported, never treated as defects** | `M1A_MOTION_STUDY_04.md` §6 |
+| **Left- and right-facing character artwork is independently authored; mirroring is excluded** | `M1A_MOTION_STUDY_04.md` §6a |
+| **Calm comes from destinations, pauses, activities and resting - not from slow walking** | `M1A_MOTION_STUDY_04.md` §2 |
 | **The world anchor is fixed in every frame; anatomical foot-contact positions move** - contacts feed the phase table and are never used for positioning | `M1A_MOTION_STUDY_04.md` §3 |
 | **One sheet per character, so one palette per character** - two sheets means a shade shift when the character stops | `M1A_CHARACTER_CONTRACT.md` §5 |
 | **Contact shadows darken the ground with `(c >> 1) & 0x7BEF`** - no blending, no alpha, no second source; footprint must stay inside the mover's dirty rect | `M1A_CHARACTER_CONTRACT.md` §8 |
@@ -358,7 +362,13 @@ When you make a new one, add a row and write the rationale next to the code.
   `draw_asset_frame()` exists - `docs/art/M1A_CHARACTER_CONTRACT.md` §7.
 - **Horizontal mirroring is declarable in the manifest but unimplemented in the
   renderer.** A 3-direction `mirror_left_from_right` sheet validates, builds and
-  renders wrongly. Do not rely on it.
+  renders wrongly. Do not rely on it - and for characters it is excluded anyway,
+  since the owner requires independently authored left and right artwork.
+- **Cadence is fixed by speed and stride together**, so slowing a character
+  without shortening its stride does not make it calm, it makes it unnatural.
+  With the approved 40 px stride, `steps/min = 120 x speed / 40`: 33.33 px/s is
+  100 steps/min and 10 px/s is 30, which is not a walk. Below ~23 px/s the
+  approved stride stops reading as walking.
 - **Anything composed directly into the framebuffer is visible half-finished.**
   There is no moment when the scanout is not reading it. Compose into staging
   and copy the finished region in.

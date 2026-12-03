@@ -202,7 +202,10 @@ physical results: `M1A_PHYSICAL_VALIDATION.md`.
 | Character designs | **ALL NINE APPROVED** - owner, 2026-12-03. CH01 Miller, CH02 Traveler, CH03 Gardener x A, B, C. The Candidate C Traveler refinement request is **superseded** |
 | Character animation contract | **COMPLETE** - `docs/art/M1A_CHARACTER_CONTRACT.md`. **36 frames each**, 4 directions x (1 idle + 8 walk); atlases 64x216 (A, C) and 128x432 (B); 249,408 B of flash for all nine, **zero SRAM** |
 | **Motion Study 04** | **APPROVED as an anatomical motion reference** - owner, 2026-12-03. 8 frames, 150 ms/pose, 1200 ms/cycle, 100 steps/min, 40 displayed px/cycle, 33.33 px/s. All six derivable parameters checked mutually consistent. `docs/art/M1A_MOTION_STUDY_04.md` |
-| The finished Traveler animation | **NOT produced, NOT approved.** The motion study is a reference, not a delivered asset |
+| **Candidate B right-facing Traveler pilot** | **DELIVERED.** Passed independent preliminary raster and reproducibility validation (owner-reported). **Artistic approval PENDING** - not approved. The other three columns, two characters and candidates A and C are not produced |
+| Architectural separation | **APPROVED** - simulation movement / distance-driven animation phase / fixed sprite-local anchor / anatomical ground contact |
+| Production walking range | **25-33 px/s to investigate** (75-100 steps/min). 33.33 px/s retained as the approved study baseline. **Calm comes from destinations, pauses and activities, not slow walking** |
+| Foot skating | Distance phasing **reduces** it and bounds residual slip to ~5 displayed px per pose. **It does not eliminate it, and that is unvalidated physically** |
 
 | Still blocked | |
 |---|---|

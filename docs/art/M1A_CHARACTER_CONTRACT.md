@@ -27,7 +27,7 @@ implementation is mechanical rather than exploratory.
 | **All nine submitted character designs** | **APPROVED** — owner, 2026-12-03 |
 | The earlier refinement request for Candidate C's Traveler | **Superseded** by the owner's final approval |
 | **Motion Study 04** | **APPROVED** as an anatomical motion reference, 2026-12-03. Right-facing walk; eight frames. Parameters and reconciliation: `M1A_MOTION_STUDY_04.md` |
-| The finished **Traveler animation** | **NOT produced and NOT approved.** The motion study is a reference, not a delivered asset |
+| **Candidate B right-facing Traveler pilot** | **DELIVERED**, and passed independent preliminary **raster and reproducibility** validation — owner-reported. **Owner artistic approval PENDING; not approved.** The remaining three columns, the other two characters and candidates A and C are not produced |
 | Preferred artistic direction | **Candidate B** — the owner's continued preference |
 | All three candidates | **Remain active** |
 | **Final candidate selection** | **NOT MADE.** No resolution strategy is selected |
@@ -266,19 +266,34 @@ The owner's approved **contact-adjusted** translation makes this more than a
 preference, and `M1A_MOTION_STUDY_04.md` §4 works it through. The short version:
 
 > Contact adjustment must adjust **phase**, never **position**. Advancing world
-> position by each pose's own contact distance gives perfect feet and a
+> position by each pose's own contact distance reduces foot slip at the cost of a
 > character that **surges and hesitates eight times per cycle**. Advancing
 > position smoothly and selecting the pose whose contact distance matches the
-> distance already travelled gives perfect feet **and** smooth world velocity.
-> The nonuniformity lives entirely in a table that selects poses; position never
-> reads it.
+> distance already travelled reduces foot slip **and** keeps world velocity
+> smooth. The nonuniformity lives entirely in a table that selects poses;
+> position never reads it.
 
-A further payoff, and the reason the owner's separation of study parameters from
-runtime settings costs nothing: **distance phasing makes the runtime speed
-independent of the gait.** At 33.33 px/s the cycle takes 1.2 s; at 10 px/s it
-takes 4 s; the feet do not slide at either. So a calmer village needs no
-re-authoring, and M3's ten inhabitants can share one cycle at ten different
-speeds.
+**What it achieves, stated without overclaiming.** Distance phasing **reduces**
+foot skating; it does not eliminate it. The pose set is discrete, so each of the
+eight poses is held across 5 displayed pixels of travel and a planted foot slides
+up to one phase interval before the next pose takes over — **up to 5 displayed
+px, or ±2.5 px about the interval midpoint.** What phasing buys is that the slip
+is **bounded and speed-independent**, where time-based animation lets it
+accumulate without limit. **Whether the residual slip is visible is not
+established and requires physical validation** —
+`M1A_MOTION_STUDY_04.md` §4a.
+
+**Speed independence applies to slip, not to naturalness.** Cadence is fixed by
+speed and stride together: with the approved 40-pixel stride,
+`steps/min = 120 × speed ÷ 40`. So 33.33 px/s is 100 steps/min and **10 px/s is
+30 steps/min, which is not a walk.** The approved study baseline is retained at
+**33.33 px/s**, and **25–33 px/s is to be investigated as the initial production
+range** — 75 to 100 steps/min, stroll to brisk. Below about 23 px/s the approved
+stride stops reading as walking, and shortening the stride means different
+artwork rather than different timing.
+
+**Calm comes from behaviour, not from slow walking:** purposeful destinations,
+pauses, activities and resting. `M1A_MOTION_STUDY_04.md` §2.
 
 **What the art agent needs to supply for this to be possible at all:** which of
 rows 1–8 have a foot genuinely **planted**, and ideally where. See §11.
@@ -400,9 +415,16 @@ variant of this contract is possible.
 > renderer would draw the wrong thing. §7 includes the flip in the one renderer
 > change required; it is a source-x reversal and costs no SRAM.
 
-**Recommendation for this contract: do not use mirroring.** All nine designs are
-approved at four directions, so the saving does not apply, and a feature with no
-renderer support behind it is a trap for whoever writes the next manifest.
+**Requirement, not a recommendation: mirroring is not used.** The owner requires
+**independently authored left-facing and right-facing artwork**, so all four
+columns are authored. Three reasons now coincide: the owner's requirement;
+asymmetric accessories jumping sides; and Motion Study 04 being a specific
+right-facing gait rather than a bilaterally symmetric abstraction.
+
+The declarable path stays in the importer for some future symmetrical prop, and
+`draw_asset_frame()`'s `mirror` parameter stays in the specification so the
+capability is not lost — **neither is used by the character set.**
+`M1A_MOTION_STUDY_04.md` §6a.
 
 ### Asymmetric accessories
 
@@ -417,10 +439,10 @@ jump sides as the character turns, which reads as a glitch rather than as a turn
 | CH03 Gardener | **Unknown to this repository** |
 
 **The design files are not here, so these cannot be answered and are not
-guessed at.** The determination is per character, by the art agent. It is moot
-under the recommendation above — four authored directions make asymmetry a free
-artistic choice rather than a constraint, and a traveller with a pack on one
-shoulder is a better character than a symmetrical one.
+guessed at.** They are also now **moot**: with mirroring excluded by requirement
+and all four columns authored, asymmetry is a free artistic choice rather than a
+constraint. A traveller with a pack on one shoulder is a better character than a
+symmetrical one.
 
 ---
 
@@ -455,7 +477,17 @@ Add to sprite-sheet entries, emit in the generated `Entry`, and validate:
 The sum check is the one that earns its keep: a table that does not sum to the
 cycle distance makes phase and distance drift apart over time, and the symptom is
 feet that slide **slowly** — the kind of defect that is invisible for the first
-few seconds of looking. Perhaps 40 lines, including self-checks.
+few seconds of looking.
+
+**Also in change 1: duplicate-pose reporting.** Hash the 36 frames and report
+pixel-identical ones **within each direction column** as an **advisory note, not
+an error** — repeated poses are permitted where the resolution cannot express
+intermediate motion, and the tool's job is to state the fact and let a person
+judge whether it was intentional or an export slip. Identical frames *across*
+directions must not be reported; they are expected.
+`M1A_MOTION_STUDY_04.md` §6.
+
+Perhaps 60 lines in total, including self-checks.
 
 ### Change 2 — a transparent index on `AssetImage` (engine)
 
@@ -664,6 +696,8 @@ tools/asset_import.py validate assets/manifest_candidate_b.json
 | ≤ 32 colours including the key | **Error**, naming the first excess colour and its coordinate |
 | Palette index 0 is the key | Guaranteed by construction, self-tested |
 | Near-key pixels | **Warning** — almost always anti-aliasing |
+| **Pixel-identical poses within a direction** | **Note, never an error.** Permitted at low resolution; reported for artistic review |
+| `walk_phase_px` sums to `walk_cycle_px` | **Error** |
 | PNG colour type, bit depth, interlace | **Error** |
 
 ### Automated — host tests, once the renderer change exists
@@ -689,7 +723,8 @@ tools/asset_import.py validate assets/manifest_candidate_b.json
 |---|---|
 | Each character walks in all four directions, identifiably | |
 | The eight-frame cycle reads as a walk, not a shuffle | The approved anatomy, on glass |
-| No foot sliding at the runtime speed, whatever it is | What distance phasing exists to prevent |
+| **Residual foot slip is not objectionable** at the chosen production speed | Distance phasing **bounds** slip to ~5 displayed px per pose; it does not eliminate it, and **only the panel can say whether that is visible** |
+| The gait reads as walking across the investigated 25–33 px/s range | 75–100 steps/min |
 | Idle pose holds without twitching | |
 | No residue, trail or flicker behind a moving character | |
 | No shade shift between idle and walking | palette identity |
@@ -718,8 +753,12 @@ is the owner's judgement — as it was for every visual question in M0.
   Colours            <= 32 including magenta #FF00FF. The importer will NOT quantise
   Transparency       alpha 0 or #FF00FF. HARD EDGES - no anti-aliasing
   foot_anchor        authored frame coords, lowest drawn row, IDENTICAL in all 36
+  Repeats OK         identical poses within a column are PERMITTED where the
+                     resolution cannot carry an intermediate. Say which repeat;
+                     the importer reports them for review, not as errors
   Do not             apply the 2x scale, pad the atlas, flatten your layers,
-                     mirror column 2 to make column 1
+                     mirror column 2 to make column 1, or invent a difference
+                     the pixels cannot express
 ```
 
 ```json
@@ -784,10 +823,10 @@ resampling caveat. Silence about a warning reads as not having run the tool.
 |---|---|
 | 1 | Does any of the nine designs exceed **32 colours**? If so, which, and by how many — so the limit can be raised deliberately rather than the art reduced |
 | 2 | Is any character asymmetric in a way that matters (satchel, tool, parting)? Informational — four authored directions make it free |
-| 3 | **Can eight anatomically distinct poses survive 16 × 24?** At A and C's resolution a figure's legs occupy roughly 8 rows, so gross limb position is fine but **heel-to-toe articulation is one or two pixels**. If several of the eight are pixel-identical at that scale, say so — duplicate frames waste only flash, which is irrelevant, but it is **useful input to the candidate comparison**, since it is exactly what A's resolution trades away. `M1A_MOTION_STUDY_04.md` §6 |
+| 3 | **How many of the eight poses are distinguishable at 16 × 24?** Repeated poses are **permitted** where the resolution cannot carry an intermediate — do not invent a difference the pixels cannot express. Just say which rows repeat, so the count can inform the candidate comparison: it is exactly what A's resolution trades away. `M1A_MOTION_STUDY_04.md` §6 |
 | 4 | Should the **contact shadow** be authored into the frames, or rendered? §8 recommends rendered |
 | 5 | **Which of rows 1–8 have a foot genuinely planted, and where?** This is what makes distance phasing possible, and it is the only input `walk_phase_px` needs. Uniform 5s are a valid answer if the contact data is not available |
-| 6 | Does the eight-frame cycle read at **both** the approved 33.33 px/s and a calmer runtime speed? Distance phasing keeps the feet correct at any speed, but a cycle can still *read* better at one pace than another |
+| 6 | Does the eight-frame cycle read across the investigated **25–33 px/s** range — 75 to 100 steps/min? Distance phasing bounds foot slip at any speed, but a cycle can still *read* better at one pace than another |
 
 ---
 
@@ -797,9 +836,14 @@ resampling caveat. Silence about a warning reads as not having run the tool.
 |---|---|
 | All nine character designs | **APPROVED** by the owner, 2026-12-03 |
 | **Motion Study 04** | **APPROVED as an anatomical motion reference** — `M1A_MOTION_STUDY_04.md` |
-| The finished Traveler animation | **NOT produced, NOT approved** |
+| **Candidate B right-facing Traveler pilot** | **DELIVERED**; passed independent preliminary raster and reproducibility validation (owner-reported). **Artistic approval PENDING — not approved** |
+| The remaining 3 columns, 2 characters and candidates A and C | **NOT produced** |
 | Contact-adjusted translation | The owner's **preference**. **Not an approved runtime implementation** |
-| Distance phasing with nonuniform distances | **Evaluated and recommended.** Not implemented; an M1-C decision |
+| The 36-frame contract and the four-way separation | **APPROVED** by the owner, 2026-12-03 |
+| Distance phasing with nonuniform distances | **Evaluated and recommended.** Not implemented; an M1-C decision. **Reduces foot skating; does not eliminate it** — unvalidated physically |
+| Production walking range | **25–33 px/s to investigate.** 33.33 px/s retained as the approved study baseline |
+| Repeated raster poses | **Permitted**, reported for artistic review |
+| Left- and right-facing artwork | **Independently authored.** Mirroring excluded by requirement |
 | All three candidates | **Remain active** |
 | Candidate C Traveler refinement request | **SUPERSEDED** by that approval |
 | Preferred artistic direction | **Candidate B**, the owner's continued preference |

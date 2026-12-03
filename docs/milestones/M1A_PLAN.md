@@ -426,7 +426,11 @@ All nine atlases add **249,408 B**, taking flash from 6.57% to **8.06%**.
 
 **Revised 2026-12-03 for Motion Study 04**, the owner's approved anatomical walk
 reference: eight walk frames rather than four, so nine rows per direction. The
-extra four poses cost **110,592 B — 0.66% of flash.** Approved parameters,
+extra four poses cost **110,592 B — 0.66% of flash.** The contract and the
+four-way architectural separation are **owner-approved**; the **Candidate B
+right-facing Traveler pilot has been delivered** and passed independent
+preliminary raster and reproducibility validation, with **artistic approval
+pending**. Approved parameters,
 their consistency check, the four-way distinction between simulation movement,
 animation phase, world anchors and anatomical foot contacts, and the
 distance-phasing evaluation: `docs/art/M1A_MOTION_STUDY_04.md`.

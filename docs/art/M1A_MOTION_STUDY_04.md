@@ -8,6 +8,14 @@ the runtime — which is a different question from what they mean for the artwor
 **Documentation and specification only.** No firmware is modified, M1-B is not
 begun, and no final artistic candidate is selected.
 
+> **Reviewed and approved by the owner, 2026-12-03.** The 36-frame contract is
+> approved, and so is the **architectural separation of simulation movement,
+> distance-driven animation phase, fixed sprite-local anchor and anatomical
+> ground contact** (§3). Seven clarifications were issued and are incorporated
+> throughout; the three that changed what this document claims are flagged where
+> they land — **§4a** on skating, **§2** on slow movement, and **§6** on
+> duplicate poses.
+
 ---
 
 ## 1. The approved baseline
@@ -66,47 +74,120 @@ anatomical reference ought to be. The study is doing its job.
 
 ---
 
-## 2. One observation about pace, and why it costs nothing
+## 2. Speed, cadence and why slow walking is the wrong lever
 
-At 33.33 px/s a character **crosses the full 480-pixel panel in 14.4 seconds.**
+### A correction to this document
 
-For a desk ornament whose premise is a world the owner *observes*, that may read
-as hurried — a village where everyone is walking somewhere briskly rather than
-inhabiting the place. It is not an error: it is a correct human walking pace,
-faithfully scaled, and a purposeful walk is exactly what a motion *reference*
-should capture.
+An earlier revision argued that distance phasing makes runtime speed *free*, and
+illustrated it with 10 px/s. **That was wrong, and the owner corrected it.**
 
-**The owner has already pre-empted the issue** by recording these as motion-study
-parameters rather than universal runtime settings. The reconciliation below is
-built so that is a free choice:
+> **Cadence is determined by speed and stride together.** With the approved
+> stride of 40 displayed pixels per cycle, cadence is *proportional* to speed:
+>
+> `steps per minute = 120 × speed ÷ 40`
+>
+> So **at 10 px/s the approved cycle produces 30 steps per minute.** That is not
+> a walk. A human at 30 steps/min is shuffling or limping.
 
-> **Distance-phased animation makes the runtime speed independent of the gait.**
-> Run the Traveler at 33.33 px/s and the cycle takes 1.2 s. Run it at 10 px/s
-> and the cycle takes 4 s — **and the feet still do not slide**, because the pose
-> is selected by distance travelled, not by elapsed time.
+The error was conflating two independent properties. Distance phasing bounds the
+**foot-to-ground relationship** at any speed (§4a). It does nothing whatever for
+**cadence naturalness**, which is fixed by the ratio of speed to stride. Slowing
+a character without shortening its stride does not produce a calm walk; it
+produces an unnatural one.
 
-So the runtime can be as unhurried as the owner wants without re-authoring
-anything, and the approved anatomy is preserved at every speed. That is the
-single strongest argument for §4's approach, and it falls straight out of the
-owner's own separation of study parameters from runtime settings.
+**Shortening the stride means different artwork, not different timing.**
 
-**For M3's roster this matters more than for one character:** a miller crossing
-his yard, a traveller passing through and a gardener pottering should plainly
-not share one speed, and with distance phasing they can share one 8-frame cycle.
+### What the approved stride implies
+
+| Speed | Cycle | **Cadence** | Panel crossing | px/update at 30 FPS |
+|---|---|---|---|---|
+| **33.33 px/s** — approved study baseline | 1.20 s | **100 /min** | 14.4 s | 1.111 |
+| **30 px/s** | 1.33 s | **90 /min** | 16.0 s | **1.000** |
+| **25 px/s** — proposed production floor | 1.60 s | **75 /min** | 19.2 s | 0.833 |
+| 23.3 px/s | 1.72 s | 70 /min | 20.6 s | 0.777 |
+| 20 px/s | 2.00 s | 60 /min | 24.0 s | 0.667 |
+| 15 px/s | 2.67 s | 45 /min | 32.0 s | 0.500 |
+| 10 px/s | 4.00 s | **30 /min** | 48.0 s | 0.333 |
+
+### The proposed production range is anatomically derived
+
+**Owner's direction: retain 33.33 px/s as the approved study baseline, and
+investigate approximately 25–33 px/s as an initial production walking range.**
+
+That range is not arbitrary, which is worth noticing:
+
+| | |
+|---|---|
+| **33.33 px/s → 100 steps/min** | A brisk, purposeful walk. Within the human 100–120 band |
+| **25 px/s → 75 steps/min** | A relaxed stroll |
+| **Below ~23 px/s → under 70 steps/min** | Where the approved stride stops producing a natural cadence |
+
+**So 25 px/s is close to the floor at which a 40-pixel stride still reads as
+walking.** The proposed range spans stroll to brisk and stops where it should.
+
+**30 px/s is worth singling out** as a candidate within it: at 30 FPS it is
+**exactly 1.000 displayed pixel per update**, so there is no sub-pixel
+accumulation, the dirty rectangle is exactly 33 pixels wide every frame, and the
+gait is 90 steps/min — a comfortable, unremarkable walking pace. A tidy default
+to start the investigation from, not a recommendation ahead of seeing it.
+
+### Peacefulness comes from behaviour, not from slow walking
+
+**Owner's direction, and it is a better answer than the observation it
+replaces:**
+
+> **Peaceful environmental behaviour should primarily result from purposeful
+> destinations, pauses, activities and resting rather than artificially slow
+> walking.**
+
+This supersedes an earlier observation in this document that 14.4 seconds to
+cross the panel "may read as hurried". The framing was wrong. A character that
+crosses the whole panel at a constant brisk pace does look hurried — but **it
+should not be doing that at all.** It should walk purposefully to somewhere,
+arrive, and stop.
+
+| Peacefulness is | Peacefulness is not |
+|---|---|
+| **Duty cycle** — the fraction of time anyone is walking at all | A slow walk |
+| Purposeful destinations, reached and left | Aimless drifting |
+| Pauses, activities, resting, standing and looking | A reduced speed multiplier |
+| Different characters doing different things | Everyone moving at one pace |
+
+A miller who walks 60 pixels to his wheel, works for forty seconds, then walks
+80 pixels to the bridge and leans on it is **calm** — and he walks briskly when
+he walks, because people do. The calm is in the forty seconds, not in the
+walking.
+
+**Consequence for M3**, recorded here because it changes what the simulation is
+for: the simulation's job is **destinations, activities and dwell times**, not a
+speed dial. And the idle frame (row 0) is therefore the single most-seen frame in
+the entire character set — which is why the contract insists it be a pose that
+holds (`M1A_CHARACTER_CONTRACT.md` §3).
+
+**For M3's roster:** a miller crossing his yard, a traveller passing through and
+a gardener pottering plainly should not share one speed, and with distance
+phasing they can share one eight-frame cycle across the proposed 25–33 px/s
+range without re-authoring.
 
 ---
 
 ## 3. The four things that must not be conflated
 
-The owner asked for this distinction to be documented, and it is the heart of
-the reconciliation. Four quantities, four owners, four update rules.
+**APPROVED by the owner, 2026-12-03** as the architectural separation. Four
+quantities, four owners, four update rules.
 
 | # | Quantity | Owned by | Driven by | Changes per |
 |---|---|---|---|---|
-| **1** | **Simulation movement update** — world position | **Simulation** | Time | Update |
-| **2** | **Animation phase progression** — which pose is shown | **Renderer** | **Distance travelled** | ~5 displayed px |
-| **3** | **World-space character anchor** — `foot_anchor` | **Asset** | Nothing. **Fixed** | Never |
-| **4** | **Anatomical foot-contact position** — where the planted foot is *within* a pose | **Artwork** | The pose | Frame |
+| **1** | **Simulation movement** — world position | **Simulation** | Time | Update |
+| **2** | **Distance-driven animation phase** — which pose is shown | **Renderer** | **Distance travelled** | ~5 displayed px |
+| **3** | **Fixed sprite-local anchor** — `foot_anchor` | **Asset** | Nothing. **Fixed** | Never |
+| **4** | **Anatomical ground contact** — where the planted foot is *within* a pose | **Artwork** | The pose | Frame |
+
+The owner's names for 3 and 4 are adopted here in preference to this document's
+earlier "world-space character anchor" and "foot-contact position", because they
+are more precise about the thing that matters: the anchor is **sprite-local** — a
+coordinate inside the frame — and it is *mapped* to a world position rather than
+being one.
 
 ### Why 3 and 4 must never be confused
 
@@ -150,7 +231,7 @@ body is translated **uniformly** across 8 poses whose contact geometry is
 | | A — adjust **position** | B — adjust **phase** |
 |---|---|---|
 | Rule | Advance world position by the pose's own contact distance `dᵢ` each frame | Advance world position smoothly; select the pose whose contact distance matches the distance already travelled |
-| Feet | Perfect | Perfect |
+| Foot slip | **Bounded**, see §4a | **Bounded**, see §4a |
 | **World velocity** | **Varies within the cycle, in steps** | **Smooth — whatever the simulation says** |
 | Verdict | **Rejected** | **Recommended** |
 
@@ -180,15 +261,52 @@ the *phase* becomes a nonuniform function of distance:
 | Property | |
 |---|---|
 | World velocity | **Exactly the simulation's.** The phase table cannot affect it — it is read-only with respect to position |
-| Feet | Non-sliding, because the pose shown matches the distance covered |
+| Foot slip | **Reduced and bounded**, not eliminated — §4a |
 | Nonuniformity | Lives entirely in the `cᵢ`, which select poses. **It never touches position** |
-| Any runtime speed | Works unchanged — §2 |
+| Any runtime speed | Foot slip stays bounded. **Cadence naturalness does not follow** — §2 |
 | Easing, stopping, turning | Works unchanged. A character decelerating simply advances phase more slowly |
 
 > **The whole of the contact adjustment lives in a monotonic table of eight
 > distances. Position never reads it.** That is what keeps world-space velocity
-> smooth while the feet stay planted, and it is the reconciliation the owner
-> asked for.
+> smooth while reducing foot slip, and it is the reconciliation the owner asked
+> for.
+
+### 4a. What distance phasing does and does not fix
+
+**Owner's clarification, and a correction to this document:**
+
+> **Distance-phased animation should reduce foot skating. Do not claim that it
+> eliminates all visible skating without physical validation.**
+
+Earlier revisions of this document said "perfect feet" and "the feet do not
+slide". **Both overclaimed.** The mechanism that makes them wrong is worth
+stating precisely, because it is inherent and it is quantifiable:
+
+> **The pose set is discrete.** Eight poses over 40 displayed pixels means each
+> pose is held across **5 displayed pixels of travel**. During those 5 pixels the
+> body advances but the foot's position *within the sprite* does not — so a
+> planted foot slides across the ground by up to one phase interval before the
+> next pose takes over.
+
+| | |
+|---|---|
+| **Residual slip per pose, approved eight-pose cycle** | up to **5 displayed px**, or **±2.5 px** if the pose is matched to the interval midpoint |
+| Against a character | 32 displayed px wide, so slip is up to ~16% of its width |
+| What distance phasing actually achieves | It **bounds** slip to one phase interval, and keeps that bound **independent of speed** |
+| What time-based animation does instead | Slip is **unbounded** — any mismatch between cadence and speed accumulates without limit, which is the skating artefact proper |
+| More poses | Smaller slip, proportionally. Eight is what is approved |
+
+**So the honest claim is: distance phasing converts unbounded skating into
+bounded, speed-independent slip of up to one phase interval.** Whether 5 pixels
+of slip per pose is *visible* on the panel is **not established**, cannot be
+established by host tests, and is a question for physical validation with the
+finished artwork — exactly as every other visual question in this project has
+been.
+
+**It is also why `walk_phase_px` matters.** A uniform table slips most where the
+real gait's contact distances are shortest, which is the stance phase — precisely
+where a planted foot is most visible. A nonuniform table matched to the real
+gait reduces slip where it would be most noticeable, without reducing the bound.
 
 ### Degenerate and edge cases, because they are where this breaks
 
@@ -285,25 +403,82 @@ a renderer that fails to erase a previous position has nowhere to hide.
 
 ---
 
-## 6. One question for the art agent
+## 6. Repeated poses are permitted, and reported
 
-**Can eight anatomically distinct poses survive 16 × 24?**
+**Owner's clarification, which settles what was an open question here:**
+
+> **Allow intentionally repeated raster poses where lower-resolution artwork
+> cannot express subtle intermediate motion. Report duplicates for artistic
+> review rather than automatically treating them as defects.**
+
+### Why this is the right call
 
 Candidate A and C author at 16 × 24, where a standing figure's legs occupy
 roughly the bottom third — about **8 rows**. Eight poses of gross limb position
-in 8 rows is plausible. **Heel-to-toe articulation is a question**, because
-ankle articulation at that scale is one or two pixels.
+fit in 8 rows. **Heel-to-toe articulation does not**: ankle articulation at that
+scale is one or two pixels, and two adjacent poses of the approved cycle may
+genuinely rasterise to identical pixels.
 
 | | |
 |---|---|
-| Risk | Several of the eight poses are **pixel-identical** at A and C's resolution, making the atlas larger with no visible benefit |
-| Severity | **Low.** Duplicate frames waste flash, which is irrelevant, and nothing breaks |
-| Not a change | The owner specified eight frames for all three candidates, and that stands |
-| **The question** | How many *distinguishable* poses are achievable at 16 × 24? If it is fewer than eight, say so — it is useful input to the candidate comparison, since it is precisely the kind of thing A's resolution trades away |
+| Treating that as an error | **Wrong.** It would force the art agent to invent a difference that the resolution cannot carry, and an invented intermediate pose is worse art than an honest repeat |
+| Treating it as silently fine | **Also wrong.** A duplicate can equally be an export mistake — a layer left hidden, a frame pasted twice |
+| **Reporting it** | **Correct.** The tool states the fact; a human decides whether it is intentional |
 
-This is informative rather than blocking, and it may be one of the more telling
-differences between the candidates: candidate B has the resolution to show a
-heel lift, and A may not.
+Duplicate frames cost only flash, and flash is irrelevant at 0.66% for the four
+extra poses. **Nothing breaks.** The eight-frame count stands for all three
+candidates.
+
+### Specified validator behaviour — an advisory note, never an error
+
+| | |
+|---|---|
+| Method | Hash each of the 36 frames; group identical ones |
+| Scope | **Within a direction column.** Identical poses across *different* directions are expected and must not be reported — an idle seen from the left and from the right may legitimately differ only by a few pixels, and a toward/away pair never coincides |
+| Output | A **note**, not an error: *"ch02_traveler_walk: direction `left` rows 3 and 4 are pixel-identical; direction `right` rows 6, 7 and 8 are pixel-identical. Intentional at this resolution, or an export slip?"* |
+| Exit status | **Unaffected.** The build proceeds |
+
+**This belongs with the importer's other advisory notes** — loose water
+rectangles, short chimney clearance, narrow routes, diagonal segments, anchors
+above the lowest drawn row. All of them state a fact and leave the judgement to
+a person. **Not implemented**; it is a fourth item for §7 change 1 of the
+contract.
+
+### What it tells the owner about the candidates
+
+**Duplicate counts are evidence for the artistic comparison**, which is the
+quietly useful part. If candidate B's Traveler has eight distinct poses and
+candidate A's has five, that is a concrete measure of what A's resolution trades
+away — not an aesthetic opinion but a count, available before anyone looks at
+the panel.
+
+---
+
+## 6a. Left-facing and right-facing artwork are independently authored
+
+**Owner's requirement:**
+
+> **Preserve independently authored left-facing and right-facing artwork.**
+
+This settles what the contract previously recorded as a recommendation.
+Mirroring is now **excluded by requirement**, not merely unimplemented:
+
+| | |
+|---|---|
+| Importer | **Can declare** mirroring — `directions: 3` + `mirror_left_from_right` |
+| Renderer | **Cannot mirror.** Neither draw function implements a horizontal flip |
+| **For these characters** | **Must not be used.** All four columns are independently authored |
+
+Three reasons, now that all three apply at once:
+
+1. **The owner requires it.** Independently authored left and right columns are preserved.
+2. **Asymmetric accessories.** A mirrored column moves a satchel, a tool or a parting to the wrong side, which reads as a glitch rather than as a turn.
+3. **Motion Study 04 is right-facing.** Column 2 is the reference. A flipped copy would make the left-facing walk a mirror of a specific authored gait rather than its own study — and a real walk is not bilaterally symmetric anyway.
+
+The 3-direction mirrored path stays in the importer for some future asset that
+genuinely wants it — a symmetrical prop, say — and **`draw_asset_frame()`'s
+`mirror` parameter stays in the specification** so the capability is not lost.
+Neither is used by the character set.
 
 ---
 
@@ -313,10 +488,15 @@ heel lift, and A may not.
 |---|---|
 | Motion Study 04 | **APPROVED as an anatomical motion reference** |
 | The approved parameters | **Motion-study parameters.** Not hardware measurements, not universal runtime settings |
-| The finished Traveler animation | **NOT produced, NOT approved** |
+| **The Candidate B right-facing Traveler pilot** | **DELIVERED.** Passed independent preliminary **raster and reproducibility** validation — owner-reported. **Owner artistic approval PENDING.** Not approved |
 | Contact-adjusted translation | The owner's **preference**. **Not an approved runtime implementation** |
 | Distance phasing with nonuniform distances | **Evaluated and recommended** — §4. **Not implemented**, and an M1-C decision |
 | The nine original character appearances | **All remain approved** |
+| The 36-frame contract | **APPROVED**, 2026-12-03 |
+| The four-way architectural separation | **APPROVED**, 2026-12-03 — §3 |
+| Production walking range | **25–33 px/s to be investigated**; 33.33 px/s retained as the approved study baseline |
+| Repeated raster poses | **Permitted**, reported for artistic review — §6 |
+| Left and right artwork | **Independently authored.** Mirroring excluded — §6a |
 | Candidate B | **Preliminary** preference |
 | All three candidates | **Active** |
 | Firmware | **Not modified** |

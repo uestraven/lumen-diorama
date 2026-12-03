@@ -216,7 +216,12 @@ in 480×480 *physical* pixels.
 - `"frames": 9`, `"directions": 4`. The importer checks both products.
 - **Motion Study 04 was authored right-facing**, so column 2 is the reference
   column. The other three are the same gait from the other three sides, **not**
-  mirror copies — the renderer cannot mirror.
+  mirror copies. **The owner requires independently authored left-facing and
+  right-facing artwork**, and the renderer cannot mirror in any case.
+- **Repeated poses within a column are permitted** where 16 × 24 cannot carry a
+  subtle intermediate. Say which rows repeat; the importer reports them for
+  artistic review rather than as errors. **Do not invent a difference the pixels
+  cannot express.**
 
 **Single-direction sheets** — the original vertical-column layout — remain valid
 for something that never turns, such as an animated prop. They are **not**
