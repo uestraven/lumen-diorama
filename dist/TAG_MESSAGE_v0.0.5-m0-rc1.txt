@@ -1,0 +1,125 @@
+M0 closure candidate: the validated production baseline
+
+Release candidate. M0 is NOT closed - nine physical acceptance items remain, in
+docs/milestones/M0_FINAL_ACCEPTANCE.md.
+
+OWNER-REPORTED PHYSICAL VALIDATION, round 3, firmware 747eae2d1685
+
+  Test B                              successful
+  pclk 15 (15 MHz integer divider)    eliminated the visible shimmering
+  Staged rendering path at 30 FPS     worked flawlessly
+  Character blinking                  none objectionable
+
+These are the owner's observations, not automated results. No results were
+reported for individual patterns, framebuffer checksums, the load or pad-drive
+experiments, or the commensurability probes, and nothing here rests on any of
+them.
+
+THE PRODUCTION BASELINE, SELECTED AT BOOT
+
+  system clock     150 MHz, rated maximum
+  pixel clock      15 MHz, divider 5, integer
+  LCD refresh      57.726 Hz computed, 57.72 Hz measured
+  framebuffer      one, native 480x480 RGB565
+  update path      staged complete-region composition
+  staging band     11,520 bytes
+  beam-aware commits on
+  application rate 30 FPS, provisional
+
+The pixel clock is chosen before scanout starts, so the first frame the panel
+shows is the validated one. main.cpp then selects the staged path, the living
+landscape and 30 FPS, and prints the baseline so the owner can confirm it
+without a command. Autonomous operation is itself an acceptance item.
+
+The diagnostics are displaced, not removed: `visual off` restores D01..D07,
+`visual path legacy` the superseded renderer, `pclk 16` the superseded timing.
+Keeping them matters - a correction that cannot be turned off cannot be
+demonstrated, and `pclk 16` is the fallback if 15 MHz ever proves wrong.
+
+DISPOSITIONS
+
+Character blinking: CORRECTED. Supported by the owner's observation and by 345
+host tests asserting the framebuffer never holds a frame with a character
+missing.
+
+Fine shimmering: PRACTICALLY CORRECTED, mechanism NOT proven. The fractional
+divider 4.6875 made the PCLK low phase - the data settling window - alternate
+between 4 and 5 system cycles; an integer divider removes the shorter one. The
+measured refresh matching the prediction to within 0.02% confirms the arithmetic
+describes the hardware and says nothing about why the artefact went away. No
+oscilloscope was used, the ST7701S data sheet is not available so no figure can
+be checked against a specification, and panel inversion interacting with the
+stripe period was never excluded.
+
+Deferred as not required, none marked passed: asymmetric clock duty, pad-drive
+sweep, load and bus-priority, the commensurability probes, pclk 12. Panel
+register changes remain suspended pending a data sheet. fbhash is still
+outstanding and is one optional command in the acceptance procedure.
+
+RTC: MISSING HARDWARE, NOT A FIRMWARE DEFECT
+
+The PCF85063A has a single supply pin and keeps time only while powered; this
+board brings a backup in on BAT1 (SH1.0 2-pin, via a 1N5819 diode and a 100K
+resistor). With nothing fitted, the oscillator stops on every power removal and
+the chip sets a flag it never clears itself.
+
+Audited: boot writes only Control_1, never the seconds register, so it cannot
+clear the flag; a valid clock is never overwritten; `rtc set` clears the flag and
+verifies it cleared, halting the counter across the seven-register write. No
+defect found. Retention does not block M0 - it was always optional test P16 -
+but closing with it UNVERIFIED needs the owner's explicit agreement. Recorded as
+R21, with four options costed for M1.
+
+MEMORY RECONCILES TO THE BYTE
+
+The round-3 telemetry matched the linker map exactly: __end__ - 0x20000000 =
+485,896 and the board reported 485,896 below the heap; __HeapLimit - __end__ =
+38,392 and the board reported 38,392 free, 0 used after 60 seconds. First exact
+agreement, and the first confirmation on hardware that nothing allocates after
+init. 2,072 bytes of diagnostic-only memory identified as reclaimable in a
+production build; the M1 projection leaves about 3.5 KiB over the 16 KiB
+reserve.
+
+AN INSTRUMENTATION GAP AND A PACKAGING DEFECT, BOTH FIXED
+
+Beam-wait time was counted but never totalled, which left 6,156 us of the
+owner's reported mean update unattributable. `visual status` now reports the
+total, mean and worst. The framebuffer-write figure was in the truncated part of
+the log and is not inferred anywhere.
+
+And the published checksum turned out not to be reproducible: the packager built
+incrementally, and an incremental build of this project is not always
+byte-identical to a clean one, so verify_reproducible.sh - which compares two
+clean builds - had never covered the shipped file. The packager now builds from
+scratch. Root cause in the build graph left open rather than guessed at.
+Recorded as R22.
+
+ARTIFACT
+
+  lumen-m0.uf2  243,712 bytes
+  sha256        605913cb5873e3ddd201fcf446dc83e6c6ba3f00b69828a65e42911cd4299fca
+
+Built from 6ecf1b388cb8, the parent of this tag, verified by reading that commit
+string back out of the ELF, and confirmed byte-identical across two independent
+clean builds.
+
+BUILD
+
+  flash       113,488 B (0.68% of 16 MB)
+  SRAM        487,932 B of 512 KiB (93.06%), 36,356 B free
+              framebuffer 460,800 B, staging band 11,520 B
+              19,972 B uncommitted after the 16 KiB reserve
+  tests       345/345, 17,319,251 assertions, clean under ASan + UBSan + LSan
+
+STATUS
+
+  M0 Gate A   PASS
+  M0 Gate B   PENDING
+  M0          OPEN - closure candidate
+  M1          NOT STARTED
+
+No acceptance item is marked passed. No electrical measurement was ever made: no
+oscilloscope, no logic analyser, no photometer. Owner observations are
+distinguished from automated verification throughout.
+
+Target hardware: Waveshare RP2350-LCD-4, non-touch variant.

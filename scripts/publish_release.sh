@@ -25,8 +25,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lumen_env.sh"
 
 REPO="${LUMEN_RELEASE_REPO:-uestraven/lumen-diorama}"
-TAG="${LUMEN_RELEASE_TAG:-v0.0.4-m0f3}"
-TITLE="${LUMEN_RELEASE_TITLE:-LUMEN M0-F round 3: RGB signal timing experiment (pre-release)}"
+TAG="${LUMEN_RELEASE_TAG:-v0.0.5-m0-rc1}"
+TITLE="${LUMEN_RELEASE_TITLE:-LUMEN v0.0.5: M0 closure candidate (release candidate)}"
 TARGET_COMMIT="${LUMEN_RELEASE_COMMIT:-$(git rev-parse HEAD)}"
 
 # Optional pin. When LUMEN_APPROVED_SHA256 is set, the artifact must match it
@@ -78,6 +78,8 @@ GUIDE="$LUMEN_ROOT/docs/milestones/M0_PHYSICAL_VALIDATION.md"
 GUIDE2="$LUMEN_ROOT/docs/milestones/M0F_VISUAL_VALIDATION.md"
 GUIDE3="$LUMEN_ROOT/docs/milestones/M0F_VISUAL_VALIDATION_2.md"
 GUIDE4="$LUMEN_ROOT/docs/milestones/M0F_VISUAL_VALIDATION_3.md"
+GUIDE5="$LUMEN_ROOT/docs/milestones/M0_FINAL_ACCEPTANCE.md"
+GUIDE6="$LUMEN_ROOT/docs/milestones/M0_CLOSURE_CANDIDATE.md"
 NOTES="$LUMEN_DIST/RELEASE_NOTES_${TAG}.md"
 ASSETS=(
     "$UF2"
@@ -88,6 +90,8 @@ ASSETS=(
 [[ -f "$GUIDE2" ]] && ASSETS+=("$GUIDE2")
 [[ -f "$GUIDE3" ]] && ASSETS+=("$GUIDE3")
 [[ -f "$GUIDE4" ]] && ASSETS+=("$GUIDE4")
+[[ -f "$GUIDE5" ]] && ASSETS+=("$GUIDE5")
+[[ -f "$GUIDE6" ]] && ASSETS+=("$GUIDE6")
 for a in "${ASSETS[@]}" "$NOTES"; do
     [[ -f "$a" ]] || die "missing $a"
 done
