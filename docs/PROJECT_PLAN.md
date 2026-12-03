@@ -77,6 +77,12 @@ Test plan: `docs/milestones/M1B_STORAGE_FEASIBILITY.md`. Its gate is **task
 S9** — whether sustained SD reads disturb the live panel, which cannot be
 counted in software (risk R28) and is settled by the owner's eyes.
 
+**Evidence level 0a is PASS**: the card was physically installed during the M1-A
+static comparison and the ten-character benchmark, both stable, so a fitted
+**un-initialised** card does not disturb the scanout and no re-test is needed.
+Initialisation, filesystem access, read performance and **concurrent SD/scanout
+operation remain pending** — the last is the gate.
+
 **Approved by the owner on 2026-12-03, with four additions** — active-background
 restoration as an explicit M1-B acceptance requirement, a sixteen-background
 environmental plan as a planning target, weather as independently animated

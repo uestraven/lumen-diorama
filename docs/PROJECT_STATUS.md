@@ -134,12 +134,34 @@ considerations. All are **documentation only**; none is implemented.
 | **Environmental artwork** | **Sixteen principal backgrounds** — 4 seasons × dawn/day/dusk/night. **A planning target, not authorised production.** One `regions` block serves all sixteen, so geometry, perspective, animation coordinates and routes must be identical across variants (R34) |
 | **Weather** | **Independently animated effects, not a background per condition** — 48 whole backgrounds would be 22.1 MB and exceed flash. Needs bounded RGB565 blending **inside the existing staging band**; no full-screen blend buffer, no second framebuffer |
 | **Runtime flash programming** | Evaluated and **deferred, not rejected**. The hazard is specific: the framebuffer DMA is re-armed by an ISR, so masking interrupts across a ~45 ms sector erase (2.6 frame periods) kills the panel. Endurance is fine; scanout continuity is not (R33) |
-| **SD evidence** | **Presence is not capability.** A card is installed; initialisation, filesystem access and concurrent SD/scanout operation have **no evidence behind any of them**. Ladder in `STORAGE_ARCHITECTURE.md` §9d. **All SD feasibility tests remain pending** |
+| **SD evidence** | **Presence is not capability.** Four-level ladder in `STORAGE_ARCHITECTURE.md` §9d |
 
-One open question for the owner: **was the card fitted during the 2026-12-03
-static comparison?** If it was, the owner-reported stability already establishes
-that a fitted card does not perturb the panel electrically, and no re-test is
-needed.
+### Evidence level 0a: PASS — the card was installed during the comparison
+
+**The owner confirms the 32 GB card was physically installed during the M1-A
+static comparison of candidates A, B and C and during the ten-character
+benchmark**, both of which were stable. So a fitted card does not disturb the
+panel, **no repeat comparison is required**, and the `[UNVERIFIED]` note in
+`HARDWARE_REFERENCE.md` §8 is resolved.
+
+**The claim is narrow, deliberately.** No `sd` command was run during those
+tests, so the bus was never clocked and GPIO10–15 stayed unconfigured. What is
+established is that **a fitted, un-initialised card does not disturb a live
+scanout** — strong evidence for the quiet case, and silent about the active one.
+
+| microSD evidence | Status |
+|---|---|
+| Card physically installed | **ESTABLISHED** |
+| A fitted, un-initialised card does not disturb the scanout | **PASS** — owner-reported, over three backgrounds and a ten-character workload |
+| Initialisation: type, capacity, block addressing | **PENDING** |
+| Filesystem access, CRC-verified reads | **PENDING** |
+| Read performance and latency tail | **PENDING** |
+| **Concurrent SD access with a live scanout** | **PENDING — the gate** (risk R28) |
+
+Taken with M0's P13, the two socket states are now both covered: operation with
+**no card**, and operation with a card **fitted and idle**. Neither says
+anything about operation with the bus clocked, which is what M1-B exists to
+find out.
 
 ---
 

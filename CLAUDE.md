@@ -48,7 +48,7 @@ Target: **Waveshare RP2350-LCD-4, the non-touch variant.**
 | RTC | PCF85063A on I2C1 @ 0x51 | Yes, schematic |
 | IMU | QMI8658 on I2C1 | Yes, schematic |
 | Storage | microSD, 4-bit SDIO (SPI-mode aliases present) | Yes, schematic |
-| **microSD card** | **32 GB, installed** | Owner confirmation 2026-12-03. **Never read by firmware** |
+| **microSD card** | **32 GB, installed** | Owner confirmation 2026-12-03. Present and idle during the stable M1-A tests; **never read by firmware** |
 | PSRAM | Footprint U11 on QSPI_SS2 (GPIO47), **population unknown** | Footprint yes, fitted no |
 
 **Do not assume the owner has:** an RTC backup cell, a main battery, an external

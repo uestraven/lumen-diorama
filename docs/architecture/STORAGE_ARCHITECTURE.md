@@ -36,25 +36,32 @@ microSD bus at boot, and `sd::init_card()` is called lazily by `sd status` and
 typed. So a fitted card cannot alter the validated rendering or timing
 behaviour, because no code path touches it.
 
-That is an argument from the source, and it leaves one residual: **a fitted card
+That is an argument from the source, and it left one residual: **a fitted card
 holds those six pins at different potentials than an empty socket does.** The
 argument covers software, not electrical coupling.
 
-**This may already be answered by evidence the owner has given.** If the card
-was fitted during the 2026-12-03 static comparison — when A, B and C were all
-reported *perfectly stable* — then a fitted card demonstrably does not perturb
-the panel, and no further comparison is required. **One word from the owner
-settles it**, and the owner has directed that such evidence be recorded rather
-than a re-test automatically demanded.
+**That residual is now closed by owner-reported physical evidence.**
 
-| If the card was… | Then |
+> **The owner confirms the 32 GB card was physically installed during the M1-A
+> static comparison of candidates A, B and C, and during the ten-character
+> benchmark.** All three backgrounds were *perfectly stable* and the benchmark
+> was *smooth and stable*.
+
+So a fitted card does not perturb the panel. **Evidence level 0a: PASS** (§9d).
+No repeat of the static comparison is required, and the `[UNVERIFIED]` note this
+paragraph used to carry is resolved.
+
+**What that result covers, exactly.** During those tests no `sd` command was
+run, so the bus was never brought up and GPIO10–15 stayed unconfigured. The
+claim is therefore precise, and worth stating in full rather than rounded up:
+
+| | |
 |---|---|
-| **fitted** during the static comparison | Electrical coupling is **answered** by owner-reported evidence. Nothing to re-run |
-| **not fitted**, or unknown | Re-run the static comparison once with it installed. Cheap, and it is not a blocker |
+| **Established** | A fitted but **un-initialised** card, its six pins unconfigured, **does not disturb a live 480×480 scanout at 15 MHz** — over three detailed backgrounds and a ten-character workload |
+| **Not established** | Anything about a card being *driven*. Initialisation, filesystem access, read performance and concurrent SD/scanout operation **all remain pending for M1-B** |
 
-Recorded as evidence level 0 in §9d, which is deliberately separated from
-initialisation, filesystem access and concurrent operation — all three of which
-remain **pending** either way.
+That distinction is the point of the ladder in §9d: the quiet case is now
+evidence, and the active case — risk R28, the gate — is untouched by it.
 
 ---
 
@@ -762,23 +769,33 @@ which keeps it in the engine where it is host-testable.
 ## 9d. Evidence ladder — presence is not capability
 
 **Owner's direction: distinguish physical card presence from successful
-initialisation, filesystem access and concurrent operation.** They are four
-different claims and only the first has any evidence behind it.
+initialisation, filesystem access and concurrent operation.** They are separate
+claims, and the two that have evidence are the two that say least.
 
 | Level | Claim | Evidence | Status |
 |---|---|---|---|
 | **0** | A 32 GB card is **physically installed** | **Owner report, 2026-12-03** | **ESTABLISHED** |
-| **0a** | A fitted card does not perturb the panel electrically | Owner-reported stability **if** the card was fitted during the static comparison — §1 | **CONDITIONAL on one word from the owner** |
+| **0a** | A fitted, **un-initialised** card does not perturb a live scanout | **Owner-reported physical validation**: the card was installed throughout the M1-A static comparison and the ten-character benchmark; A, B and C all perfectly stable, benchmark smooth and stable | **PASS** |
 | **1** | The card **initialises**: type, capacity from CSD, block addressing | None. No firmware has read it | **PENDING** — S1 |
 | **2** | The **filesystem** is readable, and reads are CRC-verified | None | **PENDING** — S3, S4 |
 | **3** | **Concurrent SD access and live scanout** are safe | None | **PENDING — THE GATE** (S9, risk R28) |
 
-**Level 0 establishes nothing about levels 1–3.** A card can be present and
+**Levels 0 and 0a establish nothing about levels 1–3.** A card can be present and
 unreadable; readable and slow; fast and still fatal to the scanout. Presence is
 a hardware fact that makes the investigation worth doing — it is not a result.
 
-**All SD feasibility tests remain pending.** Nothing in this document reports a
-measurement from the card, and nothing should be read as one.
+**0a is a real result, and a narrow one.** It was earned on hardware across
+three detailed backgrounds and a ten-character workload, which is strong
+evidence — for the **quiet** case. The card's six pins were unconfigured
+throughout, because no `sd` command was run. It says nothing about what happens
+once the bus is clocked, which is level 3 and remains **the gate** (risk R28).
+
+The ladder is laid out this way precisely so that a genuine result at one level
+cannot be read as progress at another.
+
+**Levels 1, 2 and 3 remain pending, and no SD feasibility test has been run.**
+Apart from level 0a, nothing in this document reports a measurement from the
+card, and nothing should be read as one.
 
 ---
 
@@ -840,6 +857,11 @@ documentation only:
 | M1-B | **Not begun** |
 | All SD feasibility tests | **Pending** |
 
-**One question outstanding for the owner:** was the microSD card fitted during
-the 2026-12-03 static comparison? If so, the owner-reported stability already
-settles evidence level 0a and no re-test is needed.
+**The question that was outstanding is answered.** The owner confirms the card
+was installed throughout the static comparison and the ten-character benchmark.
+**Evidence level 0a: PASS** — a fitted, un-initialised card does not disturb a
+live scanout, and no repeat comparison is required.
+
+Levels 1–3 — initialisation, filesystem access, read performance and concurrent
+SD/scanout stability — **remain pending for M1-B**, and level 3 is still the
+gate.

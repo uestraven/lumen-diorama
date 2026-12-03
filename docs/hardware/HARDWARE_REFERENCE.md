@@ -555,8 +555,9 @@ sub-milestone M0-F.
 
 ### A 32 GB card is now installed — and nothing has read it
 
-The owner confirmed on 2026-12-03 that a 32 GB microSD card is fitted. **No
-firmware has read it.** No `sd status` result from a fitted card has been
+The owner confirmed on 2026-12-03 that a 32 GB microSD card is fitted, and that
+it was installed during the M1-A static comparison and the ten-character
+benchmark. **No firmware has read it.** No `sd status` result from a fitted card has been
 reported, so the card's type, capacity, filesystem and performance are all
 **unmeasured**. Capacity figures below for a 32 GB card are nominal, not read
 from its CSD register.
@@ -569,10 +570,18 @@ up the microSD bus at boot, and `sd::init_card()` is called lazily by
 commands is typed, so no code path can be affected by a card being present.
 
 That argument covers software, not electrical coupling: a fitted card holds
-those six pins at different potentials than an empty socket does.
-**[UNVERIFIED]** whether that perturbs the panel at all — cheap to settle by
-re-running the static candidate comparison once with the card installed, and
-listed as check 7 in `docs/milestones/M1B_STORAGE_FEASIBILITY.md` §7.
+those six pins at different potentials than an empty socket does. **[FACT —
+owner-reported physical validation, 2026-12-03]** that this does not perturb the
+panel: the card was installed throughout the M1-A static comparison of
+candidates A, B and C **and** the ten-character benchmark, and all three
+backgrounds were perfectly stable with the benchmark smooth and stable. No
+`sd` command was run during those tests, so the bus was never brought up and
+GPIO10–15 stayed unconfigured — the established claim is therefore that **a
+fitted, un-initialised card does not disturb a live scanout.** Evidence level 0a
+in `docs/architecture/STORAGE_ARCHITECTURE.md` §9d.
+
+**Still [UNVERIFIED]:** initialisation, filesystem access, read performance and
+concurrent SD/scanout operation. Nothing has clocked the bus.
 
 Architecture: `docs/architecture/STORAGE_ARCHITECTURE.md`. The card is
 **storage, not working memory** — unlike XIP flash it is not memory-mapped, so

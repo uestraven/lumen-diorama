@@ -26,11 +26,18 @@ Decomposed into three questions that can actually be answered:
 | **Q3** | Does it fail safely? | Tasks S11–S12 |
 | **Q4** | Can dirty regions still be restored from clean background pixels? | **Task S13 — an acceptance requirement** |
 
-**Presence is not capability.** A 32 GB card is installed, which is a hardware
-fact and **not a result**. Initialisation, filesystem access and concurrent
-SD/scanout operation are three further claims with **no evidence behind any of
-them** — the ladder is in `STORAGE_ARCHITECTURE.md` §9d. **All SD feasibility
-tests remain pending.**
+**Presence is not capability.** A 32 GB card is installed and — **owner-reported
+physical validation, 2026-12-03** — was installed throughout the M1-A static
+comparison and the ten-character benchmark without disturbing the panel
+(evidence level 0a, **PASS**). That is a real result for the **quiet** case: no
+`sd` command was run, so the bus was never clocked and GPIO10–15 stayed
+unconfigured.
+
+**It establishes nothing about the three claims this task exists to settle.**
+Initialisation, filesystem access and read performance have **no evidence behind
+them**, and concurrent SD/scanout operation — level 3, **the gate** — is exactly
+the case 0a does not cover. Ladder in `STORAGE_ARCHITECTURE.md` §9d.
+**All SD feasibility tests remain pending.**
 
 **Q2 is the whole investigation.** A card that reads at 10 MB/s and costs one
 visible artefact per transition is useless to this project; a card that reads at
@@ -527,7 +534,7 @@ smaller ambition rather than a broken feature.
 | 4 | Worst-case stall length of this particular card | Needs a large sample; cards differ by orders of magnitude |
 | 5 | Real SRAM cost of a filesystem | Estimated at 1.2–2 KiB, **unmeasured** |
 | 6 | Whether PIO SDIO is needed at all | S5 on SPI may make it unnecessary |
-| 7 | Whether a fitted card perturbs the panel **electrically**, with no code touching it | Cheap to check: re-run the static comparison with the card in |
+| ~~7~~ | ~~Whether a fitted card perturbs the panel electrically~~ | **RESOLVED — it does not.** The card was installed throughout the M1-A static comparison and the ten-character benchmark; all three backgrounds perfectly stable, benchmark smooth and stable. Evidence level 0a, **PASS**. No re-test required |
 | 8 | Core 1's suitability for SD work | Risk R11; core 1 has never run |
 | 9 | Whether any ISR reachable during a flash write touches flash — `g_vblank_cb` above all | Decides whether runtime flash programming is possible at all (S14, risk R33) |
 | 10 | Real cycles per blended RGB565 pixel on the M33 | Estimated at ~10; everything in S16 scales from it |

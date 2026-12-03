@@ -10,6 +10,7 @@ observed and measured; it does not interpret the artwork or select anything.
 | Built from | `b51538778e8161903610ceef80254a5f3880bea0` |
 | Archived at | `releases/v0.2.0-m1a-static/` |
 | Hardware | Waveshare RP2350-LCD-4, non-touch, USB-C power |
+| **microSD** | **A 32 GB card was physically installed throughout** — owner confirmation. See §1a |
 | Procedure followed | `docs/milestones/M1A_STATIC_COMPARISON.md` |
 
 ---
@@ -36,6 +37,33 @@ over the diagnostic scenery.
 preference for Candidate B is recorded as *preliminary*. The owner may still
 request revisions to any candidate, or reject all three. Nothing in this
 document authorises production artwork for any candidate.
+
+## 1a. A microSD card was installed throughout — and it changes one thing
+
+**The owner confirms a 32 GB microSD card was physically installed during the
+static comparison of candidates A, B and C and during the ten-character
+benchmark.** This was established after the tests were run, so it is recorded
+here rather than having been a planned condition.
+
+It is worth recording because it answers a question that was open:
+
+| | |
+|---|---|
+| **Established** | A fitted but **un-initialised** card does not disturb a live 480×480 scanout at 15 MHz — across three detailed backgrounds and a ten-character workload. **Evidence level 0a: PASS** |
+| Why the qualifier matters | No `sd` command was run during these tests, so the microSD bus was never brought up and GPIO10–15 stayed unconfigured. The card sat in its socket, undriven |
+| **Not established** | Initialisation, filesystem access, read performance, and **concurrent SD access with a live scanout** — the last being risk R28, the gate of M1-B. All **pending** |
+
+So **no repeat of the static comparison is required**, and the `[UNVERIFIED]`
+note that `HARDWARE_REFERENCE.md` §8 carried on electrical coupling is resolved.
+
+It also means the M0 and M1-A results now cover both socket states: **P13
+established operation with no card**, and these tests establish operation with a
+card fitted and idle. Neither says anything about operation with the bus
+clocked.
+
+Ladder and architecture: `docs/architecture/STORAGE_ARCHITECTURE.md` §9d and §1.
+
+---
 
 ### What "perfectly stable" establishes, and what it does not
 
@@ -217,6 +245,8 @@ Stated explicitly, because the distinction has mattered in this project before.
 | Imported assets identical to the art agent's simulations | **Host tooling**, 230,400/230,400 pixels per candidate |
 | Signal margins at 15 MHz | **Calculated only.** No oscilloscope or logic analyser was used. No panel timing compliance is claimed |
 | Shimmer mechanism | **Not established.** Risk R19 stands |
+| A fitted, un-initialised microSD card does not disturb the scanout | **Physical observation**, owner — the card was installed throughout these tests. Evidence level 0a |
+| microSD initialisation, filesystem, read performance, concurrent access | **No evidence.** Nothing has clocked the bus. Pending M1-B |
 | Achieved application rate | **Unavailable.** Truncated from the log, not reconstructed |
 
 ---
