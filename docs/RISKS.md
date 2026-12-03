@@ -745,6 +745,13 @@ It is 0.3% of the free region and does not approach the 16 KiB reserve.
 region's base and limit alongside the free figure, so a discrepancy can be
 attributed instead of guessed at.
 
+**A second, smaller instance, 2026-12-03.** E01 added **28 B** of static state
+(a phase tracker and two flags), and the measured heap region shrank by **20 B**
+— 38,268 B before, **38,248 B** after. The 8-byte difference is almost certainly
+alignment or section padding, but *almost certainly* is not a measurement. Two
+unexplained discrepancies of the same kind in the same report is the argument
+for printing the base and limit rather than only the free figure.
+
 ---
 
 ## R27 — The published v0.2.0 tag message carries a wrong checksum abbreviation

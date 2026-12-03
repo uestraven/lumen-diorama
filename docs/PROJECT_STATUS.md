@@ -1,6 +1,6 @@
 # Project Status
 
-**Updated: 2026-12-03 — M0 CLOSED; M1-A E01 waterwheel IMPLEMENTED, awaiting physical validation**
+**Updated: 2026-12-03 — M0 CLOSED; M1-A E01 waterwheel PHYSICALLY ACCEPTED; E02 in technical preparation**
 
 | | |
 |---|---|
@@ -218,7 +218,13 @@ physical results: `M1A_PHYSICAL_VALIDATION.md`.
 | **Artistic selection** | **The owner's.** Preliminary preference is Candidate B; the final selection is **pending** |
 | Production sprite sheets | Not commissioned. The contract is agreed; the art is not drawn. **Paused**, not cancelled |
 | **Environmental animation** | **Contract COMPLETE** — `docs/art/M1A_ENVIRONMENT_CONTRACT.md`. E01 waterwheel, E02 waterfall, E03 river, E04 smoke, E05 vegetation. Ambient wildlife deferred. **Artwork production is the next step** |
-| **E01 waterwheel** | **IMPLEMENTED AND PACKAGED.** `lumen-m0.uf2`, 2,657,792 B, SHA-256 `a6ff58f6f1374e59a2a86fd71cd4cffb8f352acbd3c54450afb3b7d4bc783133`, built from `3ded31b0f083`. **Physical validation PENDING** - `docs/milestones/M1A_E01_PHYSICAL_VALIDATION.md` |
+| **E01 waterwheel** | **PHYSICALLY ACCEPTED** - owner, 2026-12-03: *"it looks very good."* 3.125 RPM, 16 phases, 2,400 ms loop, **0 DMA errors, 0 stall recoveries**, 38,248 B free heap, stack high-water lower bound 2,020 B of 8,192, reserve preserved. `docs/milestones/M1A_E01_ACCEPTANCE.md` |
+| E01 still pending | **Background-restoration hash verification** and **formal soak acceptance**. The full visual inspection record (phases, flicker, wobble, axle) was **not supplied** and is not claimed |
+| **E02 water animation** | **TECHNICAL PREPARATION COMPLETE** - `docs/art/M1A_E02_CONTRACT.md`. Artwork **not commissioned**; awaiting four art-agent answers |
+| E02 headline finding | **This background has no waterfall.** It has a millrace, a downstream pool, two small eddies, and one turbulent foam patch at the wheel's foot (`[94,260,58,50]`, 697 foam px) - the only cascade-like feature |
+| E02 wheel interaction, measured | 385 water-like px inside the wheel tile; **368 of them outside the permitted-change mask**, so stationary in all 16 frames. 124 above the hub (headrace, behind), 314 below (tailrace, in front) |
+| E02 key mechanism | Drawing the wheel tile **restricted to its permitted-change mask** is **provably bit-identical** to drawing it whole - every pixel outside the mask already equals the background - so it frees 368 px for a layer BEHIND the wheel while keeping all 16 frames byte-identical |
+| E01 artifact, for reference | **PACKAGED.** `lumen-m0.uf2`, 2,657,792 B, SHA-256 `a6ff58f6f1374e59a2a86fd71cd4cffb8f352acbd3c54450afb3b7d4bc783133`, built from `3ded31b0f083`. **Physical validation PENDING** - `docs/milestones/M1A_E01_PHYSICAL_VALIDATION.md` |
 | E01 approved configuration | 16 frames, 150 ms a phase, 2,400 ms loop, 3.125 RPM (eightfold symmetry: 8 loops = 1 revolution, 19.2 s). Rect `[78,188,82,81]`, raw RGB565 opaque tiles, 212,544 B flash, **zero SRAM** |
 | E01 verification, reproduced by the project importer | 76/76 package checksums; supplied background **byte-identical** to the committed candidate B; 2,013 distinct RGB565; permitted mask 4,101 px; **0 pixels outside the mask differ from the background across all 16 frames**; moving footprint 3,742 px; 16/16 unique frames |
 | Environmental architecture | **APPROVED** by the owner, 2026-12-03, subject to clarifications. **First pilot: E01 waterwheel alone, Candidate B.** E02-E05 not commissioned |

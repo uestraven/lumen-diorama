@@ -105,7 +105,7 @@ implementation detail, and needs the owner's agreement.
 | Milestone | Scope |
 |---|---|
 | **M0** | Dev environment, hardware investigation, diagnostic firmware, host tests, physical validation package. **COMPLETE — Gate B passed 2026-12-03. `docs/milestones/M0_FINAL_REPORT.md`.** |
-| M1 | Rendering engine and first Willowbrook scene. **Current milestone.** M1-A **E01 waterwheel implemented, awaiting physical validation** (`docs/milestones/M1A_E01_PHYSICAL_VALIDATION.md`): static comparison validated on hardware (`docs/milestones/M1A_PHYSICAL_VALIDATION.md`), **artistic selection pending**, animation formats confirmed (`docs/art/M1A_ANIMATION_SPEC.md`); then M1-B asset architecture, M1-C production renderer, M1-D artistic proof of concept. |
+| M1 | Rendering engine and first Willowbrook scene. **Current milestone.** M1-A **E01 waterwheel physically accepted** (`docs/milestones/M1A_E01_ACCEPTANCE.md`); **E02 water animation in technical preparation** (`docs/art/M1A_E02_CONTRACT.md`): static comparison validated on hardware (`docs/milestones/M1A_PHYSICAL_VALIDATION.md`), **artistic selection pending**, animation formats confirmed (`docs/art/M1A_ANIMATION_SPEC.md`); then M1-B asset architecture, M1-C production renderer, M1-D artistic proof of concept. |
 | M2 | Village construction and environment art. |
 | M3 | Inhabitant simulation: occupations, routines, needs. |
 | M4 | Time, weather, seasons, events. |
@@ -113,7 +113,7 @@ implementation detail, and needs the owner's agreement.
 | M6 | Enclosure design and fabrication. |
 | M7 | Battery-operation evaluation and the production configuration mechanism. `docs/architecture/POWER_AND_TIME.md`. |
 
-**M0 is closed. M1-A stops at the E01 physical validation handoff.**
+**M0 is closed. M1-A stops at the E02 artistic handoff.**
 Do not begin M1-B, M1-C or M1-D, and do not make the artistic selection — that
 is the owner's.
 
@@ -265,6 +265,9 @@ alternatives rejected. The existing ones:
 | **Disabling an animation RESTORES the background** - frame 0 is a rotation phase, not the still scene | `firmware/renderer/waterwheel.cpp` |
 | **One `draw_asset_frame()` serves both vertical overlay atlases and directions-across character sheets** | `engine/include/lumen/asset_image.h` |
 | **The importer rejects unknown manifest keys** | `tools/asset_import.py`, risk R35 closed |
+| **All sixteen E01 waterwheel frames are LOCKED byte-identically** | `docs/art/M1A_E02_CONTRACT.md` §1 |
+| **Drawing an opaque tile restricted to its permitted-change mask is bit-identical to drawing it whole** - every pixel outside the mask already equals the background, so this frees pixels for a layer BEHIND the tile without touching a locked frame | `M1A_E02_CONTRACT.md` §4 |
+| **Water overlapping the wheel tile is not necessarily drawn OVER the wheel** - behind, in front and independent are three cases with three orders | `M1A_E02_CONTRACT.md` §4 |
 | **Environmental phase changes have no deadline, so a per-update area budget may refuse a spike** | `M1A_ENVIRONMENT_CONTRACT.md` §7, risk R39 |
 | **Region kinds are VALIDATION CLASSES, not identity labels** - hence one new `animated` kind rather than one per element | `M1A_ENVIRONMENT_CONTRACT.md` §2 |
 | **Animation regions live in the candidate manifest, validated in the same pass as the art** | `docs/art/M1A_ANIMATION_SPEC.md` §5 |
@@ -390,6 +393,14 @@ When you make a new one, add a row and write the rationale next to the code.
   With the approved 40 px stride, `steps/min = 120 x speed / 40`: 33.33 px/s is
   100 steps/min and 10 px/s is 30, which is not a walk. Below ~23 px/s the
   approved stride stops reading as walking.
+- **Candidate B's background has no waterfall.** It has a millrace, a downstream
+  pool, two small eddies and one turbulent foam patch at the wheel's foot
+  (`[94,260,58,50]`, 697 foam px). "E02 waterfall" does not describe this
+  artwork - `docs/art/M1A_E02_CONTRACT.md` §2.
+- **Dirty-rectangle overlap is expensive when rectangles are wide and shallow
+  and nearly free when they stack vertically.** The wheel and the tailrace stack:
+  their union is 10,168 px against 10,338 px drawn separately, so merging is
+  *cheaper*. The general warning about overlap does not apply to every pair.
 - **A rectangle around water is mostly not water.** Measured on the approved
   candidate B background: the three declared water rectangles are **43.5% water
   and 56.5% stationary scenery**, and `mill_cascade` is only 20.1% water. Any
