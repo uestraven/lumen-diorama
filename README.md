@@ -281,6 +281,8 @@ third_party/ vendored dependencies and licences
 | [`CLAUDE.md`](CLAUDE.md) | Project vision, constraints, milestone boundaries, approval gates, and the things that will bite you. Read before changing anything. |
 | [`docs/milestones/M0.md`](docs/milestones/M0.md) | What M0 did, requirement by requirement, including six stated deviations |
 | [`docs/milestones/M0_PHYSICAL_VALIDATION.md`](docs/milestones/M0_PHYSICAL_VALIDATION.md) | The owner's hands-on guide and the 18-test validation matrix |
+| [`docs/architecture/STORAGE_ARCHITECTURE.md`](docs/architecture/STORAGE_ARCHITECTURE.md) | The hybrid storage tiers, and why a 32 GB microSD card is storage rather than more memory |
+| [`docs/milestones/M1B_STORAGE_FEASIBILITY.md`](docs/milestones/M1B_STORAGE_FEASIBILITY.md) | M1-B Task S: the microSD feasibility test plan, and the gate it turns on |
 | [`docs/milestones/M1A_PHYSICAL_VALIDATION.md`](docs/milestones/M1A_PHYSICAL_VALIDATION.md) | **The owner's physical results**: all three stable, telemetry, what it does and does not establish |
 | [`docs/art/M1A_ANIMATION_SPEC.md`](docs/art/M1A_ANIMATION_SPEC.md) | **Current task — the character-art handoff.** Movement directions, sprite-sheet layout, water-phase format, region metadata |
 | [`docs/milestones/M1A_STATIC_COMPARISON.md`](docs/milestones/M1A_STATIC_COMPARISON.md) | How the owner compared the three backgrounds on the panel. Executed |

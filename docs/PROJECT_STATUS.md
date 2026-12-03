@@ -10,6 +10,7 @@
 | **M0** | **COMPLETE** — closed on the owner's explicit authorization |
 | **M1** | **M1-A IN PROGRESS — at the character-art handoff.** Static physical validation **COMPLETE**; artistic selection **PENDING** |
 | **M7** | Battery-operation evaluation and the production configuration mechanism |
+| **Storage** | **32 GB microSD installed** 2026-12-03. Hybrid architecture recorded; feasibility testing is **M1-B Task S** |
 | **Blocking** | **The owner's final artistic selection**, then animation assets from the art agent. `docs/art/M1A_ANIMATION_SPEC.md` |
 | **Latest physical result** | A, B, C all **perfectly stable**; benchmark **smooth and stable**; preliminary preference **Candidate B**. `docs/milestones/M1A_PHYSICAL_VALIDATION.md` |
 | **Final report** | `docs/milestones/M0_FINAL_REPORT.md` |
@@ -74,6 +75,54 @@ This closed the last item that needed an owner decision rather than a
 measurement, and it overruled one of this project's own recommendations: a
 flash-persisted timestamp is only a lower bound on the current time, and
 presenting it as the time would mean a confidently wrong clock.
+
+## Storage — a 32 GB microSD card is installed
+
+**Recorded 2026-12-03. Documentation and planning only; nothing implemented, and
+the artistic comparison is not interrupted.**
+
+Three tiers: **SRAM** for the framebuffer, staging band and simulation;
+**onboard flash** for firmware, hot assets and a **complete fallback
+Willowbrook**; **microSD** for seasonal, time-of-day and weather variants,
+additional environments and expanded animation.
+`docs/architecture/STORAGE_ARCHITECTURE.md`.
+
+| The governing property | |
+|---|---|
+| Flash is **memory-mapped** | A flash asset is read in place at **zero SRAM cost** |
+| The card is **not** | An SD asset must be **copied into SRAM** first |
+
+So the card adds unlimited capacity and **zero working memory**. It is storage,
+not more RAM — and SRAM remains the binding constraint at **19,852 B
+uncommitted** after the 16 KiB reserve.
+
+| Finding from the arithmetic | |
+|---|---|
+| Full background, 460,800 B, at the SPI ceiling | **295 ms** — 8.8 frames |
+| Same over 4-bit PIO SDIO | **44 ms** — 1.3 frames |
+| So frame-time access | **Cannot be assumed.** Variant changes are swept transitions, never per-frame work |
+| Double-buffering a full staging band | **23,040 B — does not fit.** Risk R31 |
+| Seasonal × time-of-day × weather, 48 variants | 22.1 MB — exceeds flash, 0.07% of the card |
+| The card's actual behaviour | **Entirely unmeasured.** No firmware has read it |
+
+**The accepted M0 firmware has never run with a card fitted, and cannot be
+affected by one**: `main.cpp` does not bring up the SD bus at boot and
+`init_card()` is lazy, so GPIO10–15 stay unconfigured unless `sd status` or
+`sd test` is typed. That is an argument from the source; electrical coupling
+from a fitted card is **[UNVERIFIED]** and is a cheap check in M1-B.
+
+**The gate is risk R28** — whether sustained SD reads disturb the live panel.
+PIO has no TX-underrun bit (R15) and the panel has no tearing-effect output, so
+an underrun shows as a visible smear and **cannot be counted in software**. It
+is settled by the owner's eyes, with `fbhash` on both sides to localise the
+cause. A negative result is survivable: flash alone already holds a complete
+village.
+
+Test plan: `docs/milestones/M1B_STORAGE_FEASIBILITY.md`. **The card is never
+formatted or written without explicit owner authorisation**, and read-only
+mounting comes first.
+
+---
 
 ## M1-A — artistic resolution study
 

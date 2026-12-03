@@ -48,11 +48,27 @@ Target: **Waveshare RP2350-LCD-4, the non-touch variant.**
 | RTC | PCF85063A on I2C1 @ 0x51 | Yes, schematic |
 | IMU | QMI8658 on I2C1 | Yes, schematic |
 | Storage | microSD, 4-bit SDIO (SPI-mode aliases present) | Yes, schematic |
+| **microSD card** | **32 GB, installed** | Owner confirmation 2026-12-03. **Never read by firmware** |
 | PSRAM | Footprint U11 on QSPI_SS2 (GPIO47), **population unknown** | Footprint yes, fitted no |
 
-**Do not assume the owner has:** a microSD card, an RTC backup cell, a main
-battery, an external PSRAM chip, a debug probe, or any additional electronics.
-The project targets the unmodified board on USB power.
+**Do not assume the owner has:** an RTC backup cell, a main battery, an external
+PSRAM chip, a debug probe, or any additional electronics. The project targets
+the unmodified board on USB power.
+
+**A 32 GB microSD card is installed** (owner, 2026-12-03), but **the device must
+remain fully functional without one** — with no card, an unreadable card or a
+card that fails mid-read, and silently in every case. Onboard flash always holds
+a complete, self-sufficient Willowbrook; the card supplies variants of things
+that already exist in flash, never the only copy of anything.
+
+**The card is storage, not working memory.** Unlike XIP flash it is not
+memory-mapped, so an SD-resident asset must be copied into SRAM before it can be
+composed, while a flash-resident asset costs **zero** SRAM. The card adds
+unlimited capacity and no working memory at all.
+
+**Never format the installed card or modify its contents** without explicit
+owner authorisation. See `docs/architecture/STORAGE_ARCHITECTURE.md` and
+`docs/milestones/M1B_STORAGE_FEASIBILITY.md`.
 
 See `docs/hardware/HARDWARE_REFERENCE.md` for the full audit, including the
 complete GPIO map and the list of things that remain unverified.
@@ -224,6 +240,12 @@ alternatives rejected. The existing ones:
 | **Four character movement directions, directions-across/frames-down sheets; eight rejected** | `docs/art/M1A_ANIMATION_SPEC.md` §2-3 |
 | **Animation regions live in the candidate manifest, validated in the same pass as the art** | `docs/art/M1A_ANIMATION_SPEC.md` §5 |
 | **Full-length checksums everywhere, never abbreviations** | risk R27 |
+| **Three storage tiers: SRAM working set, flash fallback, microSD variant library** | `docs/architecture/STORAGE_ARCHITECTURE.md` §3 |
+| **The microSD card is storage, not working memory — it is not memory-mapped** | `STORAGE_ARCHITECTURE.md` §2 |
+| **Onboard flash always holds a complete, self-sufficient Willowbrook** | `STORAGE_ARCHITECTURE.md` §3 |
+| **No SD read on any path that must complete within a frame** | `STORAGE_ARCHITECTURE.md` §4, risk R29 |
+| **Variant changes are swept transitions, never continuous full-screen redraw or video playback** | `STORAGE_ARCHITECTURE.md` §5 |
+| **World state stays in flash even though a card is installed** | `docs/PROJECT_PLAN.md` M5 |
 | Heartbeat and `status` share one workload description | `firmware/diagnostics/console.cpp` |
 | **Production baseline: 15 MHz / divider 5 / staged updates / 30 FPS, selected at boot** | `firmware/hal/display_timing.h`, `firmware/main.cpp` |
 | **Power: USB primary; battery evaluated in M7** | `docs/architecture/POWER_AND_TIME.md` §2 |
@@ -279,6 +301,15 @@ When you make a new one, add a row and write the rationale next to the code.
   GPIO 0–15, which is where the microSD lives. PIO0 must stay free.
 - **The RGB interface has no frame memory.** Pixels must be supplied
   continuously, forever. There is no "stop drawing" state.
+- **Flash is memory-mapped; the microSD card is not.** This is the whole reason
+  the card is not "more memory". A flash asset is read in place at zero SRAM
+  cost; an SD asset must be copied into SRAM first, and SRAM is 93% committed by
+  the framebuffer. Only 19,852 B is uncommitted after the 16 KiB reserve, and
+  double-buffering a full staging band needs 23,040 B — **the obvious SD
+  streaming design does not fit** (risk R31).
+- **SD read latency has no upper bound** the host can rely on: the card's own
+  controller does garbage collection on its own schedule. Design against the
+  worst case and the p99.9 tail, never the mean (risk R29).
 - **The panel has no tearing-effect output.** The only vsync signal is the
   scanout DMA completion interrupt.
 - **PIO has no TX-underrun status bit.** An underrun shows as a visible smear

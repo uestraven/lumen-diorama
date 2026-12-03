@@ -527,6 +527,7 @@ alone, so the owner's clock survives a reflash.
 
 | Property | Value | Basis |
 |---|---|---|
+| **Card installed** | **32 GB, fitted by the owner** | **[FACT]** owner confirmation, 2026-12-03 |
 | Socket | `SD1`, push-pull type | **[FACT]** schematic |
 | Native interface | 4-bit SDIO | **[FACT]** schematic nets `SDIO_*` |
 | SPI-mode aliases | `SD_CS`, `SD_MOSI`, `SD_MISO` present on the same pins through 0 Ω links | **[FACT]** schematic R16/R19/R21 |
@@ -551,6 +552,32 @@ identification, CSD capacity decode, single-block read, read-only MBR/BPB
 inspection) over SPI mode. Filesystem write is deferred — see
 `firmware/storage/sd_card.h` for the full rationale and `docs/milestones/M0.md`
 sub-milestone M0-F.
+
+### A 32 GB card is now installed — and nothing has read it
+
+The owner confirmed on 2026-12-03 that a 32 GB microSD card is fitted. **No
+firmware has read it.** No `sd status` result from a fitted card has been
+reported, so the card's type, capacity, filesystem and performance are all
+**unmeasured**. Capacity figures below for a 32 GB card are nominal, not read
+from its CSD register.
+
+**The accepted M0 firmware has never run with a card fitted** — P13 passed every
+round with an empty socket. That result is unaffected, and the reason is in the
+source rather than in a measurement: `main.cpp` deliberately does **not** bring
+up the microSD bus at boot, and `sd::init_card()` is called lazily by
+`sd status` and `sd test` only. GPIO10–15 stay unconfigured unless one of those
+commands is typed, so no code path can be affected by a card being present.
+
+That argument covers software, not electrical coupling: a fitted card holds
+those six pins at different potentials than an empty socket does.
+**[UNVERIFIED]** whether that perturbs the panel at all — cheap to settle by
+re-running the static candidate comparison once with the card installed, and
+listed as check 7 in `docs/milestones/M1B_STORAGE_FEASIBILITY.md` §7.
+
+Architecture: `docs/architecture/STORAGE_ARCHITECTURE.md`. The card is
+**storage, not working memory** — unlike XIP flash it is not memory-mapped, so
+an SD-resident asset must be copied into SRAM before it can be composed, while a
+flash-resident asset costs zero SRAM.
 
 ---
 

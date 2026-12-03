@@ -163,10 +163,13 @@ revisiting. **The 10 FPS floor will not be lowered to make a result pass.**
 | | |
 |---|---|
 | **Severity** | Low |
-| **Status** | Accepted, deferred to M0-F |
+| **Status** | Accepted, deferred. **Now also gated on owner authorisation** — a card with the owner's data on it is installed |
 
 A deliberate decision, not an oversight. The alternative was an untested
 from-scratch FAT32 writer whose failure mode is corrupting the owner's card.
+**That hypothetical card now exists**: a 32 GB card was fitted on 2026-12-03,
+which makes the original reasoning stronger rather than weaker. Write support
+waits for proven read paths **and** explicit owner authorisation.
 The brief makes P14 optional and allows deferral unless the architecture needs a
 card; Architecture B does not.
 
@@ -770,3 +773,129 @@ manifest exactly, 243,712 bytes.
 abbreviation looks exactly like a right one and survives review indefinitely; a
 wrong 64-character hash does not. `assets/M1A_SUBMISSION.md` carries the policy
 note.
+
+---
+
+## R28 — SD bus traffic may disturb the scanout, and an underrun cannot be counted
+
+| | |
+|---|---|
+| **Severity** | **High if real** — it would decide whether the microSD card is usable at all while the panel is live |
+| **Status** | Open, unmeasured. The gate of `docs/milestones/M1B_STORAGE_FEASIBILITY.md` (task S9) |
+
+The scanout DMA reads SRAM continuously at up to **30 MB/s** during active
+pixels, 26.6 MB/s averaged over the frame, and it can never stop — the RGB
+interface has no frame memory. An SD driver writing blocks into SRAM adds a
+second bus master competing for the same striped banks.
+
+If that contention extends the scanout DMA's read latency far enough, the PIO
+TX FIFO starves and the panel shows a **visible smear**.
+
+**It cannot be counted in software.** PIO has no TX-underrun status bit (risk
+R15). There is no tearing-effect output from the panel either. So this risk can
+only be settled by sustained reads with the panel live and the owner looking at
+it — which is why S9 is structured as a gate with `fbhash` on both sides: an
+unchanged framebuffer hash plus a visible defect localises the cause downstream
+of the framebuffer, which is exactly the hypothesis.
+
+**Mitigation if real:** confine reads to the 986 µs blanking interval, or to
+moments when the scene is quiescent. Both reduce throughput; neither is
+designed. A negative result is survivable — onboard flash already holds a
+complete Willowbrook, so the variant library shrinks rather than the product
+breaking.
+
+**What makes this tolerable in principle:** the scanout reads SRAM only, never
+flash and never the card, so a slow read costs *frame rate*, not *stability*.
+That is the same trade that made flash-resident assets compatible with the M0
+architecture. R28 is the question of whether it also holds for a second bus
+master, which is a different question and is not answered by the flash result.
+
+---
+
+## R29 — microSD latency is not bounded, so frame-time asset access cannot be assumed
+
+| | |
+|---|---|
+| **Severity** | Medium — it constrains the design rather than threatening it |
+| **Status** | Accepted as a design constraint. Quantified in M1-B tasks S5–S6 |
+
+An SD card contains its own controller doing wear levelling, garbage collection
+and block remapping on its own schedule. A read issued while it is busy can
+stall for far longer than the mean — a general property of the medium, **not a
+figure measured for this card**.
+
+| Consequence | |
+|---|---|
+| Mean read latency | The wrong statistic to design against. It will look reassuring |
+| Worst case and the p99.9 tail | What would actually miss a transition |
+
+Even at the theoretical ceiling, a full 480×480 RGB565 background is **295 ms**
+over SPI at 12.5 MHz or **44 ms** over 4-bit PIO SDIO — 8.8 and 1.3 frames
+respectively against a 33,333 µs budget. The card cannot deliver a background
+inside a frame even when nothing goes wrong.
+
+**Adopted design rule:** no SD read on any path that must complete within a
+frame. Variant changes are **transitions** — swept through the existing staging
+band over several frames, which M1-A §4 already notes may look better than an
+instant change — and never per-frame work.
+
+**Measurement requirement:** the tail only appears in a large sample. A clean
+worst case over 500 reads establishes nothing about a card that stalls once in
+10,000. M1-B specifies tens of thousands.
+
+---
+
+## R30 — The device must stay functional with no card, and that path is untested
+
+| | |
+|---|---|
+| **Severity** | Medium — a product-level requirement, not a performance one |
+| **Status** | Partially covered. Operation without a card is **proven**; graceful fallback from a *failing* card is not |
+
+**Proven:** P13 passed in every M0 round with an empty socket, and the firmware
+never brings the SD bus up unless asked.
+
+**Not proven:** the three harder cases. A card that initialises but has an
+unrecognised filesystem, a card whose contents are corrupt, and a card that
+fails **mid-read** having already worked. The last is the dangerous one, because
+it can leave a partially composed background on the panel — and a half-drawn
+village held on screen is exactly the kind of thing that requires attention,
+which LUMEN may never do.
+
+| Must never happen | |
+|---|---|
+| An error message on the panel | LUMEN is observed, not operated |
+| A perceptible retry loop | |
+| A hang or a reset | A reset after nine days is a product failure |
+| A partially drawn background held on screen | |
+
+**Mitigation:** flash always holds a complete, self-sufficient Willowbrook, so
+every failure path has somewhere to fall back to. M1-B task S12 tests all four
+cases — card removal physically, corrupt filesystems against host mocks rather
+than by corrupting the owner's card.
+
+---
+
+## R31 — The obvious SD streaming design does not fit in SRAM
+
+| | |
+|---|---|
+| **Severity** | Low — found before implementation, which is the point of doing the arithmetic first |
+| **Status** | Open. Two viable alternatives identified; neither designed |
+
+Double-buffering a full staging band — so a card read overlaps composition of
+the previous band — needs **2 × 11,520 = 23,040 B** against **19,852 B
+uncommitted** after the 16 KiB reserve. **It does not fit**, and the reserve is
+not available to make it fit.
+
+| Alternative | SRAM | Cost |
+|---|---|---|
+| Reuse the existing staging band, sequencing read → compose → commit | **0** extra | Composition stalls on every read; transitions are slower |
+| A smaller streaming unit, e.g. 2 × 4,096 B | 8,192 | More read commands, finer granularity |
+
+Both leave room for the filesystem's own allocation, which is **estimated** at
+1.2–2 KiB and **has not been measured** — M1-B task S7 replaces the estimate
+with a linker-map figure.
+
+`scripts/check_memory.py` enforces the reserve and fails the build if it is
+breached. If the SD path does not fit, **the path changes, not the reserve**.

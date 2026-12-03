@@ -40,7 +40,7 @@ approved and locked, limitations recorded. Proposed phases:
 | Phase | Scope |
 |---|---|
 | **M1-A** | Artistic resolution and composition study |
-| **M1-B** | Production asset architecture |
+| **M1-B** | Production asset architecture, **plus Task S: microSD storage feasibility** (`M1B_STORAGE_FEASIBILITY.md`) |
 | **M1-C** | Production rendering engine |
 | **M1-D** | Artistic proof of concept and physical validation |
 
@@ -57,7 +57,29 @@ looked at.
 
 Before M1-C commits to a design: measure ten-character performance (the 30 FPS
 result is the diagnostic workload, not the production simulation), and fix the
-heartbeat logging label (R24).
+heartbeat logging label (R24 — **done in M1-A**).
+
+### M1-B also carries the storage question
+
+A **32 GB microSD card is installed** (owner, 2026-12-03), which makes a hybrid
+storage architecture worth investigating: SRAM for the working set, onboard
+flash for firmware and a **complete fallback Willowbrook**, and the card for
+expanded environmental artwork — seasonal, time-of-day and weather variants,
+additional environments, expanded animation.
+
+**The card is storage, not working memory.** Unlike XIP flash it is not
+memory-mapped, so an SD-resident asset must be copied into SRAM before it can be
+composed, while a flash-resident asset costs zero SRAM. The card therefore adds
+unlimited *capacity* and **zero** working memory.
+
+Architecture and analysis: `docs/architecture/STORAGE_ARCHITECTURE.md`.
+Test plan: `docs/milestones/M1B_STORAGE_FEASIBILITY.md`. Its gate is **task
+S9** — whether sustained SD reads disturb the live panel, which cannot be
+counted in software (risk R28) and is settled by the owner's eyes.
+
+**Documentation and planning only during M1-A.** Physical microSD testing begins
+in M1-B. The device must remain functional with no card, and the installed card
+is never formatted or written without explicit owner authorisation.
 
 
 Turn the diagnostic renderer into a real one.
@@ -157,8 +179,10 @@ than anything the owner has to deal with.
 
 Make it a product rather than a demo.
 
-- World state persisted to a flash sector — **not** the microSD card, which is
-  not assumed to exist. Wear-levelled, with a write budget that survives years.
+- World state persisted to a flash sector — **not** the microSD card, even
+  though one is now installed. The device must work without a card, so the
+  authoritative save cannot live on one. Wear-levelled, with a write budget that
+  survives years. The card may hold larger optional history, logs or snapshots.
 - Atomic save, so a power cut mid-write cannot corrupt the world.
 - Recovery from a corrupt or absent save: start a fresh village, do not hang.
 - A multi-day soak test. P17's 30 minutes is a first filter, not evidence of
