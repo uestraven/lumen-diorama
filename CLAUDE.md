@@ -238,6 +238,11 @@ alternatives rejected. The existing ones:
 | **No permanent asset architecture until the candidate comparison justifies one** | `docs/milestones/M1A_PLAN.md` §4 |
 | **One `draw_asset_region()` for all candidate formats, not three band-fill functions** | `engine/include/lumen/asset_image.h` |
 | **Four character movement directions, directions-across/frames-down sheets; eight rejected** | `docs/art/M1A_ANIMATION_SPEC.md` §2-3 |
+| **20 frames per character: 4 directions x (1 dedicated idle row + 4 walk rows)** | `docs/art/M1A_CHARACTER_CONTRACT.md` §3 |
+| **One sheet per character, so one palette per character** - two sheets means a shade shift when the character stops | `M1A_CHARACTER_CONTRACT.md` §5 |
+| **Contact shadows darken the ground with `(c >> 1) & 0x7BEF`** - no blending, no alpha, no second source; footprint must stay inside the mover's dirty rect | `M1A_CHARACTER_CONTRACT.md` §8 |
+| **One `draw_asset_frame()` for all three candidates, in the engine** - not three per-candidate blitters | `M1A_CHARACTER_CONTRACT.md` §7 |
+| **No dynamic perspective scaling** | Owner decision, `M1A_CHARACTER_CONTRACT.md` §8 |
 | **Animation regions live in the candidate manifest, validated in the same pass as the art** | `docs/art/M1A_ANIMATION_SPEC.md` §5 |
 | **Full-length checksums everywhere, never abbreviations** | risk R27 |
 | **Three storage tiers: SRAM working set, flash fallback, microSD variant library** | `docs/architecture/STORAGE_ARCHITECTURE.md` §3 |
@@ -343,6 +348,15 @@ When you make a new one, add a row and write the rationale next to the code.
 - **The panel's `LCD_R0` and `LCD_B0` inputs are not wired to any GPIO.** COLMOD
   selects RGB666 and we drive 16 of 18 lines. Whether those two are tied or
   floating is not visible in any published schematic.
+- **`draw_indexed()` stacks frames in a single vertical column and is hard-coded
+  to `kScale`.** So it cannot address a direction column, and it cannot draw
+  candidate B's native 1x sprites at all. `draw_asset_region()` handles both
+  scales and formats but has no source-rect selection and no transparency. **A
+  four-direction sprite sheet cannot be drawn by either** until
+  `draw_asset_frame()` exists - `docs/art/M1A_CHARACTER_CONTRACT.md` §7.
+- **Horizontal mirroring is declarable in the manifest but unimplemented in the
+  renderer.** A 3-direction `mirror_left_from_right` sheet validates, builds and
+  renders wrongly. Do not rely on it.
 - **Anything composed directly into the framebuffer is visible half-finished.**
   There is no moment when the scanout is not reading it. Compose into staging
   and copy the finished region in.

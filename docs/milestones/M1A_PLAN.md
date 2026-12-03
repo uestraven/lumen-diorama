@@ -28,7 +28,9 @@ chooses.
 | Candidate render modes | **built, flashed and validated** — §7 |
 | Static physical visual validation | **COMPLETE** — `M1A_PHYSICAL_VALIDATION.md` |
 | Animation format confirmation | **COMPLETE** — `docs/art/M1A_ANIMATION_SPEC.md` |
-| Artistic selection | **PENDING — the owner's** |
+| **Character designs** | **ALL NINE APPROVED** — owner, 2026-12-03. CH01 Miller, CH02 Traveler, CH03 Gardener × A, B, C |
+| **Character animation contract** | **COMPLETE** — `docs/art/M1A_CHARACTER_CONTRACT.md` |
+| Artistic selection | **PENDING — the owner's.** Preliminary preference: **Candidate B** |
 | Final animated comparison | **NOT DONE** — no animation assets exist |
 
 **M1-A is at the character-art handoff.**
@@ -400,6 +402,47 @@ from the owner's log and is unavailable**; it has not been reconstructed.
 art agent's RGB565 simulations: **230,400 of 230,400 pixels identical** for each
 of the three. What the owner approved in the previews is byte-for-byte what is
 in flash.
+
+### Character designs approved, and the animation contract settled
+
+**The owner approved all nine character designs on 2026-12-03** — CH01 Miller,
+CH02 Traveler and CH03 Gardener, in candidates A, B and C. The earlier
+refinement request for Candidate C's Traveler is **superseded** by that
+approval. **Candidate B remains the owner's preferred direction; no final
+selection has been made.**
+
+`docs/art/M1A_CHARACTER_CONTRACT.md` settles the technical contract before
+production sheets are commissioned. The headline numbers:
+
+| | A | B | C |
+|---|---|---|---|
+| Authored frame | 16 × 24 | 32 × 48 | 16 × 24 |
+| **Authored sheet** | **64 × 120** | **128 × 240** | **64 × 120** |
+| Frames per character | **20** — 4 directions × (1 idle + 4 walk) | 20 | 20 |
+| Flash per character | 7,744 B | **30,784 B** | 7,744 B |
+| **SRAM** | **0** | **0** | **0** |
+
+All nine sheets add **138,816 B**, taking flash from 6.57% to **7.40%**.
+
+**Three things the evaluation found that were not assumed:**
+
+| Finding | |
+|---|---|
+| **Neither existing draw function can render a frame from a 4-direction sheet** | `draw_indexed()` stacks frames in one column and is hard-coded to 2×, so it cannot draw candidate B at all. `draw_asset_region()` handles both scales and formats but has **no source-rect selection**. One new engine function, `draw_asset_frame()`, covers all three candidates |
+| **`AssetImage` has no transparency concept** | It was written for opaque backgrounds. A sprite drawn through that path would paint its magenta key |
+| **Horizontal mirroring is declarable but unimplemented** | A 3-direction mirrored manifest validates and builds today and would render wrongly. Recommendation: do not use it — all nine designs are approved at four directions |
+
+**The contact shadow is feasible.** `dst = (dst >> 1) & 0x7BEF` halves each
+RGB565 channel — verified exact for all 65,536 values — so a shadow *darkens the
+ground* with no blending, no alpha parameter and no second source, at roughly
+48 µs for ten characters. It composes inside the staging band before the
+characters, so complete-region composition and atomicity are untouched. **The
+flicker risk is not the darkening but the dirty rectangle:** a shadow outside the
+mover's rect is drawn and never erased, leaving a trail. Shadow footprint ⊆
+mover rect, asserted by a host test.
+
+**Nothing is implemented.** The contract specifies; §7 of it lists the three
+changes with signatures.
 
 ### What arrives with the owner's selection
 

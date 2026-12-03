@@ -11,6 +11,14 @@ production begins:
 | 3 | What is the water-phase manifest format? | `kind: "animation_overlay"`, phases stacked vertically, `origin` + `opaque` | §4 |
 | 4 | What animation-region metadata is required? | A `regions` block: `water`, `smoke`, `walkable`, `occlusion` | §5 |
 
+> **Partly superseded, 2026-12-03.** The owner's character contract fixes the
+> frame count at **5 rows per direction — one idle plus four walk, twenty frames
+> per character** — where this document originally specified four.
+> **`M1A_CHARACTER_CONTRACT.md` is the authority** on frame count, idle
+> representation, timing metadata, mirroring support and the contact shadow.
+> Everything else here stands, and the sections below have been corrected in
+> place.
+
 **These are not proposals.** Every rule below is implemented as validation in
 `tools/asset_import.py` and covered by its self-test (`scripts/check_tools.sh`).
 If the importer accepts your manifest, the format is right; if it rejects it, the
@@ -118,16 +126,29 @@ on a roof. It is **not** appropriate for a walking inhabitant.
 
 ### Idle, and what happens when a character stops
 
-**Frame 0 of each direction is the idle frame.** A standing character shows
-frame 0 of whichever direction it last faced. So frame 0 must be a pose that
-holds: feet together or planted, not mid-stride. A walk cycle whose frame 0 is a
-full stride leaves stopped characters frozen in a stride, which is the single
-most common pixel-art animation tell.
+**Superseded by the owner's contract, 2026-12-03: row 0 is a dedicated idle
+frame and rows 1–4 are the walk cycle — five rows, twenty frames per
+character.** See `M1A_CHARACTER_CONTRACT.md` §3, which is the authority.
 
-If you want a distinct idle animation — breathing, a glance — deliver it as a
-**second sprite sheet** with its own name (`villager_baker_idle`), not as extra
-frames in the walk sheet. Walk frames and idle frames advance on different
-clocks, and a renderer cannot tell them apart inside one sheet.
+The earlier draft had four rows with row 0 doing double duty as both the idle
+pose and the first frame of the walk. The owner's version is better: sharing row
+0 forces the walk cycle to begin from a standing pose it would not otherwise
+choose, and a cycle bent to that constraint is a worse cycle.
+
+**What has not changed is why row 0 matters.** A standing character shows row 0
+of whichever direction it last faced, and a village is mostly standing
+characters, so it must be a pose that holds — feet together or planted, never
+mid-stride. A walk cycle whose idle frame is a full stride leaves stopped
+characters frozen in one, which is the single most common pixel-art animation
+tell.
+
+If you want a distinct idle *animation* — breathing, a glance — deliver it as a
+**second sprite sheet** with its own name (`ch01_miller_idle`), not as extra rows
+in the walk sheet. Walk frames and idle frames advance on different clocks and a
+renderer cannot tell them apart inside one sheet. Note the cost: a second sheet
+means a **second independently quantised palette**, and a colour landing at a
+different index means the character changes shade when it stops
+(`M1A_CHARACTER_CONTRACT.md` §5).
 
 ---
 
@@ -140,24 +161,24 @@ clocks, and a renderer cannot tell them apart inside one sheet.
 
                   +--------------+--------------+--------------+--------------+
   ^               |  down        |  left        |  right       |  up          |
-  |               |  frame 0     |  frame 0     |  frame 0     |  frame 0     |   <- idle row
-  |               |  (idle)      |  (idle)      |  (idle)      |  (idle)      |
+  |               |    IDLE      |    IDLE      |    IDLE      |    IDLE      |   <- row 0
   |               +--------------+--------------+--------------+--------------+
   |               |  down        |  left        |  right       |  up          |
-height =          |  frame 1     |  frame 1     |  frame 1     |  frame 1     |
-frame_height      +--------------+--------------+--------------+--------------+
-x frames          |  down        |  left        |  right       |  up          |
-  |               |  frame 2     |  frame 2     |  frame 2     |  frame 2     |
+  |               |   walk 1     |   walk 1     |   walk 1     |   walk 1     |
+height =          +--------------+--------------+--------------+--------------+
+frame_height      |   walk 2     |   walk 2     |   walk 2     |   walk 2     |
+x 5 rows          +--------------+--------------+--------------+--------------+
+  |               |   walk 3     |   walk 3     |   walk 3     |   walk 3     |
   |               +--------------+--------------+--------------+--------------+
-  |               |  down        |  left        |  right       |  up          |
-  v               |  frame 3     |  frame 3     |  frame 3     |  frame 3     |
-                  +--------------+--------------+--------------+--------------+
+  |               |   walk 4     |   walk 4     |   walk 4     |   walk 4     |
+  v               +--------------+--------------+--------------+--------------+
 ```
 
 - **Column index = direction**, in the fixed order of §2.
 - **Row index = animation frame**, 0 first.
 - The sheet is exactly `frame_width × directions` wide and
-  `frame_height × frames` tall. **No padding, no gutters, no margin.** The
+  `frame_height × frames` tall — **`frame_width × 4` by `frame_height × 5`**
+  under the owner's contract. **No padding, no gutters, no margin.** The
   importer computes both products and rejects any other size.
 
 ### Why this way round
@@ -177,22 +198,29 @@ layout makes both possible by scrolling in a straight line.
 
 ### Frame counts
 
-| Animation | Frames | Note |
+| Animation | Rows | Note |
 |---|---|---|
-| Walk cycle | **4** preferred, 2 acceptable, 6 for a distinctive gait | Frame 0 idle, then contact / pass / contact |
-| Idle | 2–4, separate sheet | Slow; a blink or a breath |
+| **Idle** | **1** — row 0 | A pose that holds indefinitely |
+| **Walk cycle** | **4** — rows 1–4 | contact / pass / contact / pass, looping row 4 → row 1 |
+| **Total per character** | **5 rows × 4 directions = 20 frames** | The owner's contract |
+| Idle *animation* | 2–4, **separate sheet** | Optional, out of scope here; costs a second palette |
 | Work animation (M3) | Not yet specified | Do not produce for M1-A |
 
-**Four frames at 240×240 is a 16-bit-era walk cycle and it is enough.** Eight
-frames at this size resolves to sub-pixel differences nobody sees.
+**Four walk frames at this size is a 16-bit-era cycle and it is enough.** Eight
+resolves to sub-pixel differences nobody sees. Six is reasonable for one
+character with a distinctive gait — ask first, since it changes the sheet
+height.
 
 ### Dimensions per candidate
 
-| | Frame size | Sheet size (4 directions × 4 frames) | `logical_scale` |
+| | Frame size | Sheet size (4 directions × **5** rows) | `logical_scale` |
 |---|---|---|---|
-| **A** — classic 16-bit | 16 × 24 logical | 64 × 96 | `2` |
-| **B** — native | 32 × 48 physical | 128 × 192 | `1` |
-| **C** — mixed | 16 × 24 logical | 64 × 96 | `2` |
+| **A** — classic 16-bit | 16 × 24 logical | **64 × 120** | `2` |
+| **B** — native | 32 × 48 physical | **128 × 240** | `1` |
+| **C** — mixed | 16 × 24 logical | **64 × 120** | `2` |
+
+All three display a **32 × 48** character and a **128 × 240** sheet. They differ
+only in how much resolution is authored into that space.
 
 **Sprites are stored indexed 8bpp in every candidate, including B.** Only
 backgrounds differ in format — B's background is raw RGB565, but a sprite needs
@@ -227,13 +255,17 @@ mid-stride. This is checked for frame 0 only; the rest is on you.
   "file": "villager_miller_walk.png",
   "frame_width": 32,
   "frame_height": 48,
-  "frames": 4,
+  "frames": 5,
   "directions": 4,
   "direction_order": ["down", "left", "right", "up"],
   "foot_anchor": [16, 47],
+  "walk_frame_ms": 140,
   "logical_scale": 1
 }
 ```
+
+`walk_frame_ms` is the one field above the importer does **not** accept yet —
+`M1A_CHARACTER_CONTRACT.md` §7, change 1.
 
 `direction_order` is optional and checked when present. Include it: it costs one
 line and converts a silent mistake into a build failure.

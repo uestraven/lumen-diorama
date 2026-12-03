@@ -199,9 +199,14 @@ physical results: `M1A_PHYSICAL_VALIDATION.md`.
 | Static physical visual validation | **COMPLETE** |
 | Validated build archived | `releases/v0.2.0-m1a-static/`, `3c2056e5…1f93bfae`, 2,221,568 B |
 
+| Character designs | **ALL NINE APPROVED** - owner, 2026-12-03. CH01 Miller, CH02 Traveler, CH03 Gardener x A, B, C. The Candidate C Traveler refinement request is **superseded** |
+| Character animation contract | **COMPLETE** - `docs/art/M1A_CHARACTER_CONTRACT.md`. 20 frames each, 4 directions x (1 idle + 4 walk); 138,816 B of flash for all nine, **zero SRAM** |
+
 | Still blocked | |
 |---|---|
 | **Artistic selection** | **The owner's.** Preliminary preference is Candidate B; the final selection is **pending** |
+| Production sprite sheets | Not commissioned. The contract is agreed; the art is not drawn |
+| Three specified code changes | `draw_asset_frame()`, a transparent index on `AssetImage`, and a timing field in the importer. **Identified and specified, not written** |
 | Final animated comparison | **Not done** - no animation assets exist |
 | Characters, water phases, occlusion masks | **Not supplied.** Not fabricated |
 | Animation regions | `preliminary_regions.json` holds estimates only - bridge routes, water rectangles and chimney clearance all need refinement, and several route segments are diagonal |
