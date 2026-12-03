@@ -27,7 +27,7 @@ shows a menu, a prompt or a configuration screen.
 | **Gate A** (software ready for physical validation) | **PASS** |
 | **Gate B** (physical validation complete) | **PASSED** |
 | **Accepted firmware** | `v0.1.0-m0` — SHA-256 `605913cb5873e3ddd201fcf446dc83e6c6ba3f00b69828a65e42911cd4299fca`, built from `6ecf1b38` |
-| **Next milestone** | **M1-A — water system accepted; E04 chimney smoke at the art-agent handoff** |
+| **Next milestone** | **M1-A — nine animations implemented; E04 awaiting physical validation** |
 | **Validated M1-A build** | `v0.2.0-m1a-static` — SHA-256 `3c2056e5c89bb97e8fe7f98b51c327a121aeb97e3a3f83a3a69ea0ed1f93bfae`, built from `b5153877` |
 | **Awaiting** | the owner's final artistic selection. Preliminary preference: **Candidate B** |
 | **Final report** | [`docs/milestones/M0_FINAL_REPORT.md`](docs/milestones/M0_FINAL_REPORT.md) |
@@ -286,7 +286,9 @@ third_party/ vendored dependencies and licences
 | [`docs/milestones/M1A_PHYSICAL_VALIDATION.md`](docs/milestones/M1A_PHYSICAL_VALIDATION.md) | **The owner's physical results**: all three stable, telemetry, what it does and does not establish |
 | [`docs/art/M1A_CHARACTER_CONTRACT.md`](docs/art/M1A_CHARACTER_CONTRACT.md) | **Current task.** The character animation contract: nine approved designs, **36 frames each**, atlas dimensions, anchors, palettes, flash and SRAM, the contact shadow, and the three code changes required |
 | [`docs/art/M1A_MOTION_STUDY_04.md`](docs/art/M1A_MOTION_STUDY_04.md) | The approved anatomical walk reference, why contact adjustment must adjust animation **phase** rather than world **position**, and the ground-space/screen-space projection |
-| [`docs/art/M1A_E04_CONTRACT.md`](docs/art/M1A_E04_CONTRACT.md) | **Current task — E04 chimney smoke.** The capped chimney, why dissipation needs no alpha blending, and resource estimates |
+| [`docs/milestones/M1A_E04_PHYSICAL_VALIDATION.md`](docs/milestones/M1A_E04_PHYSICAL_VALIDATION.md) | **Current task — chimney smoke.** Nine animations, the offline-compositing proof, and every command |
+| [`docs/architecture/M4_SMOKE_ACTIVATION.md`](docs/architecture/M4_SMOKE_ACTIVATION.md) | The approved M4 direction: smoke playback separated from activation policy |
+| [`docs/art/M1A_E04_CONTRACT.md`](docs/art/M1A_E04_CONTRACT.md) | E04 preparation — The capped chimney, why dissipation needs no alpha blending, and resource estimates |
 | [`docs/art/M1A_E04_ART_PROMPT.md`](docs/art/M1A_E04_ART_PROMPT.md) | The E04 art-agent brief |
 | [`docs/milestones/M1A_E03_ACCEPTANCE.md`](docs/milestones/M1A_E03_ACCEPTANCE.md) | The complete water system's physical acceptance, and what was observation rather than telemetry |
 | [`docs/milestones/M1A_OUTSTANDING_VALIDATION.md`](docs/milestones/M1A_OUTSTANDING_VALIDATION.md) | Every physical check asked for and not evidenced, in one register |

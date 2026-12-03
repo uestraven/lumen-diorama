@@ -105,7 +105,7 @@ implementation detail, and needs the owner's agreement.
 | Milestone | Scope |
 |---|---|
 | **M0** | Dev environment, hardware investigation, diagnostic firmware, host tests, physical validation package. **COMPLETE — Gate B passed 2026-12-03. `docs/milestones/M0_FINAL_REPORT.md`.** |
-| M1 | Rendering engine and first Willowbrook scene. **Current milestone.** M1-A **complete water system physically accepted** (`docs/milestones/M1A_E03_ACCEPTANCE.md`); **E04 chimney smoke at the art-agent handoff** (`docs/art/M1A_E04_CONTRACT.md`): static comparison validated on hardware (`docs/milestones/M1A_PHYSICAL_VALIDATION.md`), **artistic selection pending**, animation formats confirmed (`docs/art/M1A_ANIMATION_SPEC.md`); then M1-B asset architecture, M1-C production renderer, M1-D artistic proof of concept. |
+| M1 | Rendering engine and first Willowbrook scene. **Current milestone.** M1-A **nine environmental animations implemented - water system accepted, E04 chimney smoke awaiting physical validation** (`docs/milestones/M1A_E04_PHYSICAL_VALIDATION.md`): static comparison validated on hardware (`docs/milestones/M1A_PHYSICAL_VALIDATION.md`), **artistic selection pending**, animation formats confirmed (`docs/art/M1A_ANIMATION_SPEC.md`); then M1-B asset architecture, M1-C production renderer, M1-D artistic proof of concept. |
 | M2 | Village construction and environment art. |
 | M3 | Inhabitant simulation: occupations, routines, needs. |
 | M4 | Time, weather, seasons, events. |
@@ -113,7 +113,7 @@ implementation detail, and needs the owner's agreement.
 | M6 | Enclosure design and fabrication. |
 | M7 | Battery-operation evaluation and the production configuration mechanism. `docs/architecture/POWER_AND_TIME.md`. |
 
-**M0 is closed. M1-A stops at the E04 art-agent handoff.**
+**M0 is closed. M1-A stops at the E04 physical validation handoff.**
 Do not begin M1-B, M1-C or M1-D, and do not make the artistic selection — that
 is the owner's.
 
@@ -271,6 +271,10 @@ alternatives rejected. The existing ones:
 | **EVERY approved phase duration divides 2,400 ms**, so all eight elements redraw together about every 2.4 s - 12.32% of the panel, regularly rather than rarely. Measured, not inferred. **The owner looked for the artefact and did not see it**, so the alignment is real and its consequence is not visible | `M1A_E03_PHYSICAL_VALIDATION.md` §3, `M1A_E03_ACCEPTANCE.md` |
 | **Choose a new element's period so it does NOT divide 2,400 ms** - it is free and it stretches the whole scene's combined pattern. 220 ms adds a factor of 11: 4.8 s becomes 52.8 s | `docs/art/M1A_E04_CONTRACT.md` §6 |
 | **When the background behind an animation is static, dissipation is PAINTED and no alpha blending is needed** - the artist pre-composites against a background that will never change | `M1A_E04_CONTRACT.md` §4 |
+| **Binary-alpha artwork is composited OFFLINE into opaque RGB565** - background pixel where alpha is 0, source where 255. A selection, not a blend, so it is exact by construction and provable per-pixel | `firmware/renderer/environment.h`, `tests/test_asset_image.cpp` |
+| **Smoke PLAYBACK is separate from smoke ACTIVATION POLICY.** The seam is `env_smoke_set_active()`; M4 replaces a caller, never the renderer | `docs/architecture/M4_SMOKE_ACTIVATION.md` |
+| **Nothing in the smoke path may consult the RTC** - smoke stopping because the clock is unset would be a visible symptom of a missing battery, which POWER_AND_TIME forbids | `M4_SMOKE_ACTIVATION.md` §2 |
+| **Do not change approved timings merely to extend a mathematical repetition period** | Owner decision, `M1A_E04_PHYSICAL_VALIDATION.md` §3 |
 | **The cottage chimney is CAPPED** - vent slots beneath the cap, not an open flue. Smoke must leave the vents, not materialise above the cap | `M1A_E04_CONTRACT.md` §1 |
 | **Evidence supplied or not supplied; nothing is marked passed because a later review went well** | `docs/milestones/M1A_OUTSTANDING_VALIDATION.md` |
 | **Each element has its OWN clock; the combined pattern repeats only at 4,800 ms** - a shared clock would make the water pulse in time with the wheel | `firmware/renderer/environment.h` |

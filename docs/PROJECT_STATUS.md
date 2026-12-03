@@ -1,6 +1,6 @@
 # Project Status
 
-**Updated: 2026-12-03 — M0 CLOSED; M1-A complete water system PHYSICALLY ACCEPTED; E04 chimney smoke at the art-agent handoff**
+**Updated: 2026-12-03 — M0 CLOSED; M1-A water system accepted; E04 chimney smoke IMPLEMENTED (9 elements), awaiting physical validation**
 
 | | |
 |---|---|
@@ -227,7 +227,15 @@ physical results: `M1A_PHYSICAL_VALIDATION.md`.
 | **E03 complete water system** | **PHYSICALLY ACCEPTED** - owner, 2026-12-03. All ten reported checks passed: currents natural, bridge convincing, pool complements, earlier animations satisfactory, **no 2.4-second stutter**, no scenery flicker, no shimmer or tearing, peaceful, **restoration checksum matches**, 30-minute soak completed. `docs/milestones/M1A_E03_ACCEPTANCE.md` |
 | The 2.4-second prediction | **The alignment is real and its consequence is not visible.** The owner looked for it specifically and did not see it. So **no scheduling budget is introduced** - there is now evidence one is not needed, rather than merely no evidence that one is |
 | **Post-soak telemetry** | **NOT SUPPLIED.** Ten observations and a checksum were given; application rate, skipped phases, worst framebuffer write, DMA errors, stack high-water and heap figures were not. `docs/milestones/M1A_OUTSTANDING_VALIDATION.md` |
-| **E04 chimney smoke** | **TECHNICAL PREPARATION COMPLETE, at the art-agent handoff.** Not implemented. `docs/art/M1A_E04_CONTRACT.md`, `docs/art/M1A_E04_ART_PROMPT.md` |
+| **E04 chimney smoke** | **APPROVED, IMPLEMENTED AND PACKAGED.** Option A continuous, `[318,15,42,49]`, 8 frames, 200 ms, 1,600 ms loop, 32,928 B. `lumen-m0.uf2` 3,466,240 B, SHA-256 `17705c1083e5d95eb13e288fdb6b4f91e68da07cf387a4cecfbb77b5a57163f6`, from `c070c2e98bc3`. Tag `v0.2.4-m1a-e04`, pre-release. **Physical validation PENDING** - `docs/milestones/M1A_E04_PHYSICAL_VALIDATION.md` |
+| Nine-element baseline | **82 frames, 598,896 B payload, 30,449 px worst dirty (13.22%)**, flash **10.28%**, **zero resident SRAM**, reserve preserved. All **36** rectangle pairs disjoint, asserted at compile time |
+| **Offline compositing proven** | The delivery was background-matched binary-alpha. Composited offline into opaque RGB565 - background pixel where alpha is 0, source where 255 - and verified per-pixel: **0 mismatches** across all 8 frames. **No runtime alpha, no particles, no sprites, no extra framebuffer, no quantisation, no resident SRAM** |
+| E04 verification | 275/275 checksums; background **and all eight water atlases byte-identical**; alpha confirmed binary-only; 8/8 unique frames; **zero stationary-pixel violations**; moving footprint **525 px** of a 536-px mask |
+| Smoke-specific calm check | Smoke changes **25.5%** of its rectangle against the calmest water element's 52.6%. **Water thresholds were not applied.** No discrepancy, no waiver |
+| Timing deliberately unchanged | E04's 1,600 ms loop divides 4,800, so the combined pattern **stays at 4,800 ms**. The contract had recommended 220 ms (52.8 s); the owner approved 200 ms and directed that timings not change merely to extend a repetition period - **recorded as a test** so the figure cannot be misquoted |
+| Intermittent variant | **NOT integrated.** Artwork, the 57-frame bank, binary-alpha source and soft-alpha masters all **preserved** in `assets/e04_smoke/`, unused |
+| **M4 smoke activation** | **Architectural direction APPROVED and recorded** - `docs/architecture/M4_SMOKE_ACTIVATION.md`. Playback is separate from activation policy; the seam `env_smoke_set_active()` exists so M4 replaces a caller, not the renderer. **Nothing in the smoke path consults the RTC and nothing may.** Not implemented |
+| ~~E04 preparation~~ | Technical preparation, superseded by delivery. `docs/art/M1A_E04_CONTRACT.md`, `docs/art/M1A_E04_ART_PROMPT.md` |
 | E04 key finding | **The chimney is CAPPED** - vent slots beneath the cap, not an open flue, so smoke must be seen leaving the vents rather than materialising above a solid cap. Cap top at y=48, 48 rows of clear sky above, **no existing smoke**, tree foliage clears x>=280 |
 | E04 recommendation | Opaque RGB565 tiles at `[280,0,64,68]`, 4,352 px, **16-32 frames at 220 ms**. **No alpha blending needed** - the background behind is static, so dissipation is painted. **Zero new renderer features**; adding a ninth element is a manifest entry, an enum value and a table row |
 | E04 resources, calculated | Flash +0.83% (16 fr) to +1.25% (24 fr), total **11.31%**; **zero resident SRAM**; expected dirty +0.29%; worst case 12.32% -> **14.21%**; 9 regions against a limit of 40; **zero overlap cost** |
