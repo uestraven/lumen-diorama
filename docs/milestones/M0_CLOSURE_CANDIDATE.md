@@ -268,36 +268,65 @@ set CAP_SEL and the interrupt-enable bits. It would not trigger a reset (`0x58`
 is required) and the condition implies a broken I2C bus anyway, so working code
 is left alone. Recorded here rather than silently fixed.
 
+### Owner decision, 2026-12-03 — the question is closed
+
+The owner tested retention, **it failed**, and has deferred it:
+
+> **RTC backup hardware is optional provided a reliable date/time configuration
+> mechanism is available. RTC retention across power loss is explicitly deferred
+> for M0 — deferred, not passed.**
+
+Also decided: continuous USB power remains the primary development
+configuration, and rechargeable battery operation is evaluated in a new
+milestone **M7**. At startup the firmware determines whether the RTC holds
+trustworthy time; if it does not, the diorama runs **fallback daytime operation
+with no real-world synchronisation** and adopts a valid time the moment one is
+supplied — with no menu and no overlay, ever. A **flash-persisted timestamp is
+never presented as trustworthy current time** after an unknown interruption.
+Time is stored internally in UTC; the time-zone configuration and owner
+preferences persist. USB serial configuration is retained for development, and a
+desktop utility and physical enclosure controls are to be evaluated for
+production. No touch capability is assumed.
+
+Full decision record: `docs/architecture/POWER_AND_TIME.md`. **None of it is
+implemented during M0.**
+
 ### Does this block M0?
 
-**No, but it needs an explicit owner decision.** The distinction:
+**No, and it no longer needs a decision — the owner has made it.** The
+distinction:
 
 | Criterion | Status |
 |---|---|
 | RTC is detected on I2C1 at 0x51 | owner-reported working in round 1 |
 | RTC can be set and reads back correctly | **to be confirmed** in the acceptance procedure — two commands |
-| RTC retains time across a power cut | **cannot pass without a cell on BAT1** |
+| RTC retains time across a power cut | **tested, FAILED, DEFERRED by owner decision** |
 
 Retention was always physical test **P16, optional, needs a cell**. It is not in
 the Gate B mandatory list. So M0 can close with retention **UNVERIFIED** —
 provided the owner accepts the limitation explicitly rather than by omission.
 
-### Product consequence, for M1 and beyond
+### Product consequence — now decided
 
 LUMEN's premise includes **real-world-synchronised day and night**. Without
-retention the wall-clock time is lost on every power interruption. The options,
-none of which is an M0 decision:
+retention the wall-clock time is lost on every power interruption. The options
+that were open last round, with the owner's decision marked:
 
-| Option | Cost | Note |
-|---|---|---|
-| Fit a cell or supercap on `BAT1` | A part and a connector | The designed solution. Constraint 6 forbids touching the *charging* circuitry; `BAT1` is the RTC backup input, not that circuit — but it is still added hardware, which constraint 5 says the project must not *require*. |
-| Persist the last known time to flash and resume from it | Drifts by the length of the outage | Already planned for M5 persistence. Acceptable for a diorama: being an hour out changes when the villagers go to bed, not whether the thing works. |
-| Ask the owner to set the clock after an outage | A serial command, and a terminal | Contradicts "nothing may ever require attention". |
-| Run on an internal clock with an arbitrary epoch | None | Abandons real-world synchronisation. |
+| Option | Owner's decision |
+|---|---|
+| Fit a cell or supercap on `BAT1` | **Optional.** Permitted as an accuracy upgrade, never required — constraint 5 forbids requiring added electronics. |
+| Persist the last known time and resume from it | **REJECTED as a source of current time.** A persisted timestamp is a lower bound, not a time; presenting it as now means a confidently wrong clock, which is worse than an unsynchronised one. It may still be used as a monotonic floor, for event ordering and for elapsed-time minima. |
+| Ask the owner to set the clock after an outage | **Adopted, but never as a demand.** The mechanism is *available*, not presented: the diorama shows no menu and no prompt. |
+| Run unsynchronised until told otherwise | **Adopted as the fallback.** Fallback daytime operation, with a valid time adopted the moment one arrives. |
+| Battery operation | **Evaluated in M7.** Would turn "power loss" from *every time the ornament moves* into *the battery went flat*. |
 
-**Recommendation, for the owner to decide in M1:** flash-persisted time as the
-default behaviour, with the RTC used when it is trustworthy and a fitted cell as
-an optional accuracy upgrade. Recorded as risk **R21**.
+**My earlier recommendation was flash-persisted time as the default, and the
+owner overruled it.** Correctly: the outage length is unknown, so the persisted
+value is a lower bound and nothing more. The reasoning is written out in
+`POWER_AND_TIME.md` §3 along with the uses that remain legitimate.
+
+Recorded as risks **R21** (retention, deferred) and **R23** (battery operation
+unspecified, with discrepancy D4 and constraint 6 as prerequisites).
 
 ---
 
@@ -402,12 +431,13 @@ the display looks in this document is the owner's observation.
 | 3 | Three power cycles | Never run at the production baseline |
 | 4 | Autonomous operation with no terminal attached | Never run since the boot default changed |
 | 5 | RTC set and read-back | Two commands; never confirmed in a returned log |
-| 6 | RTC retention | Blocked on hardware; needs an explicit owner deferral |
+| ~~6~~ | ~~RTC retention~~ | **RESOLVED: tested, failed, deferred by owner decision 2026-12-03. Not passed.** |
 | 7 | Runtime memory stability over the soak | One `memory` reading before and after |
 | 8 | The 18-test functional matrix | Round 1 succeeded functionally but the completed matrix was never returned |
 
-Items 1–7 are covered by `M0_FINAL_ACCEPTANCE.md`, which reuses existing
-evidence and does not repeat any diagnostic already completed. Item 8 is a
+Items 1–5 and 7 are covered by `M0_FINAL_ACCEPTANCE.md`, which reuses existing
+evidence and does not repeat any diagnostic already completed. Item 6 is closed
+by owner decision. Item 8 is a
 paperwork gap, not a technical one, and the acceptance procedure asks for the
 minimum that closes it.
 

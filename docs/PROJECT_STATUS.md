@@ -10,6 +10,7 @@
 | **Gate B** | **PENDING** |
 | **M0** | **OPEN — closure candidate awaiting final physical acceptance** |
 | **M1** | **NOT STARTED** |
+| **M7** | **NEW** — battery-operation evaluation and the production configuration mechanism |
 | **Blocking** | The board's owner running `docs/milestones/M0_FINAL_ACCEPTANCE.md` |
 
 ---
@@ -36,6 +37,31 @@ describes the hardware. And the runtime memory figures matched the linker map
 **to the byte** — 485,896 bytes below the heap, 38,392 bytes of heap region,
 zero used — which is the first exact agreement between the two and confirms the
 no-dynamic-allocation rule on real hardware.
+
+### Power and date/time, decided 2026-12-03
+
+The owner has decided how LUMEN is powered and how it learns the time. Recorded
+in `docs/architecture/POWER_AND_TIME.md`; **none of it is implemented during
+M0**.
+
+| | |
+|---|---|
+| Power now | Continuous USB-C, the primary development configuration |
+| Power later | Rechargeable battery **evaluated in M7**, after the enclosure |
+| RTC backup hardware | **Optional**, given a reliable date/time configuration mechanism |
+| RTC retention | **Tested, failed, explicitly DEFERRED for M0.** Not passed. |
+| Startup | Decide whether the RTC time is trustworthy; if yes, run synchronised |
+| If not trustworthy | **Fallback daytime operation**, no real-world sync, valid time adopted the moment it arrives |
+| Persisted timestamps | **Never presented as current time** after an unknown interruption - a lower bound only |
+| Internal representation | **UTC**; offset and DST applied above the RTC driver |
+| Persisted | Time-zone configuration and owner preferences. Not the current time. |
+| Configuration | USB serial retained for development; a desktop utility and physical enclosure controls to be evaluated for production; **no touch assumed** |
+| Normal operation | **No menus, no overlays, no prompts.** Ever. |
+
+This closed the last item that needed an owner decision rather than a
+measurement, and it overruled one of this project's own recommendations: a
+flash-persisted timestamp is only a lower bound on the current time, and
+presenting it as the time would mean a confidently wrong clock.
 
 ### How it started
 

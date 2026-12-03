@@ -131,14 +131,22 @@ clears the flag and *verifies* that it cleared. `rtc get` now explains all of
 this on screen.
 
 **Setting and reading the clock is what M0 requires, and that is two commands in
-the acceptance procedure.** Retention was always optional test P16. Closing M0
-with retention UNVERIFIED is fine — but it needs you to say so, which is the one
-place closure needs your agreement rather than a measurement.
+the acceptance procedure.**
 
-It does matter later: LUMEN's day/night synchronisation needs the time to
-survive a power cut. Four options are costed in `M0_CLOSURE_CANDIDATE.md` §6;
-the recommendation for M1 is flash-persisted time with the RTC used when
-trustworthy, since the project must not *require* extra hardware.
+**Retention is already settled.** You tested it, it failed, and you have
+deferred it — deferred, not passed. RTC backup hardware is optional provided a
+reliable date/time configuration mechanism exists, and battery operation is
+evaluated in the new milestone **M7**. So §7B of the acceptance procedure asks
+nothing of you; `OSCILLATOR_STOPPED` after a power cycle is the expected and
+accepted behaviour of the board as it stands.
+
+How the firmware will handle it from M1 onwards, per
+`docs/architecture/POWER_AND_TIME.md`: decide at startup whether the time is
+trustworthy; if it is not, run a **fallback daytime village** with no real-world
+synchronisation and adopt a valid time the moment one is supplied — **no menu,
+no overlay, no prompt, ever**. A **persisted timestamp is never presented as the
+current time** after an unknown interruption, because it is only a lower bound.
+That last rule overrules this project's own earlier recommendation, correctly.
 
 ---
 
@@ -214,11 +222,12 @@ opening PuTTY** — that is test 1 — then work through static stability, the
 animation at 30 FPS, the 30-minute soak, three power cycles, the clock, and ten
 minutes on a phone charger with no computer attached.
 
-Then three questions at the end, which are yours alone:
+Then two questions at the end, which are yours alone:
 
 1. Do you approve the rendering and timing architecture?
 2. Do you approve closing M0 and starting M1?
-3. Are you willing to close M0 with RTC retention UNVERIFIED?
+
+The retention question that used to be third is answered: you deferred it.
 
 ---
 
@@ -232,7 +241,12 @@ Then three questions at the end, which are yours alone:
   timing compliance is claimed.
 - **The shimmer's mechanism is not proven**, only consistent with the
   arithmetic and with the outcome.
-- **RTC retention cannot pass without hardware on `BAT1`.**
+- **RTC retention is deferred, not passed.** Tested, failed, and deferred by
+  your decision; a backup cell on `BAT1` is optional and must never be required.
+- **Battery operation is unspecified.** Evaluated in M7, and nothing is selected
+  before its specifications are verified. Two prerequisites: discrepancy D4
+  (battery ADC on GPIO41 or not) is unresolved, and constraint 6 — do not modify
+  charging circuitry — has to be resolved before that milestone starts.
 - **30 FPS is provisional** — the rate that was tested and worked. The 10 FPS
   floor and 20 FPS target for the representative workload are unchanged.
 - **The worst update in your run took 30,009 µs**, 90% of a frame period at
@@ -243,4 +257,4 @@ Then three questions at the end, which are yours alone:
 - **An incremental build may not reproduce this checksum.** Build clean, or use
   `scripts/package_release.sh`, which now does.
 
-See `docs/RISKS.md` — 22 risks, R18 through R22 added or revised during M0-F.
+See `docs/RISKS.md` — 23 risks, R18 through R23 added or revised during M0-F.

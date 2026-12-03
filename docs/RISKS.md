@@ -534,8 +534,8 @@ configurations.
 
 | | |
 |---|---|
-| **Severity** | Low for M0, **Medium for the product** |
-| **Status** | Open; a limitation of the board as delivered, not a firmware defect |
+| **Severity** | Low for M0, Medium for the product |
+| **Status** | **Physically tested, FAILED, and explicitly DEFERRED by owner decision.** Not passed. A limitation of the board as delivered, not a firmware defect. |
 
 The PCF85063A has a single supply pin and keeps time only while powered. This
 board brings a backup supply in on `BAT1` (SH1.0 2-pin, through a 1N5819 diode
@@ -548,17 +548,33 @@ cannot clear the flag or disturb a running clock; `rtc set` clears the flag and
 verifies that it cleared. `M0_CLOSURE_CANDIDATE.md` §6 has the audit item by
 item.
 
-**Does not block M0.** Retention was always optional physical test P16, not a
-Gate B requirement, but closing M0 with it UNVERIFIED needs the owner's explicit
-agreement rather than silence.
+**Resolved as a decision, not as a fix.** The owner tested retention, it failed,
+and the owner has deferred it: **RTC backup hardware is optional provided a
+reliable date/time configuration mechanism exists.** Recorded in
+`docs/architecture/POWER_AND_TIME.md`. It does not block M0 - retention was
+always optional physical test P16, not a Gate B requirement.
 
-**Does affect the product.** LUMEN's premise includes real-world-synchronised
-day and night, and without retention wall-clock time is lost on every power
-interruption. Four options are costed in `M0_CLOSURE_CANDIDATE.md` §6; the
-recommendation for M1 is flash-persisted time as the default, with the RTC used
-when trustworthy and a fitted cell as an optional accuracy upgrade. Note that
-constraint 5 says the project must not *require* additional electronics, so a
-cell cannot be the only answer.
+**The product consequence is now an architecture, not an open question.** At
+startup the firmware decides whether the RTC holds trustworthy time; if not, the
+diorama runs in **fallback daytime operation with no real-world
+synchronisation** and adopts a valid time the moment one is supplied, with no
+menu and no prompt. A configuration mechanism is available beside the diorama -
+USB serial now, a desktop utility or an enclosure control to be evaluated in
+M7 - rather than presented in it.
+
+**One earlier recommendation of this register's was overruled, correctly.** A
+previous revision recommended flash-persisted time as the default. The owner's
+rule is that a persisted timestamp is **never** presented as trustworthy current
+time after an unknown interruption, because it is only a lower bound - the
+outage could have been seconds or months, and a confidently wrong clock is worse
+than an unsynchronised one. Persisted time may still be used as a monotonic
+floor, for event ordering and for elapsed-time minima; see
+`POWER_AND_TIME.md` §3.
+
+**Battery operation would reduce the frequency, not remove the need.** With a
+cell fitted the 3V3 rail stays up when USB is unplugged, so the clock survives
+until the battery goes flat. Evaluated in M7, where constraint 6 - do not modify
+charging circuitry - has to be resolved first.
 
 ---
 
@@ -591,3 +607,34 @@ consumers do not depend on it, but this has not been chased down. It does not
 affect the firmware's correctness: every build is a valid build of the source at
 that commit. It affects only whether a third party can reproduce the exact
 bytes.
+
+---
+
+## R23 — Battery operation is unspecified, and one prerequisite is unresolved
+
+| | |
+|---|---|
+| **Severity** | Low now, Medium at M7 |
+| **Status** | Open by design; evaluation deferred to M7 |
+
+The owner has decided LUMEN should ultimately support rechargeable battery
+operation *or* continuous USB power with a date/time configuration mechanism.
+Battery operation is evaluated in M7 and nothing is selected before its
+specifications are verified: connector pinout and polarity, the CS8501's
+programmed charge current, power-path behaviour at plug-in, voltage monitoring,
+chemistry, capacity, physical size, thermal behaviour in a closed enclosure, and
+the protection and charge-termination arrangements.
+
+**Two specific hazards, recorded now so they are not met as surprises:**
+
+1. **Discrepancy D4 is still unresolved.** The vendor BSP says the battery ADC
+   is GPIO41; the schematic labels GPIO41 as `IMU_INT1`. One is wrong, nobody
+   has measured which, and battery monitoring depends on the answer.
+2. **Constraint 6 conflicts with M7's scope.** It forbids modifying charging
+   circuitry. Evaluating, measuring and connecting a cell to the existing
+   connector are compatible with it; modifying the circuit is not, and needs the
+   owner to relax it explicitly rather than someone deciding mid-implementation.
+
+A lithium cell in an ornament that runs unattended for weeks is a safety
+question, not only an engineering one. M7's first output is a decision about
+whether to proceed at all.

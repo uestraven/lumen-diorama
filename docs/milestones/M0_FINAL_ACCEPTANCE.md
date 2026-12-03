@@ -258,8 +258,8 @@ visual status
 
 ## 7. Test 6 — the clock
 
-Two parts. The first is a firmware check and should pass. The second depends on
-hardware you may not have.
+Two parts. The first is a firmware check and should pass. **The second is
+already done and deferred — there is nothing to run.**
 
 ### Part A — set it and read it back
 
@@ -297,39 +297,29 @@ Wait 30 seconds, then `rtc get` again:
 
 > If this part passes, the RTC and its driver work. That is the part M0 requires.
 
-### Part B — retention across a power cut
+### Part B — retention across a power cut · **ALREADY TESTED, DEFERRED, DO NOT REPEAT**
 
-```
-rtc get
-```
+You tested this and it failed: the clock does not survive a power cut, because
+nothing is fitted on the `BAT1` backup connector. **That result is recorded and
+the question is closed for M0.**
 
-Note the time. Then **unplug for 30 seconds**, plug back in, and:
-
-```
-rtc get
-```
-
-| Outcome | What it means | Your result |
-|---|---|---|
-| `VALID`, time advanced correctly | Retention works — something is fitted on `BAT1` | |
-| `OSCILLATOR_STOPPED` | **No retention. This is the expected result** if nothing is connected to `BAT1`. | |
-
-**`OSCILLATOR_STOPPED` here is not a fault.** The clock chip has one supply pin
-and keeps time only while powered; this board brings a backup in on the `BAT1`
-connector, and with nothing plugged in there the clock stops when USB power goes
-away. The firmware never writes the flag or the time at boot, so it cannot be
-responsible. `rtc get` now explains this on screen.
-
-| Question | Your answer |
+| | |
 |---|---|
-| Do you have anything connected to `BAT1`? | |
-| Are you willing to close M0 with time retention **UNVERIFIED**? | |
+| Status | **DEFERRED by owner decision.** Not passed. |
+| Cause | Missing backup hardware, not a firmware defect — audit in `M0_CLOSURE_CANDIDATE.md` §6 |
+| Consequence | The wall-clock time is lost on every power interruption |
 
-> That last question is a decision only you can make, and it is the one place
-> where M0 closure needs your explicit agreement rather than a measurement.
-> Nothing in M0 depends on retention; LUMEN's day/night synchronisation in a
-> later milestone does, and the options are in
-> `M0_CLOSURE_CANDIDATE.md` §6.
+**Nothing is required of you here.** You have decided that RTC backup hardware
+is optional provided a reliable date/time configuration mechanism exists, and
+that battery operation will be evaluated in M7. The firmware will determine at
+startup whether the time is trustworthy, run a **fallback daytime village** when
+it is not, and adopt a valid time the moment one is supplied — with no menu and
+no prompt, ever. The full decision record is
+`docs/architecture/POWER_AND_TIME.md`.
+
+So after a power cycle, `rtc get` reporting `OSCILLATOR_STOPPED` is the expected
+and accepted behaviour of the board as it stands. If you want the clock set for
+the soak, just set it again — it will hold until the next power interruption.
 
 ---
 
@@ -369,7 +359,7 @@ Leave it for **10 minutes**.
 | 5 | Three power cycles | |
 | 6 | Runtime memory stable | |
 | 7 | RTC set and read-back | |
-| 8 | RTC retention | |
+| 8 | RTC retention | **DEFERRED — tested, failed, deferred by owner decision. Not passed.** |
 | 9 | Autonomous, no terminal | |
 | 10 | Zero DMA errors and stall recoveries throughout | |
 
@@ -379,13 +369,15 @@ Leave it for **10 minutes**.
 | **Do you approve closing M0 and starting M1?** | |
 | Anything still bothering you? | |
 
+RTC retention no longer needs an answer here: you have already deferred it.
+
 ---
 
 ## 10. What to send back
 
 1. **This file**, with the tables filled in
 2. **The PuTTY log** — it contains every `visual status`, `memory` and `report`
-3. **Your answers to the three questions in §9**
+3. **Your answers to the two approval questions in §9**
 4. A photograph of the landscape if you like, though we have had those
 
 ### If anything fails

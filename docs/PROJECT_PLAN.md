@@ -103,13 +103,25 @@ Make the world turn.
 - Weather: clear, cloud, rain, snow, fog, with seasonal probability.
 - Four seasons, affecting palette, foliage, villager clothing and behaviour.
 - Travellers, wildlife, celebrations, and rare events worth catching.
-- Graceful behaviour when the clock is lost: the firmware already distinguishes
-  `OSCILLATOR_STOPPED` from `VALID`, so M4 falls back to a default rather than
-  believing a stale time.
+- Graceful behaviour when the clock is lost, per
+  `docs/architecture/POWER_AND_TIME.md`: decide at startup whether the RTC holds
+  trustworthy time; if it does, run synchronised; if it does not, run **fallback
+  daytime operation with no real-world synchronisation** and adopt a valid time
+  the moment one is supplied, without a restart.
+- **A flash-persisted timestamp is never presented as the current time** after an
+  unknown power interruption. It is a lower bound and may be used as one - a
+  monotonic floor, event ordering, elapsed-time minima - and for nothing that
+  answers "what time is it now?".
+- Time is stored internally in **UTC**; offset and DST are applied above the RTC
+  driver. The time-zone configuration and owner preferences persist; the current
+  time does not.
+- **No menu, no overlay, no prompt.** An unset clock produces a working diorama
+  in daytime, not a configuration screen.
 
 **Exit:** the village is visibly different at 07:00 and 21:00, in January and in
 July, and in rain and in sun. Rare events occur at rates that make them feel
-rare rather than absent.
+rare rather than absent. An unset clock yields a pleasant daytime village rather
+than anything the owner has to deal with.
 
 ---
 
@@ -146,17 +158,57 @@ repeated power cycles, zero resets, and no measurable memory growth.
 
 ---
 
+## M7 — Battery operation and production configuration
+
+**Evaluation first.** The owner has decided that LUMEN should ultimately support
+rechargeable battery operation *or* continuous USB power with a date/time
+configuration mechanism. M7 is where that is assessed, and its first output is a
+decision about whether to proceed at all. Full decision record:
+`docs/architecture/POWER_AND_TIME.md`.
+
+- **Verify before selecting any hardware**: connector pinout and polarity, the
+  CS8501 charger's programmed current, power-path behaviour at plug-in, battery
+  voltage monitoring (**discrepancy D4 is still unresolved** - the vendor BSP
+  says GPIO41, the schematic says `IMU_INT1`), chemistry, capacity, physical
+  size, thermal behaviour inside a closed enclosure, and the protection and
+  charge-termination arrangements.
+- **Constraint 6 must be resolved first.** It forbids modifying the charging
+  circuitry. Reading specifications, measuring, and connecting a cell to the
+  connector the board already provides are all compatible with it; modifying the
+  circuit is not, and would need the owner to relax it explicitly.
+- Evaluate a **desktop configuration utility** - a host-side tool that finds the
+  board over USB CDC and sets the clock, so the owner never meets a terminal.
+- Evaluate **physical enclosure controls**. Needs no computer; costs enclosure
+  design and a way to express a date without a screen.
+- **No touch.** The target is the non-touch board.
+- USB serial configuration is retained for development regardless of what
+  production uses.
+
+Battery operation would incidentally keep the RTC alive, since the 3V3 rail
+stays up when USB is unplugged - turning "power loss" from *every time the
+ornament is moved* into *the battery went flat*. It does not remove the need for
+the software rules in M4, which is why those do not wait for M7.
+
+**Exit:** a decision, with evidence, on whether LUMEN ships on battery or on USB
+with a configuration mechanism - and if on battery, a cell selected against
+verified specifications.
+
+---
+
 ## Ordering and dependencies
 
 ```
 M0 ──→ M1 ──→ M2 ──┐
          │          ├──→ M4 ──→ M5
          └──→ M3 ──┘
-M0 ──→ M6 (blocked on physical measurement)
+M0 ──→ M6 (blocked on physical measurement) ──→ M7
 ```
 
 M2 and M3 can overlap: art and simulation touch different files. M4 needs both.
-M6 depends only on measuring the board and can begin any time after that.
+M6 depends only on measuring the board and can begin any time after that. M7
+follows M6, because an enclosure that has to house a cell is a different
+enclosure, and the production configuration mechanism may be a control on that
+enclosure.
 
 ---
 
@@ -168,5 +220,5 @@ M6 depends only on measuring the board and can begin any time after that.
 | Touch interaction | The target is the non-touch board, and LUMEN is watched, not played |
 | Sound | There is a buzzer, but a desk ornament that makes noise is an ornament that gets unplugged |
 | Multiple villages or scene switching | Scope. One village, done well |
-| A configuration UI | "No required user interaction" means none. Anything configurable is a decision we failed to make |
+| A configuration UI **in normal operation** | Revised. The diorama still never draws a menu, overlay or prompt - decision 16 in `POWER_AND_TIME.md`. But the earlier reasoning here ("anything configurable is a decision we failed to make") was wrong about one thing: real-world time is not a decision the firmware *can* make, it is information only the outside world has. Supplying it is not configuration in that sense. The mechanism lives beside the diorama - serial now, a desktop utility or an enclosure control later - and is available rather than presented. |
 | IMU-driven interaction | Tempting — the board could notice being picked up — but it is a feature looking for a requirement. Revisit after M5 |

@@ -12,6 +12,11 @@ real-world-synchronised day and night, weather and seasons, travellers,
 wildlife, celebrations and rare events, with world state surviving power cycles.
 Entirely offline.
 
+The one thing it cannot work out for itself is the real-world date and time. If
+nobody has told it, it runs a pleasant daytime village and waits — it never
+shows a menu, a prompt or a configuration screen.
+[`POWER_AND_TIME.md`](docs/architecture/POWER_AND_TIME.md)
+
 ---
 
 ## Status
@@ -258,7 +263,8 @@ third_party/ vendored dependencies and licences
 | [`docs/hardware/GPIO_SAFETY_AUDIT.md`](docs/hardware/GPIO_SAFETY_AUDIT.md) | Per-pin electrical safety audit: can this firmware harm the non-touch board? |
 | [`docs/hardware/SOURCES.md`](docs/hardware/SOURCES.md) | Every source consulted, with URL, date and SHA-256 |
 | [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md) | Toolchain installation and build instructions |
-| [`docs/RISKS.md`](docs/RISKS.md) | 21 risks and the known limitations |
+| [`docs/architecture/POWER_AND_TIME.md`](docs/architecture/POWER_AND_TIME.md) | How LUMEN is powered and how it learns the time: USB now, battery evaluated in M7, and what happens when the clock is not trustworthy |
+| [`docs/RISKS.md`](docs/RISKS.md) | 23 risks and the known limitations |
 | [`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md) | M0 through M6 |
 | [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) | Current state, updated as work proceeds |
 
@@ -281,6 +287,10 @@ These are not preferences. Changing one is the owner's decision.
 9. Do not modify unrelated repositories.
 10. No remote pushes without explicit authorisation.
 11. No M1 without human approval and successful physical validation.
+
+An RTC backup cell is **optional**, never required — RTC retention was tested,
+failed, and is deferred. Battery operation is evaluated in **M7**, after the
+enclosure.
 
 ---
 

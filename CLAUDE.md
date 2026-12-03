@@ -17,7 +17,10 @@ That sentence is the design constraint behind most decisions in this project. It
 implies:
 
 - There is no input device and no menu. The owner's only interaction is to
-  supply power.
+  supply power. The one piece of information the firmware cannot work out for
+  itself is the real-world date and time; a mechanism for supplying it is
+  *available beside* the diorama and is never presented *in* it. See
+  `docs/architecture/POWER_AND_TIME.md`.
 - Nothing may ever require attention. No crash screens, no "press any key", no
   state that needs clearing.
 - Latency does not matter; **stability over weeks does**. A frame that arrives
@@ -67,8 +70,12 @@ implementation detail, and needs the owner's agreement.
    Waveshare's own examples run at 240 MHz; we do not. See
    `docs/architecture/DISPLAY_ARCHITECTURE.md` §7 for why that is safe.
 4. **Do not require external PSRAM.**
-5. **Do not require additional electronics.**
-6. **Do not modify charging circuitry or battery configuration.**
+5. **Do not require additional electronics.** An RTC backup cell on `BAT1` is
+   permitted as an optional accuracy upgrade and must never be required.
+6. **Do not modify charging circuitry or battery configuration.** M7 evaluates
+   battery operation; evaluating, measuring and connecting a cell to the
+   existing connector are compatible with this, modifying the circuit is not and
+   needs the owner to relax this constraint explicitly.
 7. **Do not assume access to the physical board.** Nothing may be reported as
    working on hardware without physical evidence.
 8. **Do not fabricate hardware measurements or validation results.** See §6.
@@ -88,6 +95,7 @@ implementation detail, and needs the owner's agreement.
 | M4 | Time, weather, seasons, events. |
 | M5 | Persistence and long-run stability. |
 | M6 | Enclosure design and fabrication. |
+| M7 | Battery-operation evaluation and the production configuration mechanism. `docs/architecture/POWER_AND_TIME.md`. |
 
 **While M0 is open, do not implement:** production artwork, village
 construction, character simulation, enclosure fabrication, or anything from M1
@@ -198,6 +206,10 @@ alternatives rejected. The existing ones:
 | Pad drive/slew and DMA priority exposed, not changed, at boot | `firmware/hal/signal_tuning.h` |
 | No panel register is written for the shimmer investigation | `docs/milestones/M0F_SHIMMER_INVESTIGATION.md` §4 |
 | **Production baseline: 15 MHz / divider 5 / staged updates / 30 FPS, selected at boot** | `firmware/hal/display_timing.h`, `firmware/main.cpp` |
+| **Power: USB primary; battery evaluated in M7** | `docs/architecture/POWER_AND_TIME.md` §2 |
+| **Time: UTC internally; untrustworthy clock ⇒ fallback daytime operation, never a menu** | `docs/architecture/POWER_AND_TIME.md` §3-4 |
+| **A flash-persisted timestamp is never presented as the current time** | `docs/architecture/POWER_AND_TIME.md` §3 |
+| **RTC retention deferred: tested, failed, optional hardware** | `docs/architecture/POWER_AND_TIME.md` §1, risk R21 |
 | Pixel clock selectable at run time, so the owner can A/B it in one session | `firmware/hal/rgb_scanout.h` |
 | Scanout timing arithmetic in the engine, with tests, not in a document | `engine/include/lumen/scanout_timing.h` |
 | Divider 5 (15 MHz) chosen over a 128 MHz system clock with divider 4 | `docs/milestones/M0F_TIMING_INVESTIGATION.md` §5 |
