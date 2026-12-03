@@ -27,7 +27,7 @@ shows a menu, a prompt or a configuration screen.
 | **Gate A** (software ready for physical validation) | **PASS** |
 | **Gate B** (physical validation complete) | **PASSED** |
 | **Accepted firmware** | `v0.1.0-m0` — SHA-256 `605913cb5873e3ddd201fcf446dc83e6c6ba3f00b69828a65e42911cd4299fca`, built from `6ecf1b38` |
-| **Next milestone** | **M1-A — E01 waterwheel physically accepted; E02 water animation in preparation** |
+| **Next milestone** | **M1-A — E01 accepted; E02 implemented, awaiting physical validation** |
 | **Validated M1-A build** | `v0.2.0-m1a-static` — SHA-256 `3c2056e5c89bb97e8fe7f98b51c327a121aeb97e3a3f83a3a69ea0ed1f93bfae`, built from `b5153877` |
 | **Awaiting** | the owner's final artistic selection. Preliminary preference: **Candidate B** |
 | **Final report** | [`docs/milestones/M0_FINAL_REPORT.md`](docs/milestones/M0_FINAL_REPORT.md) |
@@ -286,7 +286,8 @@ third_party/ vendored dependencies and licences
 | [`docs/milestones/M1A_PHYSICAL_VALIDATION.md`](docs/milestones/M1A_PHYSICAL_VALIDATION.md) | **The owner's physical results**: all three stable, telemetry, what it does and does not establish |
 | [`docs/art/M1A_CHARACTER_CONTRACT.md`](docs/art/M1A_CHARACTER_CONTRACT.md) | **Current task.** The character animation contract: nine approved designs, **36 frames each**, atlas dimensions, anchors, palettes, flash and SRAM, the contact shadow, and the three code changes required |
 | [`docs/art/M1A_MOTION_STUDY_04.md`](docs/art/M1A_MOTION_STUDY_04.md) | The approved anatomical walk reference, why contact adjustment must adjust animation **phase** rather than world **position**, and the ground-space/screen-space projection |
-| [`docs/art/M1A_E02_CONTRACT.md`](docs/art/M1A_E02_CONTRACT.md) | **Current task — E02 water animation.** Every water feature measured on the approved artwork, the three wheel-interaction cases, and why this background has no waterfall |
+| [`docs/milestones/M1A_E02_PHYSICAL_VALIDATION.md`](docs/milestones/M1A_E02_PHYSICAL_VALIDATION.md) | **Current task — E01 + E02 physical validation.** All three animations, the artifact, every command, and the outstanding E01 checks now reproducible |
+| [`docs/art/M1A_E02_CONTRACT.md`](docs/art/M1A_E02_CONTRACT.md) | E02 water animation: Every water feature measured on the approved artwork, the three wheel-interaction cases, and why this background has no waterfall |
 | [`docs/milestones/M1A_E01_ACCEPTANCE.md`](docs/milestones/M1A_E01_ACCEPTANCE.md) | E01's physical acceptance, and the two checks that remain open |
 | [`docs/milestones/M1A_E01_PHYSICAL_VALIDATION.md`](docs/milestones/M1A_E01_PHYSICAL_VALIDATION.md) | The E01 physical procedure. Artifact, checksums, every command, and what is automated against what is pending your eyes |
 | [`docs/art/M1A_ENVIRONMENT_CONTRACT.md`](docs/art/M1A_ENVIRONMENT_CONTRACT.md) | The environmental animation contract: Environmental animation: the five elements, why water needs masks rather than rectangles, the waterwheel's missing background, capacity and budgets |

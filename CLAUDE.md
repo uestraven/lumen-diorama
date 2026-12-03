@@ -105,7 +105,7 @@ implementation detail, and needs the owner's agreement.
 | Milestone | Scope |
 |---|---|
 | **M0** | Dev environment, hardware investigation, diagnostic firmware, host tests, physical validation package. **COMPLETE — Gate B passed 2026-12-03. `docs/milestones/M0_FINAL_REPORT.md`.** |
-| M1 | Rendering engine and first Willowbrook scene. **Current milestone.** M1-A **E01 waterwheel physically accepted** (`docs/milestones/M1A_E01_ACCEPTANCE.md`); **E02 water animation in technical preparation** (`docs/art/M1A_E02_CONTRACT.md`): static comparison validated on hardware (`docs/milestones/M1A_PHYSICAL_VALIDATION.md`), **artistic selection pending**, animation formats confirmed (`docs/art/M1A_ANIMATION_SPEC.md`); then M1-B asset architecture, M1-C production renderer, M1-D artistic proof of concept. |
+| M1 | Rendering engine and first Willowbrook scene. **Current milestone.** M1-A **E01 accepted; E02 implemented and awaiting physical validation** (`docs/milestones/M1A_E02_PHYSICAL_VALIDATION.md`): static comparison validated on hardware (`docs/milestones/M1A_PHYSICAL_VALIDATION.md`), **artistic selection pending**, animation formats confirmed (`docs/art/M1A_ANIMATION_SPEC.md`); then M1-B asset architecture, M1-C production renderer, M1-D artistic proof of concept. |
 | M2 | Village construction and environment art. |
 | M3 | Inhabitant simulation: occupations, routines, needs. |
 | M4 | Time, weather, seasons, events. |
@@ -113,7 +113,7 @@ implementation detail, and needs the owner's agreement.
 | M6 | Enclosure design and fabrication. |
 | M7 | Battery-operation evaluation and the production configuration mechanism. `docs/architecture/POWER_AND_TIME.md`. |
 
-**M0 is closed. M1-A stops at the E02 artistic handoff.**
+**M0 is closed. M1-A stops at the E02 physical validation handoff.**
 Do not begin M1-B, M1-C or M1-D, and do not make the artistic selection — that
 is the owner's.
 
@@ -265,7 +265,11 @@ alternatives rejected. The existing ones:
 | **Disabling an animation RESTORES the background** - frame 0 is a rotation phase, not the still scene | `firmware/renderer/waterwheel.cpp` |
 | **One `draw_asset_frame()` serves both vertical overlay atlases and directions-across character sheets** | `engine/include/lumen/asset_image.h` |
 | **The importer rejects unknown manifest keys** | `tools/asset_import.py`, risk R35 closed |
-| **All sixteen E01 waterwheel frames are LOCKED byte-identically** | `docs/art/M1A_E02_CONTRACT.md` §1 |
+| **All sixteen E01 waterwheel frames are LOCKED byte-identically**, and the E02 package's copy was verified identical to ours | `docs/art/M1A_E02_CONTRACT.md` §1 |
+| **The three environmental rectangles are disjoint, asserted at compile time** - which is why the renderer needs no scheduler | `firmware/renderer/environment.cpp` |
+| **Each element has its OWN clock; the combined pattern repeats only at 4,800 ms** - a shared clock would make the water pulse in time with the wheel | `firmware/renderer/environment.h` |
+| **Skipped phases are counted, modulo-aware** - a phase passed over without being drawn is a stutter the average rate hides | `engine/include/lumen/anim_phase.h` |
+| **The heap report prints base and limit, not only the free total** | `firmware/diagnostics/console.cpp`, risk R26 |
 | **Drawing an opaque tile restricted to its permitted-change mask is bit-identical to drawing it whole** - every pixel outside the mask already equals the background, so this frees pixels for a layer BEHIND the tile without touching a locked frame | `M1A_E02_CONTRACT.md` §4 |
 | **Water overlapping the wheel tile is not necessarily drawn OVER the wheel** - behind, in front and independent are three cases with three orders | `M1A_E02_CONTRACT.md` §4 |
 | **Environmental phase changes have no deadline, so a per-update area budget may refuse a spike** | `M1A_ENVIRONMENT_CONTRACT.md` §7, risk R39 |

@@ -1,6 +1,6 @@
 # Project Status
 
-**Updated: 2026-12-03 — M0 CLOSED; M1-A E01 waterwheel PHYSICALLY ACCEPTED; E02 in technical preparation**
+**Updated: 2026-12-03 — M0 CLOSED; M1-A E01 accepted; E02 IMPLEMENTED, awaiting physical validation**
 
 | | |
 |---|---|
@@ -220,7 +220,11 @@ physical results: `M1A_PHYSICAL_VALIDATION.md`.
 | **Environmental animation** | **Contract COMPLETE** — `docs/art/M1A_ENVIRONMENT_CONTRACT.md`. E01 waterwheel, E02 waterfall, E03 river, E04 smoke, E05 vegetation. Ambient wildlife deferred. **Artwork production is the next step** |
 | **E01 waterwheel** | **PHYSICALLY ACCEPTED** - owner, 2026-12-03: *"it looks very good."* 3.125 RPM, 16 phases, 2,400 ms loop, **0 DMA errors, 0 stall recoveries**, 38,248 B free heap, stack high-water lower bound 2,020 B of 8,192, reserve preserved. `docs/milestones/M1A_E01_ACCEPTANCE.md` |
 | E01 still pending | **Background-restoration hash verification** and **formal soak acceptance**. The full visual inspection record (phases, flicker, wobble, axle) was **not supplied** and is not claimed |
-| **E02 water animation** | **TECHNICAL PREPARATION COMPLETE** - `docs/art/M1A_E02_CONTRACT.md`. Artwork **not commissioned**; awaiting four art-agent answers |
+| **E02 water animation** | **IMPLEMENTED AND PACKAGED.** `lumen-m0.uf2`, 2,824,704 B, SHA-256 `726b4d32be9468566870a938799d31b776d20368273712fdedd6abb604190d73`, built from `512cc0fc0dd9`. Suggested tag `v0.2.2-m1a-e02`, **pre-release**. **Physical validation PENDING** - `docs/milestones/M1A_E02_PHYSICAL_VALIDATION.md` |
+| E02 approved assets | **E02-A tailrace** `[86,269,61,51]`, 8 frames, 120 ms, 960 ms loop, 49,776 B. **E02-B downstream wake** `[104,320,85,16]`, 10 frames, 160 ms, 1,600 ms loop, 27,200 B. Combined animation payload with E01: **289,520 B** |
+| E02 verification, reproduced by the project importer | 72/72 package checksums; background **and the E01 atlas** byte-identical to our committed copies; 8/8 and 10/10 unique frames; **zero stationary-pixel violations across all 34 frames**; three rectangles disjoint (asserted at compile time); max unmerged dirty area **11,113 px = 4.823%** |
+| E02 timing | Three **independent** clocks, combined pattern repeating only at **4,800 ms** = LCM(2400, 960, 1600). Measured: two or more elements change on 14.3% of redraws, all three on 1.5% |
+| Flash and SRAM after E02 | **1,403,860 B flash (8.37%)**, static SRAM 488,220 B, 36,068 free, reserve **preserved**, **zero SRAM** for animation assets |
 | E02 headline finding | **This background has no waterfall.** It has a millrace, a downstream pool, two small eddies, and one turbulent foam patch at the wheel's foot (`[94,260,58,50]`, 697 foam px) - the only cascade-like feature |
 | E02 wheel interaction, measured | 385 water-like px inside the wheel tile; **368 of them outside the permitted-change mask**, so stationary in all 16 frames. 124 above the hub (headrace, behind), 314 below (tailrace, in front) |
 | E02 key mechanism | Drawing the wheel tile **restricted to its permitted-change mask** is **provably bit-identical** to drawing it whole - every pixel outside the mask already equals the background - so it frees 368 px for a layer BEHIND the wheel while keeping all 16 frames byte-identical |
