@@ -358,6 +358,131 @@ exist in the importer, and neither does distance phasing in any renderer.
 
 ---
 
+## 4b. Directional stride, and the ground/screen separation
+
+**The art agent proposes two stride tables, and the owner asks for the
+separation of simulated ground-space movement from projected screen-space
+movement to be investigated.** The proposal is arithmetically sound; the
+architectural conclusion it points to is the important part.
+
+### The proposal, checked
+
+| | Displayed px per cycle | Phase advances | Sum |
+|---|---|---|---|
+| **Left / right** | **40** | 5, 4, 6, 5, 5, 4, 6, 5 | **40** ✓ |
+| **Toward / away** | **16** | 2, 1, 3, 2, 2, 1, 3, 2 | **16** ✓ |
+
+Both tables sum to their declared cycle distance, which is the check that
+matters most — a table that does not sum makes phase and distance drift apart
+and the feet slide slowly (§4).
+
+| Derived | |
+|---|---|
+| Axial projection factor | 16 ÷ 40 = **0.40**, as stated |
+| Cycle time, all directions | **1.2 s** — the study baseline |
+| Screen speed, left/right | 40 ÷ 1.2 = **33.33 px/s** |
+| Screen speed, toward/away | 16 ÷ 1.2 = **13.33 px/s** |
+| **Cadence, both** | **100 steps/min** — identical, because the cycle time is |
+
+The toward/away table is the left/right table scaled by 0.40 and rounded:
+exactly 2.0, 1.6, 2.4, 2.0 becomes 2, 1, 3, 2 — rounding 1.6 **down** and 2.4
+**up** so the sum is preserved. Arbitrary but harmless, and §4b below removes the
+need for it.
+
+**The projection factor is an artistic approximation, not a measured
+environmental property**, as the owner states, and **it is not adopted as a
+universal production constant.** It is a starting value for physical evaluation.
+
+### Why identical screen velocity across directions would be wrong
+
+**Owner's direction: do not apply identical screen-space velocity to all
+directions while expecting equivalent cadence.** The arithmetic shows how badly
+that fails:
+
+| If toward/away ran at… | With a 16-px stride | Cadence |
+|---|---|---|
+| 13.33 screen px/s — projected | correct | **100 steps/min** |
+| **33.33 screen px/s** — the sideways figure | | **250 steps/min** |
+
+250 steps/min is a sprint. A character walking into the scene at the same
+*screen* speed as one walking across it would be running.
+
+### The separation, and why phase should accumulate ground distance
+
+```
+   SIMULATION                     RENDERER                      PANEL
+   ground space                   projection                    screen space
+
+   walks at v_ground  ───────►  x_screen += dx                  33.33 px/s sideways
+   accumulates s_ground         y_screen += dy x k    ───────►   13.33 px/s in depth
+          │                          k ≈ 0.40
+          └──► phase = f(s_ground)   ONE table, all directions
+```
+
+| | |
+|---|---|
+| **Simulation** | Works in **ground** units. One speed, one stride, one cadence, whatever direction the character faces |
+| **Renderer** | Projects ground movement to screen, compressing the depth axis by `k` |
+| **Animation phase** | Accumulates **ground** distance, so cadence is correct in every direction **by construction** |
+
+**One phase table in ground units, plus a projection factor, replaces two tables
+in screen units.** Three things fall out of that:
+
+| | |
+|---|---|
+| **No rounding** | The 1.6 → 1 and 2.4 → 3 decisions disappear. Phase is compared in ground units, where the gait's own distances are exact |
+| **Cadence consistency is structural** | It cannot drift between directions, because there is only one table |
+| **Changing `k` does not touch the art** | If physical evaluation says 0.40 is wrong, one constant changes. With two screen-space tables, the toward/away table would have to be re-derived and re-delivered |
+
+That last point is the practical argument: **the owner's instruction not to adopt
+0.40 as a production constant is much easier to honour if `k` is a renderer
+constant rather than baked into supplied data.**
+
+**Proposed, not decided.** The art agent's two tables are a complete and
+correct specification of the same thing; this is a recommendation about where the
+factor lives. M1-C decides, with the panel.
+
+### Diagonal transitions, hysteresis and phase continuity
+
+The owner asks for these to be evaluated. Each has a specific failure mode.
+
+**1. Direction hysteresis must compare GROUND deltas, not screen deltas.** This
+is a bug waiting to be written:
+
+| | |
+|---|---|
+| A ground-space 45° diagonal | delta `(1, 1)` |
+| Projected to screen at k = 0.40 | delta `(1, 0.4)` |
+| Dominant-axis test **on screen** | `|dx| = 1 > |dy| = 0.4` → **always picks left/right** |
+| Dominant-axis test **on ground** | `|dx| = |dy|` → **a tie**, so hysteresis holds the current facing |
+
+**A character walking diagonally away from the viewer would face sideways** if
+the test ran on screen deltas. Depth compression biases every diagonal toward
+horizontal. The facing test belongs in ground space, alongside the simulation.
+
+**2. Phase continuity across a direction change.** Turning must not reset phase,
+or the legs snap mid-stride. With a **ground-unit** phase accumulator this is
+automatic — `s_ground` simply keeps accumulating and the new direction's column
+is sampled at the same phase. With **screen-unit** tables it is not: 40 px and
+16 px cycles mean the same fractional phase is a different absolute distance, so
+turning requires an explicit rescale, and getting it wrong shows as a hitch
+exactly when the character turns. **A third argument for ground units.**
+
+**3. Projected stride consistency is an art requirement.** The toward/away poses
+must *look* as though they step about 8 screen pixels apart, against 20 for
+sideways — because that is what a 16-px cycle means. If the toward/away art shows
+the same apparent stride as the sideways art, the character will read as sliding
+in depth no matter what the phase table says. **The table cannot fix art that
+disagrees with it.**
+
+**4. Sub-pixel accumulation in depth.** At the low end of the production range,
+depth movement is **0.33 screen px per update** at 30 FPS (10 screen px/s). World
+position must be accumulated at sub-pixel precision and rounded only for display;
+truncating per update would stall depth movement entirely. Cheap to get right,
+and invisible until someone walks a character into the distance.
+
+---
+
 ## 5. What 36 frames costs
 
 Full reconciliation in `M1A_CHARACTER_CONTRACT.md`. The figures:
@@ -488,13 +613,18 @@ Neither is used by the character set.
 |---|---|
 | Motion Study 04 | **APPROVED as an anatomical motion reference** |
 | The approved parameters | **Motion-study parameters.** Not hardware measurements, not universal runtime settings |
-| **The Candidate B right-facing Traveler pilot** | **DELIVERED.** Passed independent preliminary **raster and reproducibility** validation — owner-reported. **Owner artistic approval PENDING.** Not approved |
+| **Candidate B right-facing Traveler** | **APPROVED** by the owner, 2026-12-03 |
+| **Candidate B Traveler, toward / left / away** | **DELIVERED** as a complete four-direction atlas; independently reported preliminary validation passed. **Artistic approval PENDING — not approved** |
+| Physical Traveler pilot | **PLANNED** — `docs/milestones/M1A_TRAVELER_PILOT.md`. Implementation waits on approval of the complete directional artwork |
 | Contact-adjusted translation | The owner's **preference**. **Not an approved runtime implementation** |
 | Distance phasing with nonuniform distances | **Evaluated and recommended** — §4. **Not implemented**, and an M1-C decision |
 | The nine original character appearances | **All remain approved** |
 | The 36-frame contract | **APPROVED**, 2026-12-03 |
 | The four-way architectural separation | **APPROVED**, 2026-12-03 — §3 |
-| Production walking range | **25–33 px/s to be investigated**; 33.33 px/s retained as the approved study baseline |
+| Production walking range | **25–33 px/s to be investigated** (sideways); 33.33 px/s retained as the approved study baseline |
+| Directional stride tables | **Proposed and checked** — both sum correctly. §4b |
+| Axial projection factor 0.40 | **An artistic approximation.** **NOT adopted as a production constant**; to be evaluated physically |
+| Ground-space / screen-space separation | **Recommended** — one ground-unit phase table plus a renderer-side `k`. Proposed, not decided |
 | Repeated raster poses | **Permitted**, reported for artistic review — §6 |
 | Left and right artwork | **Independently authored.** Mirroring excluded — §6a |
 | Candidate B | **Preliminary** preference |

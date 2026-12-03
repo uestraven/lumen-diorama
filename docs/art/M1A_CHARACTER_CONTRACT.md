@@ -27,7 +27,10 @@ implementation is mechanical rather than exploratory.
 | **All nine submitted character designs** | **APPROVED** — owner, 2026-12-03 |
 | The earlier refinement request for Candidate C's Traveler | **Superseded** by the owner's final approval |
 | **Motion Study 04** | **APPROVED** as an anatomical motion reference, 2026-12-03. Right-facing walk; eight frames. Parameters and reconciliation: `M1A_MOTION_STUDY_04.md` |
-| **Candidate B right-facing Traveler pilot** | **DELIVERED**, and passed independent preliminary **raster and reproducibility** validation — owner-reported. **Owner artistic approval PENDING; not approved.** The remaining three columns, the other two characters and candidates A and C are not produced |
+| **Candidate B right-facing Traveler** | **APPROVED** by the owner, 2026-12-03 |
+| **Candidate B Traveler, the other three directions** (toward, left, away) | **DELIVERED** as a complete four-direction package. **Owner artistic approval PENDING** |
+| The nine right-facing frames in that package | **Byte-identical** to the approved pilot — independently reported |
+| CH01 Miller and CH03 Gardener animation; candidates A and C animation | **NOT produced** |
 | Preferred artistic direction | **Candidate B** — the owner's continued preference |
 | All three candidates | **Remain active** |
 | **Final candidate selection** | **NOT MADE.** No resolution strategy is selected |
@@ -209,9 +212,94 @@ cases.
 > mid-stride. A walk cycle that bobs must move the **body** within the frame, not
 > the anchor.
 
-The importer warns when the anchor sits above the lowest non-transparent row of
-frame 0. **It checks frame 0 only** — the other thirty-five are on the art agent,
-and this is the single most valuable thing to self-check before delivery.
+### The lowest-opaque-row rule, reconciled
+
+**The delivered Candidate B Traveler uses `foot_anchor: [16, 46]`, and its lowest
+opaque row varies from 42 to 46 across the 36 frames — only 14 coincide with row
+46.** An older rule in this project said the anchor "should sit on the
+character's lowest drawn row". The two need reconciling, and the resolution is
+that **the older rule was right for a static sprite and wrong for an anatomical
+walk cycle.**
+
+> **A varying lowest opaque row is not a defect. It is what a heel-to-toe walk
+> cycle looks like.** At mid-stance a foot is flat and the figure reaches its
+> lowest row; during swing the rear foot lifts and the lowest row rises. A cycle
+> whose lowest row never varied would be a cycle in which no foot ever left the
+> ground.
+
+**No approved character pixels are to be changed to satisfy the older rule.**
+The rule changes instead.
+
+### The corrected rule
+
+The anchor represents the **ground plane**: where the feet touch when the
+character stands. So:
+
+| Condition | Verdict | Why |
+|---|---|---|
+| Any frame draws **below** the anchor — `lowest_row > anchor_y` | **ERROR** | A foot beneath the ground plane. The character sinks into the scenery |
+| The **idle** frame's lowest row **≠** the anchor row | **WARNING** | A standing character floats or sinks by the difference. Standing is flat-footed, so these should coincide |
+| A **walk** frame's lowest row is **above** the anchor | **CORRECT. No complaint** | A lifted foot. Expected in 22 of 36 frames |
+
+**Against the delivered atlas:** anchor y = 46 and the maximum lowest row is 46,
+so **nothing is drawn below the anchor and the error condition does not fire.**
+The anchor is at the bottom of the figure's range, which is exactly where a
+ground plane belongs. The 14 frames that coincide with row 46 are the
+flat-footed ones; the other 22 have a foot lifted.
+
+**One check cannot be made from here:** whether the **four idle frames** (row 0
+of each direction) have their lowest row at exactly 46. If an idle frame's lowest
+row is 42, a *standing* Traveler floats four pixels. That is the warning
+condition above, it is the only anchor question that matters for this package,
+and it needs the files — which are not in this repository.
+
+### What the current importer actually checks
+
+**Stated plainly, because §5 of the owner's review asks for it:**
+
+| | |
+|---|---|
+| Today | `foot_anchor` must be inside the frame (**error**), and a **frame-0-only warning** if `anchor_y < lowest_row` |
+| Against the delivered atlas | The warning **would not fire** — 46 is not above 46 — so the package passes today's check |
+| **Not implemented** | The all-frames sinking **error**, the idle-frame float **warning**, and the explicit no-complaint case for lifted feet |
+| Consequence | **Today's pass is not evidence.** It is a weaker check that happens not to object |
+
+### The five positions, distinguished
+
+The owner asked for these to be separated, and conflating any two of them
+produces a specific visible defect:
+
+| # | Position | Varies? | Used for | Conflating it would cause |
+|---|---|---|---|---|
+| **1** | **Fixed placement anchor** — `[16, 46]` | **Never** | Mapping the sprite into world space | — |
+| **2** | **Anatomical contact position** — where the planted foot is in *this* pose | **Per frame** | Deriving `walk_phase_px` and **nothing else** | Positioning by it → the character jitters forwards and backwards every frame |
+| **3** | **Raster bounding rectangle** — the tight box of opaque pixels | **Per frame**, 42–46 at the bottom and horizontally as arms and stride swing | **Nothing.** Reporting and duplicate detection only | Using it for the dirty rect → a rect that changes shape per frame, so the previous one must be remembered exactly, for a saving of a few hundred pixels. **Use the full 32 × 48 frame box** |
+| **4** | **Depth-sorting position** | **Never** — it **is** the anchor's y | Ordering characters and scenery front to back | Using the bounding box → depth changes as feet lift, so a character crosses in front of the bridge mid-stride |
+| **5** | **Contact shadow placement** | **Never** — anchored at **1** | Placing the ground shadow | Following the bounding box → the shadow rises and falls with the feet, reading as if glued to the foot rather than lying on the ground |
+
+**Three of the five are the same fixed point**, and that is the design: placement,
+depth sorting and shadow placement all read the anchor. Only the contact position
+and the bounding rectangle vary per frame, and neither is allowed anywhere near
+placement.
+
+### Potential visible floating or sinking — what physical testing must look for
+
+| Symptom | Cause | Magnitude |
+|---|---|---|
+| **A standing character floats** | An idle frame's lowest row above the anchor | Up to **4 displayed px** — 8.3% of the 48-px figure |
+| **A standing character sinks** | An idle frame drawing below the anchor | Would be an **error** at import |
+| **The figure bobs vertically while walking** | Correct, if the body rises and falls. **Wrong** if the whole figure shifts | Judged on the panel |
+| **Feet appear to hover during swing** | **Correct anatomy** — the foot is off the ground | Up to 4 px, expected |
+| **Depth order flips mid-stride** | Depth sorting read something other than the anchor | Obvious and binary |
+| **The shadow detaches from the feet** | Shadow placed by bounding box rather than anchor | Obvious |
+
+> **The hardest of these to judge is the first**, because a four-pixel float on a
+> stationary character is subtle, persistent, and easy to look at for a week
+> without naming. It is worth looking for deliberately, standing the Traveler
+> still next to a known ground feature — the bridge deck or the path edge — rather
+> than hoping to notice it.
+
+`docs/milestones/M1A_TRAVELER_PILOT.md` makes it a named check.
 
 ### Animation timing metadata — **a new manifest field**
 
@@ -737,6 +825,32 @@ is the owner's judgement — as it was for every visual question in M0.
 
 ---
 
+## 10a. The current specification set — supersedes any older copy
+
+**The delivered art package includes an outdated copy of the 20-frame
+contract.** That document is superseded. The authoritative set, as of
+2026-12-03:
+
+| Document | Authority on |
+|---|---|
+| **`docs/art/M1A_CHARACTER_CONTRACT.md`** — this file | Atlas layout, dimensions, **36 frames**, anchors, palettes, transparency, flash and SRAM, the contact shadow, required code changes |
+| **`docs/art/M1A_MOTION_STUDY_04.md`** | Approved gait parameters, the four-way architectural separation, distance phasing, **directional stride and the ground/screen projection**, repeated poses, independent left/right authorship |
+| **`docs/art/M1A_ASSET_SPEC.md`** | Canvases, formats, backgrounds, regions, the manifest schema, budgets |
+| **`docs/art/M1A_ANIMATION_SPEC.md`** | Direction enumeration, water-phase overlays, animation-region metadata |
+| **`docs/milestones/M1A_TRAVELER_PILOT.md`** | What the importer accepts **today**, and the physical pilot plan |
+
+**Anything stating 20 frames, 5 rows, 64 × 120 or 128 × 240 for a character
+atlas is out of date.** The current figures are **36 frames, 9 rows, 64 × 216
+(A and C) and 128 × 432 (B)**.
+
+> **Before the next delivery, take the manifest requirements from
+> `M1A_TRAVELER_PILOT.md` §3 rather than from this document's examples.** That
+> section separates what the importer *accepts today* from what is only
+> specified — and the difference matters, because the phase fields are currently
+> **accepted and silently ignored** rather than rejected.
+
+---
+
 ## 11. Concise handoff — for the art agent
 
 **Deliver per character, per candidate: one PNG and one manifest entry.**
@@ -752,7 +866,9 @@ is the owner's judgement — as it was for every visual question in M0.
                      40 DISPLAYED px of travel per cycle  (Motion Study 04)
   Colours            <= 32 including magenta #FF00FF. The importer will NOT quantise
   Transparency       alpha 0 or #FF00FF. HARD EDGES - no anti-aliasing
-  foot_anchor        authored frame coords, lowest drawn row, IDENTICAL in all 36
+  foot_anchor        authored frame coords, the GROUND PLANE, IDENTICAL in all 36.
+                     No frame may draw BELOW it. Walk frames may draw above it -
+                     that is a lifted foot. The IDLE row should sit exactly on it
   Repeats OK         identical poses within a column are PERMITTED where the
                      resolution cannot carry an intermediate. Say which repeat;
                      the importer reports them for review, not as errors
@@ -836,7 +952,9 @@ resampling caveat. Silence about a warning reads as not having run the tool.
 |---|---|
 | All nine character designs | **APPROVED** by the owner, 2026-12-03 |
 | **Motion Study 04** | **APPROVED as an anatomical motion reference** — `M1A_MOTION_STUDY_04.md` |
-| **Candidate B right-facing Traveler pilot** | **DELIVERED**; passed independent preliminary raster and reproducibility validation (owner-reported). **Artistic approval PENDING — not approved** |
+| **Candidate B right-facing Traveler** | **APPROVED** by the owner, 2026-12-03 |
+| **Candidate B Traveler, toward / left / away** | **DELIVERED** as a complete four-direction atlas; independently reported preliminary validation passed. **Artistic approval PENDING — not approved** |
+| Physical Traveler pilot | **PLANNED** — `docs/milestones/M1A_TRAVELER_PILOT.md`. Implementation waits on approval of the complete directional artwork |
 | The remaining 3 columns, 2 characters and candidates A and C | **NOT produced** |
 | Contact-adjusted translation | The owner's **preference**. **Not an approved runtime implementation** |
 | The 36-frame contract and the four-way separation | **APPROVED** by the owner, 2026-12-03 |

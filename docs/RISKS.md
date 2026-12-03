@@ -1034,3 +1034,113 @@ rather than painting sixteen independent pictures. Lighting, foliage, snow, sky
 and water colour change; **nothing moves.** A deliberate seasonal difference — a
 tree bare instead of in leaf — must not move the trunk or the occlusion
 boundary.
+
+---
+
+## R35 — The importer silently ignores unknown manifest keys
+
+| | |
+|---|---|
+| **Severity** | **Medium, and the most insidious of the current gaps** |
+| **Status** | Open. Found while confirming what the importer actually accepts |
+
+`tools/asset_import.py` has **no unknown-key rejection.** A manifest entry
+carrying `walk_frame_ms`, `walk_cycle_px` and `walk_phase_px` — the fields the
+character contract specifies — validates, builds, and has those values
+**silently dropped.**
+
+**That is worse than an error.** The build succeeds, the firmware links, the
+character animates with uniform phasing, and the manifest asserts a
+contact-adjusted gait that nothing reads. Nothing anywhere says so. The symptom
+would be mild foot slip, investigated as a renderer problem, with the manifest
+sitting there looking correct.
+
+| | |
+|---|---|
+| What makes it likely to bite | The art agent has been **given** these field names by the contract, so a delivery containing them is expected |
+| What makes it hard to find | There is no failure. Only an absence |
+
+**Mitigation, worth doing regardless of whether the phase fields are
+implemented:** reject unknown keys in a manifest entry, naming the offender and
+the accepted set. It is a few lines and it converts a silent drop into a build
+failure. Every other validator in that tool already follows the rule that a
+tool should state what it cannot honour.
+
+Recorded in `docs/milestones/M1A_TRAVELER_PILOT.md` §3, which separates what the
+importer accepts today from what is only specified.
+
+---
+
+## R36 — A fixed anchor against a varying figure can float or sink
+
+| | |
+|---|---|
+| **Severity** | Low to medium — subtle, persistent, and easy to overlook |
+| **Status** | Open. Cannot be settled from this repository; a named physical check |
+
+The approved architecture separates the **fixed sprite-local anchor** from the
+**anatomical ground contact**, which is correct — and it means the figure's lowest
+opaque row legitimately varies while the anchor does not. The delivered Candidate
+B Traveler declares `[16, 46]` with a lowest opaque row varying **42 to 46**;
+only 14 of 36 frames coincide with the anchor row.
+
+**The variation is correct anatomy.** A heel-to-toe cycle lifts a foot, so the
+lowest row rises. **No approved pixels are to be changed to satisfy the older
+"anchor on the lowest drawn row" rule**, which was written for a static sprite.
+
+The risk is narrower than the rule it replaces:
+
+| Case | Consequence |
+|---|---|
+| Any frame draws **below** the anchor | The character **sinks** into the scenery. An import **error** under the corrected rule — and the delivered atlas does not do this |
+| An **idle** frame's lowest row is **above** the anchor | **A standing character floats**, by up to **4 displayed px — 8.3% of the figure's height** |
+| A **walk** frame's lowest row is above the anchor | **Correct.** A lifted foot |
+
+**The idle case is the live risk, and it cannot be checked from here** — the
+files are not in this repository. It is also the hardest symptom to notice: a
+four-pixel float on a *stationary* character is subtle, constant, and easy to
+look at for a week without naming.
+
+**Mitigation:** implement the all-frames anchor validation (sinking = error, idle
+mismatch = warning, lifted feet = no complaint), and make it a named physical
+check — stand the Traveler still beside a known ground feature such as the bridge
+deck or the path edge and look deliberately, rather than hoping to notice.
+`docs/milestones/M1A_TRAVELER_PILOT.md` §4E.
+
+---
+
+## R37 — The axial projection factor is an artistic guess
+
+| | |
+|---|---|
+| **Severity** | Low — it is one constant, and wrong only costs a re-evaluation |
+| **Status** | Open by design. **Explicitly not adopted as a production constant** |
+
+The art agent's directional stride proposal implies an axial projection factor
+of **0.40**: 16 displayed pixels of travel per cycle in depth against 40 across.
+Both tables sum correctly and the cadence works out identical at 100 steps/min,
+so the proposal is internally sound.
+
+**But 0.40 is an artistic approximation, not a measured property of the
+environment.** The background is a painted scene with no defined camera, so there
+is no ground truth to measure against — the "correct" factor is whatever makes a
+character look like it is walking into *that* picture, which is a judgement made
+on the panel.
+
+| | |
+|---|---|
+| If 0.40 is too large | Depth movement looks too fast; characters seem to slide into the distance |
+| If too small | Depth movement crawls; walking away looks like walking on the spot |
+| How it is settled | **Physical evaluation.** There is no calculation available |
+
+**Mitigation, and the reason this is low severity:** keep `k` a **renderer
+constant** rather than baked into supplied art data. Then re-evaluating costs one
+number. If instead the factor lives in two separately delivered screen-space
+phase tables, changing it means re-deriving and re-delivering artwork data.
+`M1A_MOTION_STUDY_04.md` §4b.
+
+**A related bug this risk makes likely**, recorded here because it is the kind of
+thing that gets written once and lived with: the **direction hysteresis test must
+compare ground deltas, not screen deltas.** A ground-space 45° diagonal projects
+to `(1, 0.4)` on screen, so a screen-space dominant-axis test picks horizontal
+every time and **a character walking diagonally away would face sideways.**

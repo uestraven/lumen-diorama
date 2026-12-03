@@ -243,6 +243,10 @@ alternatives rejected. The existing ones:
 | **Distance phasing REDUCES foot skating and bounds slip to one phase interval; it does not eliminate it** | `M1A_MOTION_STUDY_04.md` §4a |
 | **Repeated raster poses are permitted and reported, never treated as defects** | `M1A_MOTION_STUDY_04.md` §6 |
 | **Left- and right-facing character artwork is independently authored; mirroring is excluded** | `M1A_MOTION_STUDY_04.md` §6a |
+| **The anchor is the GROUND PLANE, not the lowest drawn row.** No frame may draw below it; lifted feet above it are correct anatomy | `M1A_CHARACTER_CONTRACT.md` §4, risk R36 |
+| **Placement, depth sorting and shadow placement all read the fixed anchor; the raster bounding box is used for nothing** | `M1A_CHARACTER_CONTRACT.md` §4 |
+| **The simulation moves in GROUND space; the renderer projects to screen. Phase accumulates ground distance** | `M1A_MOTION_STUDY_04.md` §4b |
+| **Direction hysteresis compares GROUND deltas, never screen deltas** | `M1A_MOTION_STUDY_04.md` §4b, risk R37 |
 | **Calm comes from destinations, pauses, activities and resting - not from slow walking** | `M1A_MOTION_STUDY_04.md` §2 |
 | **The world anchor is fixed in every frame; anatomical foot-contact positions move** - contacts feed the phase table and are never used for positioning | `M1A_MOTION_STUDY_04.md` §3 |
 | **One sheet per character, so one palette per character** - two sheets means a shade shift when the character stops | `M1A_CHARACTER_CONTRACT.md` §5 |
@@ -364,6 +368,9 @@ When you make a new one, add a row and write the rationale next to the code.
   renderer.** A 3-direction `mirror_left_from_right` sheet validates, builds and
   renders wrongly. Do not rely on it - and for characters it is excluded anyway,
   since the owner requires independently authored left and right artwork.
+- **The importer does not reject unknown manifest keys**, so a manifest carrying
+  `walk_phase_px` validates, builds, and has the value **silently dropped**.
+  Worse than an error, because there is no failure - only an absence (risk R35).
 - **Cadence is fixed by speed and stride together**, so slowing a character
   without shortening its stride does not make it calm, it makes it unnatural.
   With the approved 40 px stride, `steps/min = 120 x speed / 40`: 33.33 px/s is
