@@ -720,6 +720,12 @@ slow updates occur.
 session, with the full block captured. Until then the 30 FPS figure remains a
 provisional target, which is what it has always been.
 
+**Still open after four physical sessions**, and now broader: no application
+rate has been reported for the ten-character workload *or* for any
+environmental build. Every outstanding measurement is collected in
+`docs/milestones/M1A_OUTSTANDING_VALIDATION.md`, which exists so a future claim
+cannot cite a figure that was never taken.
+
 ---
 
 ## R26 — 116 bytes of free heap are unaccounted for
@@ -1249,6 +1255,20 @@ area for it to be possible, and retrofitting that means re-delivered manifests.
 **This must be measured, not reasoned about.** `docs/art/M1A_ENVIRONMENT_CONTRACT.md`
 §11 makes mean and worst dirty area, regions merged, and worst exposed
 framebuffer write named acceptance measurements.
+
+**PARTLY CLOSED, 2026-12-03.** The eight-element E03 build turned out to hit its
+worst case **regularly rather than rarely** — every approved phase duration
+divides 2,400 ms, so all eight elements redraw together about every 2.4 seconds,
+28,391 px or 12.32% of the panel, measured 27 times in 67.2 s of simulation.
+
+**The owner looked for the resulting artefact specifically and did not see it.**
+So the alignment is real and its consequence is not visible, and **no
+environmental scheduling budget is introduced** — there is now evidence that one
+is unnecessary rather than merely an absence of evidence that one is needed.
+
+**What remains open is the quantitative half**: no measured worst dirty area,
+framebuffer-write duration or skipped-phase count exists for the eight-element
+workload. `docs/milestones/M1A_OUTSTANDING_VALIDATION.md` tracks it.
 
 ---
 

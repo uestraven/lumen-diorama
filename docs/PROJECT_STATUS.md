@@ -1,6 +1,6 @@
 # Project Status
 
-**Updated: 2026-12-03 — M0 CLOSED; M1-A complete water system IMPLEMENTED (8 elements), awaiting physical validation**
+**Updated: 2026-12-03 — M0 CLOSED; M1-A complete water system PHYSICALLY ACCEPTED; E04 chimney smoke at the art-agent handoff**
 
 | | |
 |---|---|
@@ -224,7 +224,15 @@ physical results: `M1A_PHYSICAL_VALIDATION.md`.
 | E02 approved assets | **E02-A tailrace** `[86,269,61,51]`, 8 frames, 120 ms, 960 ms loop, 49,776 B. **E02-B downstream wake** `[104,320,85,16]`, 10 frames, 160 ms, 1,600 ms loop, 27,200 B. Combined animation payload with E01: **289,520 B** |
 | E02 verification, reproduced by the project importer | 72/72 package checksums; background **and the E01 atlas** byte-identical to our committed copies; 8/8 and 10/10 unique frames; **zero stationary-pixel violations across all 34 frames**; three rectangles disjoint (asserted at compile time); max unmerged dirty area **11,113 px = 4.823%** |
 | E02 timing | Three **independent** clocks, combined pattern repeating only at **4,800 ms** = LCM(2400, 960, 1600). Measured: two or more elements change on 14.3% of redraws, all three on 1.5% |
-| **E03 complete water system** | **ALL FIVE E03 ELEMENTS APPROVED, IMPLEMENTED AND PACKAGED.** `lumen-m0.uf2`, 3,394,560 B, SHA-256 `baf6f3dee06dc2e62096b6fda3f4b833eeb0b08397f2ec2d58994e528d479d4d`, from `a3d52ddaca5f`. Tag `v0.2.3-m1a-e03`, pre-release. **Physical validation PENDING** - `docs/milestones/M1A_E03_PHYSICAL_VALIDATION.md` |
+| **E03 complete water system** | **PHYSICALLY ACCEPTED** - owner, 2026-12-03. All ten reported checks passed: currents natural, bridge convincing, pool complements, earlier animations satisfactory, **no 2.4-second stutter**, no scenery flicker, no shimmer or tearing, peaceful, **restoration checksum matches**, 30-minute soak completed. `docs/milestones/M1A_E03_ACCEPTANCE.md` |
+| The 2.4-second prediction | **The alignment is real and its consequence is not visible.** The owner looked for it specifically and did not see it. So **no scheduling budget is introduced** - there is now evidence one is not needed, rather than merely no evidence that one is |
+| **Post-soak telemetry** | **NOT SUPPLIED.** Ten observations and a checksum were given; application rate, skipped phases, worst framebuffer write, DMA errors, stack high-water and heap figures were not. `docs/milestones/M1A_OUTSTANDING_VALIDATION.md` |
+| **E04 chimney smoke** | **TECHNICAL PREPARATION COMPLETE, at the art-agent handoff.** Not implemented. `docs/art/M1A_E04_CONTRACT.md`, `docs/art/M1A_E04_ART_PROMPT.md` |
+| E04 key finding | **The chimney is CAPPED** - vent slots beneath the cap, not an open flue, so smoke must be seen leaving the vents rather than materialising above a solid cap. Cap top at y=48, 48 rows of clear sky above, **no existing smoke**, tree foliage clears x>=280 |
+| E04 recommendation | Opaque RGB565 tiles at `[280,0,64,68]`, 4,352 px, **16-32 frames at 220 ms**. **No alpha blending needed** - the background behind is static, so dissipation is painted. **Zero new renderer features**; adding a ninth element is a manifest entry, an enum value and a table row |
+| E04 resources, calculated | Flash +0.83% (16 fr) to +1.25% (24 fr), total **11.31%**; **zero resident SRAM**; expected dirty +0.29%; worst case 12.32% -> **14.21%**; 9 regions against a limit of 40; **zero overlap cost** |
+| E04 timing finding | 220 ms introduces a factor of 11 no other loop has, stretching the whole scene's combined pattern from **4.8 s to 52.8 s** |
+| ~~E03 packaged artifact~~ | **ALL FIVE E03 ELEMENTS IMPLEMENTED AND PACKAGED.** `lumen-m0.uf2`, 3,394,560 B, SHA-256 `baf6f3dee06dc2e62096b6fda3f4b833eeb0b08397f2ec2d58994e528d479d4d`, from `a3d52ddaca5f`. Tag `v0.2.3-m1a-e03`, pre-release. **Physical validation PENDING** - `docs/milestones/M1A_E03_PHYSICAL_VALIDATION.md` |
 | Eight elements, 74 frames | E01 wheel, E02-A/B tailrace and wake, E03-A1/A2/A3 currents, E03-B bridge, **E03-C pool (PRODUCTION, promoted from experimental)**. Animation payload **565,968 B**; flash **10.07%**; **zero SRAM** for assets; reserve preserved |
 | E03 verification | 189/189 checksums; background and all three earlier atlases **byte-identical**; 40/40 unique new frames; **zero stationary-pixel violations across all 74 frames**; **all 28 rectangle pairs disjoint**, asserted at compile time |
 | **Calm-water checks PASSED** | Executed against E02-A calibration: all five E03 elements calmer on luminance spread, changed fraction and amplitude. Amplitude gradient wheel 41.8 -> tailrace 23.2 -> pool 6.0. No threshold adjusted, no discrepancy |
