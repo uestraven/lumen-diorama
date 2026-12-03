@@ -284,7 +284,8 @@ third_party/ vendored dependencies and licences
 | [`docs/architecture/STORAGE_ARCHITECTURE.md`](docs/architecture/STORAGE_ARCHITECTURE.md) | The hybrid storage tiers, and why a 32 GB microSD card is storage rather than more memory |
 | [`docs/milestones/M1B_STORAGE_FEASIBILITY.md`](docs/milestones/M1B_STORAGE_FEASIBILITY.md) | M1-B Task S: the microSD feasibility test plan, and the gate it turns on |
 | [`docs/milestones/M1A_PHYSICAL_VALIDATION.md`](docs/milestones/M1A_PHYSICAL_VALIDATION.md) | **The owner's physical results**: all three stable, telemetry, what it does and does not establish |
-| [`docs/art/M1A_CHARACTER_CONTRACT.md`](docs/art/M1A_CHARACTER_CONTRACT.md) | **Current task.** The character animation contract: nine approved designs, 20 frames each, sheet dimensions, anchors, palettes, flash and SRAM, the contact shadow, and the three code changes required |
+| [`docs/art/M1A_CHARACTER_CONTRACT.md`](docs/art/M1A_CHARACTER_CONTRACT.md) | **Current task.** The character animation contract: nine approved designs, **36 frames each**, atlas dimensions, anchors, palettes, flash and SRAM, the contact shadow, and the three code changes required |
+| [`docs/art/M1A_MOTION_STUDY_04.md`](docs/art/M1A_MOTION_STUDY_04.md) | The approved anatomical walk reference, and why contact adjustment must adjust animation **phase** rather than world **position** |
 | [`docs/art/M1A_ANIMATION_SPEC.md`](docs/art/M1A_ANIMATION_SPEC.md) | Movement directions, sprite-sheet layout, water-phase format, region metadata |
 | [`docs/milestones/M1A_STATIC_COMPARISON.md`](docs/milestones/M1A_STATIC_COMPARISON.md) | How the owner compared the three backgrounds on the panel. Executed |
 | [`assets/M1A_SUBMISSION.md`](assets/M1A_SUBMISSION.md) | The artwork submission: checksums, the art agent's caveats, what the importer measured, and the conversion cross-check |

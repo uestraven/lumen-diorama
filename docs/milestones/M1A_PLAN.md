@@ -417,12 +417,19 @@ production sheets are commissioned. The headline numbers:
 | | A | B | C |
 |---|---|---|---|
 | Authored frame | 16 × 24 | 32 × 48 | 16 × 24 |
-| **Authored sheet** | **64 × 120** | **128 × 240** | **64 × 120** |
-| Frames per character | **20** — 4 directions × (1 idle + 4 walk) | 20 | 20 |
-| Flash per character | 7,744 B | **30,784 B** | 7,744 B |
+| **Authored atlas** | **64 × 216** | **128 × 432** | **64 × 216** |
+| Frames per character | **36** — 4 directions × (1 idle + 8 walk) | 36 | 36 |
+| Flash per character | 13,888 B | **55,360 B** | 13,888 B |
 | **SRAM** | **0** | **0** | **0** |
 
-All nine sheets add **138,816 B**, taking flash from 6.57% to **7.40%**.
+All nine atlases add **249,408 B**, taking flash from 6.57% to **8.06%**.
+
+**Revised 2026-12-03 for Motion Study 04**, the owner's approved anatomical walk
+reference: eight walk frames rather than four, so nine rows per direction. The
+extra four poses cost **110,592 B — 0.66% of flash.** Approved parameters,
+their consistency check, the four-way distinction between simulation movement,
+animation phase, world anchors and anatomical foot contacts, and the
+distance-phasing evaluation: `docs/art/M1A_MOTION_STUDY_04.md`.
 
 **Three things the evaluation found that were not assumed:**
 

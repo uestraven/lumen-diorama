@@ -11,9 +11,10 @@ production begins:
 | 3 | What is the water-phase manifest format? | `kind: "animation_overlay"`, phases stacked vertically, `origin` + `opaque` | §4 |
 | 4 | What animation-region metadata is required? | A `regions` block: `water`, `smoke`, `walkable`, `occlusion` | §5 |
 
-> **Partly superseded, 2026-12-03.** The owner's character contract fixes the
-> frame count at **5 rows per direction — one idle plus four walk, twenty frames
-> per character** — where this document originally specified four.
+> **Partly superseded, 2026-12-03.** The owner's character contract, revised for
+> the approved **Motion Study 04**, fixes the frame count at **9 rows per
+> direction — one idle plus eight walk, thirty-six frames per character** — where
+> this document originally specified four.
 > **`M1A_CHARACTER_CONTRACT.md` is the authority** on frame count, idle
 > representation, timing metadata, mirroring support and the contact shadow.
 > Everything else here stands, and the sections below have been corrected in
@@ -127,8 +128,8 @@ on a roof. It is **not** appropriate for a walking inhabitant.
 ### Idle, and what happens when a character stops
 
 **Superseded by the owner's contract, 2026-12-03: row 0 is a dedicated idle
-frame and rows 1–4 are the walk cycle — five rows, twenty frames per
-character.** See `M1A_CHARACTER_CONTRACT.md` §3, which is the authority.
+frame and rows 1–8 are the approved Motion Study 04 walk cycle — nine rows,
+thirty-six frames per character.** See `M1A_CHARACTER_CONTRACT.md` §3, which is the authority.
 
 The earlier draft had four rows with row 0 doing double duty as both the idle
 pose and the first frame of the walk. The owner's version is better: sharing row
@@ -167,17 +168,20 @@ different index means the character changes shade when it stops
   |               |   walk 1     |   walk 1     |   walk 1     |   walk 1     |
 height =          +--------------+--------------+--------------+--------------+
 frame_height      |   walk 2     |   walk 2     |   walk 2     |   walk 2     |
-x 5 rows          +--------------+--------------+--------------+--------------+
+x 9 rows          +--------------+--------------+--------------+--------------+
   |               |   walk 3     |   walk 3     |   walk 3     |   walk 3     |
-  |               +--------------+--------------+--------------+--------------+
   |               |   walk 4     |   walk 4     |   walk 4     |   walk 4     |
-  v               +--------------+--------------+--------------+--------------+
+  |               |   walk 5     |   walk 5     |   walk 5     |   walk 5     |
+  |               |   walk 6     |   walk 6     |   walk 6     |   walk 6     |
+  |               |   walk 7     |   walk 7     |   walk 7     |   walk 7     |
+  v               |   walk 8     |   walk 8     |   walk 8     |   walk 8     |
+                  +--------------+--------------+--------------+--------------+
 ```
 
 - **Column index = direction**, in the fixed order of §2.
 - **Row index = animation frame**, 0 first.
 - The sheet is exactly `frame_width × directions` wide and
-  `frame_height × frames` tall — **`frame_width × 4` by `frame_height × 5`**
+  `frame_height × frames` tall — **`frame_width × 4` by `frame_height × 9`**
   under the owner's contract. **No padding, no gutters, no margin.** The
   importer computes both products and rejects any other size.
 
@@ -201,25 +205,26 @@ layout makes both possible by scrolling in a straight line.
 | Animation | Rows | Note |
 |---|---|---|
 | **Idle** | **1** — row 0 | A pose that holds indefinitely |
-| **Walk cycle** | **4** — rows 1–4 | contact / pass / contact / pass, looping row 4 → row 1 |
-| **Total per character** | **5 rows × 4 directions = 20 frames** | The owner's contract |
+| **Walk cycle** | **8** — rows 1–8 | The approved Motion Study 04 heel-to-toe cycle, alternating limbs, looping row 8 → row 1 |
+| **Total per character** | **9 rows × 4 directions = 36 frames** | The owner's contract |
 | Idle *animation* | 2–4, **separate sheet** | Optional, out of scope here; costs a second palette |
 | Work animation (M3) | Not yet specified | Do not produce for M1-A |
 
-**Four walk frames at this size is a 16-bit-era cycle and it is enough.** Eight
-resolves to sub-pixel differences nobody sees. Six is reasonable for one
-character with a distinctive gait — ask first, since it changes the sheet
-height.
+**Eight walk frames is the owner's approved anatomical reference**, superseding
+this document's earlier four. Whether eight *distinguishable* poses survive
+candidate A and C's 16 × 24 is an open question for the art agent —
+`M1A_MOTION_STUDY_04.md` §6 — and the answer is useful input to the candidate
+comparison rather than a reason to change the count.
 
 ### Dimensions per candidate
 
-| | Frame size | Sheet size (4 directions × **5** rows) | `logical_scale` |
+| | Frame size | Atlas size (4 directions × **9** rows) | `logical_scale` |
 |---|---|---|---|
-| **A** — classic 16-bit | 16 × 24 logical | **64 × 120** | `2` |
-| **B** — native | 32 × 48 physical | **128 × 240** | `1` |
-| **C** — mixed | 16 × 24 logical | **64 × 120** | `2` |
+| **A** — classic 16-bit | 16 × 24 logical | **64 × 216** | `2` |
+| **B** — native | 32 × 48 physical | **128 × 432** | `1` |
+| **C** — mixed | 16 × 24 logical | **64 × 216** | `2` |
 
-All three display a **32 × 48** character and a **128 × 240** sheet. They differ
+All three display a **32 × 48** character and a **128 × 432** atlas. They differ
 only in how much resolution is authored into that space.
 
 **Sprites are stored indexed 8bpp in every candidate, including B.** Only
@@ -255,16 +260,18 @@ mid-stride. This is checked for frame 0 only; the rest is on you.
   "file": "villager_miller_walk.png",
   "frame_width": 32,
   "frame_height": 48,
-  "frames": 5,
+  "frames": 9,
   "directions": 4,
   "direction_order": ["down", "left", "right", "up"],
   "foot_anchor": [16, 47],
-  "walk_frame_ms": 140,
+  "walk_frame_ms": 150,
+  "walk_cycle_px": 40,
+  "walk_phase_px": [5, 5, 5, 5, 5, 5, 5, 5],
   "logical_scale": 1
 }
 ```
 
-`walk_frame_ms` is the one field above the importer does **not** accept yet —
+The three `walk_*` fields are the ones the importer does **not** accept yet —
 `M1A_CHARACTER_CONTRACT.md` §7, change 1.
 
 `direction_order` is optional and checked when present. Include it: it costs one

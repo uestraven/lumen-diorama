@@ -175,10 +175,10 @@ in 480×480 *physical* pixels.
   y
 ```
 
-### Sprite sheets — four directions across, five rows down
+### Sprite sheets — four directions across, nine rows down
 
 **Superseded 2026-12-03 by the owner's character contract.** Characters are now
-**four-directional**: twenty frames each.
+**four-directional**: thirty-six frames each.
 **`docs/art/M1A_CHARACTER_CONTRACT.md` is the authority**; this is the summary.
 
 ```
@@ -193,15 +193,17 @@ in 480×480 *physical* pixels.
          +--------------+--------------+--------------+--------------+
  row 3   |   walk 3     |   walk 3     |   walk 3     |   walk 3     |
          +--------------+--------------+--------------+--------------+
- row 4   |   walk 4     |   walk 4     |   walk 4     |   walk 4     |
+  ...    |   walk 4 .. walk 8, one row each                          |
          +--------------+--------------+--------------+--------------+
-         sheet = frame_width x 4  by  frame_height x 5.  No padding, no gaps.
+ row 8   |   walk 8     |   walk 8     |   walk 8     |   walk 8     |
+         +--------------+--------------+--------------+--------------+
+         atlas = frame_width x 4  by  frame_height x 9.  No padding, no gaps.
 ```
 
 | | A and C | B |
 |---|---|---|
 | Frame, authored | 16 × 24 | 32 × 48 |
-| **PNG** | **64 × 120** | **128 × 240** |
+| **PNG** | **64 × 216** | **128 × 432** |
 | `logical_scale` | 2 | 1 |
 | Displayed frame | 32 × 48 | 32 × 48 |
 
@@ -210,8 +212,11 @@ in 480×480 *physical* pixels.
 - **Row 0 is a dedicated idle pose** that must hold indefinitely — feet planted,
   never mid-stride. It is on screen whenever the character is not walking, which
   for a village is most of the time.
-- **Rows 1–4 are the walk cycle**, looping row 4 → row 1.
-- `"frames": 5`, `"directions": 4`. The importer checks both products.
+- **Rows 1–8 are the approved Motion Study 04 walk cycle**, looping row 8 → row 1.
+- `"frames": 9`, `"directions": 4`. The importer checks both products.
+- **Motion Study 04 was authored right-facing**, so column 2 is the reference
+  column. The other three are the same gait from the other three sides, **not**
+  mirror copies — the renderer cannot mirror.
 
 **Single-direction sheets** — the original vertical-column layout — remain valid
 for something that never turns, such as an animated prop. They are **not**
@@ -272,7 +277,7 @@ is stable, and it constrains where animation can live.
 
 | Animates | Requirement on the artwork |
 |---|---|
-| **Three wandering characters** | **20 frames each** — 4 directions × (1 idle + 4 walk). Roughly horizontal walkable ground. `M1A_CHARACTER_CONTRACT.md` |
+| **Three wandering characters** | **36 frames each** — 4 directions × (1 idle + 8 walk). Roughly horizontal walkable ground. `M1A_CHARACTER_CONTRACT.md` |
 | **Water** | The stream, confined to a rectangle you can describe. Deliver 3–4 phase variants of the water area, or an indexed region whose palette can be cycled |
 | **Chimney smoke** | Clear sky above the chimney, in a rectangle roughly 12 × 20 logical pixels. Nothing else in that column |
 
@@ -406,11 +411,13 @@ authoritative schema; this is it:
       "file": "candidate_b/ch01_miller_walk.png",
       "frame_width": 32,
       "frame_height": 48,
-      "frames": 5,
+      "frames": 9,
       "directions": 4,
       "direction_order": ["down", "left", "right", "up"],
       "foot_anchor": [16, 47],
-      "walk_frame_ms": 140,
+      "walk_frame_ms": 150,
+      "walk_cycle_px": 40,
+      "walk_phase_px": [5, 5, 5, 5, 5, 5, 5, 5],
       "logical_scale": 1
     },
     {

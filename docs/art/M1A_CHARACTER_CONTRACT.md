@@ -8,6 +8,13 @@ finished work cannot be invalidated by a format change.
 have to change in the importer and renderer, with signatures, so that
 implementation is mechanical rather than exploratory.
 
+> **Revised 2026-12-03 for Motion Study 04.** The owner's approved anatomical
+> walk reference has **eight** walking frames, not four, so a character is
+> **nine rows × four directions = 36 frames**. Atlases, flash figures and the
+> handoff below are revised accordingly. Approval record, motion parameters, the
+> four-way distinction between movement and animation, and the distance-phasing
+> evaluation: **`M1A_MOTION_STUDY_04.md`**.
+
 ---
 
 ## 1. Owner approvals, recorded
@@ -19,7 +26,10 @@ implementation is mechanical rather than exploratory.
 | **CH03 — Gardener** | Candidates **A, B and C approved** |
 | **All nine submitted character designs** | **APPROVED** — owner, 2026-12-03 |
 | The earlier refinement request for Candidate C's Traveler | **Superseded** by the owner's final approval |
+| **Motion Study 04** | **APPROVED** as an anatomical motion reference, 2026-12-03. Right-facing walk; eight frames. Parameters and reconciliation: `M1A_MOTION_STUDY_04.md` |
+| The finished **Traveler animation** | **NOT produced and NOT approved.** The motion study is a reference, not a delivered asset |
 | Preferred artistic direction | **Candidate B** — the owner's continued preference |
+| All three candidates | **Remain active** |
 | **Final candidate selection** | **NOT MADE.** No resolution strategy is selected |
 
 **Three characters per candidate, three candidates, nine approved designs.**
@@ -40,17 +50,17 @@ implementation is mechanical rather than exploratory.
 | Authored frame | **16 × 24** | **32 × 48** | **16 × 24** |
 | `logical_scale` | **2** | **1** | **2** |
 | Displayed frame | 32 × 48 | 32 × 48 | 32 × 48 |
-| **Authored sheet** | **64 × 120** | **128 × 240** | **64 × 120** |
-| **Displayed sheet** | 128 × 240 | 128 × 240 | 128 × 240 |
+| **Authored atlas** | **64 × 216** | **128 × 432** | **64 × 216** |
+| **Displayed atlas** | 128 × 432 | 128 × 432 | 128 × 432 |
 | Directions | 4 | 4 | 4 |
-| Frames per direction | 5 | 5 | 5 |
-| **Frames per character** | **20** | **20** | **20** |
+| Rows per direction | **9** — 1 idle + 8 walk | 9 | 9 |
+| **Frames per character** | **36** | **36** | **36** |
 | Scaling | exact 2× nearest neighbour | native 1:1 | exact 2× nearest neighbour |
 | Storage format | indexed 8bpp | **indexed 8bpp** | indexed 8bpp |
 | Palette | ≤ 32 incl. key, per character | ≤ 32 incl. key, per character | ≤ 32 incl. key, per character |
-| Flash per character | **7,744 B** | **30,784 B** | **7,744 B** |
+| Flash per character | **13,888 B** | **55,360 B** | **13,888 B** |
 
-**Every candidate displays a 32 × 48 character and a 128 × 240 sheet.** They
+**Every candidate displays a 32 × 48 character and a 128 × 432 atlas.** They
 differ only in how much resolution is authored into that space. That is the
 whole point of the comparison and it is why one renderer path serves all three.
 
@@ -70,34 +80,38 @@ use for 65,536 colours. Confirmed in `M1A_ANIMATION_SPEC.md` §3.
             +----------------+----------------+----------------+----------------+
    row 0    |    toward      |     left       |     right      |     away       |
    IDLE     |     IDLE       |     IDLE       |     IDLE       |     IDLE       |
-            +----------------+----------------+----------------+----------------+
+            +================+================+================+================+
    row 1    |   walk  1      |   walk  1      |   walk  1      |   walk  1      |
-            +----------------+----------------+----------------+----------------+
    row 2    |   walk  2      |   walk  2      |   walk  2      |   walk  2      |
-            +----------------+----------------+----------------+----------------+
    row 3    |   walk  3      |   walk  3      |   walk  3      |   walk  3      |
-            +----------------+----------------+----------------+----------------+
    row 4    |   walk  4      |   walk  4      |   walk  4      |   walk  4      |
+   row 5    |   walk  5      |   walk  5      |   walk  5      |   walk  5      |
+   row 6    |   walk  6      |   walk  6      |   walk  6      |   walk  6      |
+   row 7    |   walk  7      |   walk  7      |   walk  7      |   walk  7      |
+   row 8    |   walk  8      |   walk  8      |   walk  8      |   walk  8      |
             +----------------+----------------+----------------+----------------+
 
             column 0          column 1         column 2         column 3
             down               left             right            up
 ```
 
-- **Column = direction.** **Row = frame.** Row 0 is the idle frame; rows 1–4 are
-  the walk cycle.
-- Sheet is exactly `frame_width × 4` wide and `frame_height × 5` tall.
+- **Column = direction.** **Row = frame.** Row 0 is the idle frame; rows 1–8 are
+  the approved eight-frame walk cycle.
+- Atlas is exactly `frame_width × 4` wide and `frame_height × 9` tall.
   **No padding, no gutters, no margin.**
-- `4 × 5 = 20` frames per character.
+- `4 × 9 = 36` frames per character.
+- **Motion Study 04 was authored right-facing.** Column 2 is therefore the
+  reference column; the other three are the same gait seen from the other three
+  sides, and **not** mirror copies of it (§6).
 
 ### Exact dimensions
 
 | | A and C | B |
 |---|---|---|
 | Frame | 16 × 24 | 32 × 48 |
-| Sheet width | 16 × 4 = **64** | 32 × 4 = **128** |
-| Sheet height | 24 × 5 = **120** | 48 × 5 = **240** |
-| **PNG** | **64 × 120** | **128 × 240** |
+| Atlas width | 16 × 4 = **64** | 32 × 4 = **128** |
+| Atlas height | 24 × 9 = **216** | 48 × 9 = **432** |
+| **PNG** | **64 × 216** | **128 × 432** |
 
 A PNG of any other size is **rejected** by the importer, which computes both
 products and compares.
@@ -126,10 +140,12 @@ build failure. **Include it.**
 | Row | Content | Shown when |
 |---|---|---|
 | **0** | **Idle** | The character is stationary |
-| 1 | Walk — contact | |
-| 2 | Walk — pass | |
-| 3 | Walk — contact (opposite) | |
-| 4 | Walk — pass (opposite) | |
+| 1–8 | **The approved eight-frame heel-to-toe cycle**, alternating limbs | The character is moving |
+
+Motion Study 04 fixes what those eight poses are; this contract fixes only where
+they sit in the atlas. The approved cadence is **150 ms per pose, 1,200 ms per
+cycle, 100 steps per minute, 40 displayed pixels of travel per cycle** —
+recorded, with its consistency checked, in `M1A_MOTION_STUDY_04.md` §1.
 
 **The idle frame is a dedicated row, not the first frame of the walk.** This is a
 change from the earlier draft contract, which had four frames with row 0 doing
@@ -140,7 +156,7 @@ cycle to begin from a standing pose it would not otherwise choose.
 | Rule | |
 |---|---|
 | Row 0 must be a pose that **holds indefinitely** | Feet together or planted. It is on screen whenever the character is not walking, which for a village is most of the time |
-| Rows 1–4 must **loop seamlessly** | Row 4 → row 1 with no jump |
+| Rows 1–8 must **loop seamlessly** | Row 8 → row 1 with no jump |
 | Row 0 need not be in the walk cycle at all | It is not part of the loop |
 
 **A separate idle *animation* — breathing, a glance — is out of scope here.** If
@@ -148,6 +164,13 @@ it is wanted later it is a second sprite sheet with its own name and palette, no
 extra rows in this one, because idle and walk advance on different clocks and the
 renderer cannot distinguish them inside one sheet. §5 explains why that also
 costs a second palette.
+
+**Row 0 is also what a stopped character shows under distance-phased
+animation.** When a character stops, accumulated distance stops advancing and
+the walk phase freezes — so the renderer must switch to row 0 rather than hold
+the frozen walk pose. That is a renderer rule, not a property of the phase
+table, and it is recorded in `M1A_MOTION_STUDY_04.md` §4 among the degenerate
+cases.
 
 ---
 
@@ -180,14 +203,14 @@ costs a second palette.
 | Candidate A and C | anchor in 16 × 24 space, e.g. `[8, 23]` |
 | Candidate B | anchor in 32 × 48 space, e.g. `[16, 47]` |
 
-> **The anchor must be identical in all twenty frames.** It is where the
+> **The anchor must be identical in all thirty-six frames.** It is where the
 > character *stands*, and depth sorting uses its y. If it moves between frames,
 > the character's depth changes as it walks and it will pass through scenery
 > mid-stride. A walk cycle that bobs must move the **body** within the frame, not
 > the anchor.
 
 The importer warns when the anchor sits above the lowest non-transparent row of
-frame 0. **It checks frame 0 only** — the other nineteen are on the art agent,
+frame 0. **It checks frame 0 only** — the other thirty-five are on the art agent,
 and this is the single most valuable thing to self-check before delivery.
 
 ### Animation timing metadata — **a new manifest field**
@@ -203,11 +226,28 @@ numbers with two separate owners:
 | **Movement speed** — pixels per second | The **simulation** | Code, M1-C. Not an asset property |
 | **Animation cadence** — ms per walk frame | The **artwork** | A manifest field, advisory |
 
-Proposed field, with the diagnostic sprites' existing 140 ms as the default:
+Proposed fields, carrying Motion Study 04's approved values:
 
 ```json
-"walk_frame_ms": 140
+"walk_frame_ms": 150,
+"walk_cycle_px": 40,
+"walk_phase_px": [5, 5, 5, 5, 5, 5, 5, 5]
 ```
+
+| Field | Meaning |
+|---|---|
+| `walk_frame_ms` | **150** — the approved baseline pose duration. **Advisory**: the fallback when distance phasing is unavailable, and the cadence for an animated-but-stationary character |
+| `walk_cycle_px` | **40** — approved travel per complete cycle, in **displayed** pixels |
+| `walk_phase_px` | Eight per-frame distances. Must be **positive** and **sum to `walk_cycle_px`**, or phase and distance drift apart and the feet slide slowly |
+
+`walk_phase_px` and `walk_cycle_px` are in **displayed** pixels — the one
+deliberate exception to the authored-coordinates convention used by
+`foot_anchor`. The reason: the gait is the same gait in all three candidates, so
+40 displayed pixels per cycle is the approved figure for A, B and C alike, and a
+displayed-pixel table lets the approved numbers be copied once rather than
+converted by hand to 20 authored pixels for A and C and 40 for B. **Flagged
+rather than left implicit**, because an unflagged inconsistency in a coordinate
+convention is how off-by-two bugs are born.
 
 The idle frame needs no timing — it is one frame.
 
@@ -220,9 +260,28 @@ construction at any speed.
 
 **Recommendation: distance-phased, with `walk_frame_ms` retained as the
 cadence hint for an idle-but-animated character and as the fallback.** This is
-an **M1-C renderer decision, not an art decision**, and it is recorded here so
-the art agent authors a cycle whose contact frames (rows 1 and 3) are the ones
-where a foot is planted — which is what makes distance phasing possible at all.
+an **M1-C renderer decision, not an art decision**.
+
+The owner's approved **contact-adjusted** translation makes this more than a
+preference, and `M1A_MOTION_STUDY_04.md` §4 works it through. The short version:
+
+> Contact adjustment must adjust **phase**, never **position**. Advancing world
+> position by each pose's own contact distance gives perfect feet and a
+> character that **surges and hesitates eight times per cycle**. Advancing
+> position smoothly and selecting the pose whose contact distance matches the
+> distance already travelled gives perfect feet **and** smooth world velocity.
+> The nonuniformity lives entirely in a table that selects poses; position never
+> reads it.
+
+A further payoff, and the reason the owner's separation of study parameters from
+runtime settings costs nothing: **distance phasing makes the runtime speed
+independent of the gait.** At 33.33 px/s the cycle takes 1.2 s; at 10 px/s it
+takes 4 s; the feet do not slide at either. So a calmer village needs no
+re-authoring, and M3's ten inhabitants can share one cycle at ten different
+speeds.
+
+**What the art agent needs to supply for this to be possible at all:** which of
+rows 1–8 have a foot genuinely **planted**, and ideally where. See §11.
 
 ### Direction selection, including diagonals
 
@@ -256,7 +315,7 @@ segments for exactly this reason.
 
 | Scheme | Palettes | Flash | Verdict |
 |---|---|---|---|
-| **All 20 frames in one sheet** | **1 per character**, 32 × 2 = **64 B** | minimal | **Required** |
+| **All 36 frames in one atlas** | **1 per character**, 32 × 2 = **64 B** | minimal | **Required** |
 | Walk and idle as separate sheets | 2 per character, 128 B | +64 B, and the two can **drift apart** | Avoid |
 | One palette shared by all characters | 1 total | saves 128 B | **Rejected** — 32 colours across three characters means they cannot have distinct clothing |
 
@@ -295,24 +354,26 @@ anti-aliasing.
 
 | | Per character | 3 characters | Ten characters (M3) |
 |---|---|---|---|
-| **A** 64 × 120 indexed + palette | **7,744 B** | 23,232 B | 77,440 B |
-| **B** 128 × 240 indexed + palette | **30,784 B** | **92,352 B** | 307,840 B |
-| **C** 64 × 120 indexed + palette | **7,744 B** | 23,232 B | 77,440 B |
-| **All three candidates, 3 characters each** | | **138,816 B** | |
+| **A** 64 × 216 indexed + palette | **13,888 B** | 41,664 B | 138,880 B |
+| **B** 128 × 432 indexed + palette | **55,360 B** | **166,080 B** | 553,600 B |
+| **C** 64 × 216 indexed + palette | **13,888 B** | 41,664 B | 138,880 B |
+| **All three candidates, 3 characters each** | | **249,408 B** | |
 
 | Flash budget | Bytes | Share of 16 MB |
 |---|---|---|
 | Current firmware, incl. three backgrounds | 1,102,396 | 6.57% |
-| **+ all nine character sheets** | **1,241,212** | **7.40%** |
+| **+ all nine 36-frame atlases** | **1,351,804** | **8.06%** |
 
-**Flash is not a constraint and will not become one.** Ten characters at B's
-resolution is 307,840 B — under 2% of flash. Do not compromise the art for it.
+**Flash is not a constraint and will not become one.** Going from four walk
+frames to the approved eight added **110,592 B — 0.66% of flash.** Ten
+characters at B's resolution is 553,600 B, **3.30%**. Do not compromise the art
+for it.
 
 ### SRAM — **zero**
 
 | | Bytes |
 |---|---|
-| Character sheets in SRAM | **0** |
+| Character atlases in SRAM | **0** |
 
 Frames are read **from flash in place**, one region at a time, into the
 11,520-byte staging band that already exists. No sprite cache, no decompression
@@ -381,11 +442,20 @@ shoulder is a better character than a symmetrical one.
 | `logical_scale` 1 or 2 | **Supported** |
 | Flash linkage, blob packing, header generation | **Supported** |
 
-### Change 1 — animation timing metadata (importer)
+### Change 1 — animation timing and phase metadata (importer)
 
-Add an optional `walk_frame_ms` to sprite-sheet entries, emit it in the
-generated `Entry`, and validate it is positive and sane (say 40–1000 ms).
-Perhaps 20 lines, including a self-check.
+Add to sprite-sheet entries, emit in the generated `Entry`, and validate:
+
+| Field | Validation |
+|---|---|
+| `walk_frame_ms` | positive, sane (say 40–1000 ms) |
+| `walk_cycle_px` | positive |
+| `walk_phase_px` | a list of exactly `frames - 1` positive values **summing to `walk_cycle_px`** |
+
+The sum check is the one that earns its keep: a table that does not sum to the
+cycle distance makes phase and distance drift apart over time, and the symptom is
+feet that slide **slowly** — the kind of defect that is invisible for the first
+few seconds of looking. Perhaps 40 lines, including self-checks.
 
 ### Change 2 — a transparent index on `AssetImage` (engine)
 
@@ -507,7 +577,7 @@ Two options, and the first is strongly preferred:
 
 | Option | Dirty-rect impact | Verdict |
 |---|---|---|
-| **Shadow inside the authored frame** — the art agent draws it into rows 1–4 and row 0, within the 16 × 24 or 32 × 48 box | **None.** It is part of the sprite | **Simplest** — but it must be *key-colour* shaped, and an authored shadow cannot darken varying terrain |
+| **Shadow inside the authored frame** — the art agent draws it into all nine rows, within the 16 × 24 or 32 × 48 box | **None.** It is part of the sprite | **Simplest** — but it must be *key-colour* shaped, and an authored shadow cannot darken varying terrain |
 | **Shadow drawn by the renderer** beneath the anchor, as a small mask | The mover rect **must grow** to cover it | **Recommended for quality**, and the growth is the whole implementation risk |
 
 Concrete numbers for the second option, a 24 × 6 physical ellipse under the feet:
@@ -516,9 +586,15 @@ Concrete numbers for the second option, a 24 × 6 physical ellipse under the fee
 |---|---|
 | Character rect today | 32 × 48 physical |
 | With the shadow | 32 × **52** |
-| Ten characters, old ∪ new rects | 16,640 px = **7.2% of the panel** |
-| Dirty rectangles | **unchanged at 22** for ten characters, water and smoke — still inside `kMaxDirtyRegions = 24` |
+| Movement per update at 30 FPS, at the approved 33.33 px/s | **1.11 px**, so old ∪ new is 34 × 52 |
+| Ten characters, old ∪ new rects | 17,680 px = **7.7% of the panel** |
+| Dirty **rectangle count** | **unchanged at 22** for ten characters, water and smoke — old and new overlap heavily at 1.11 px and merge. Still inside `kMaxDirtyRegions = 24` |
 | Darkening cost, ten characters | 24 × 6 × 10 px at ~5 cycles ≈ **48 µs** |
+
+**Checked against the approved speed rather than assumed.** 33.33 displayed px/s
+is three to six times the M0 diagnostic movers' 5–10 px/s, so it was worth
+recomputing; the effect is 7.2% → 7.7% of the panel and **no change to the
+rectangle count, the staging band or the frame budget.**
 
 48 µs against a mean update of 21,389 µs is **0.2%**. The cost is irrelevant; the
 correctness of the rectangle is everything.
@@ -547,7 +623,7 @@ pixel grid that the art is authored on.
 
 ## 9. Artistic consistency requirements
 
-Across all twenty frames of a character, these must **not** change:
+Across all thirty-six frames of a character, these must **not** change:
 
 | | Why it is an engineering requirement, not a style note |
 |---|---|
@@ -581,8 +657,8 @@ tools/asset_import.py validate assets/manifest_candidate_b.json
 
 | Check | Error or warning |
 |---|---|
-| Sheet is exactly `fw × 4` by `fh × 5` | **Error**, naming the expected product |
-| `directions == 4`, `direction_order` matches the fixed order | **Error** |
+| Atlas is exactly `fw × 4` by `fh × 9` | **Error**, naming the expected product |
+| `directions == 4`, `frames == 9`, `direction_order` matches the fixed order | **Error** |
 | `foot_anchor` inside the frame | **Error** |
 | Anchor on the lowest drawn row of frame 0 | **Warning**, with the row number |
 | ≤ 32 colours including the key | **Error**, naming the first excess colour and its coordinate |
@@ -594,7 +670,7 @@ tools/asset_import.py validate assets/manifest_candidate_b.json
 
 | | |
 |---|---|
-| Frame addressing | Every one of the 20 `(direction, frame)` pairs resolves to the right source rectangle, on a **non-square, asymmetric** fixture |
+| Frame addressing | Every one of the 36 `(direction, frame)` pairs resolves to the right source rectangle, on a **non-square, asymmetric** fixture |
 | Scale paths | 1× and 2× both correct, including at odd destination offsets |
 | Clipping | All four edges, and fully-clipped |
 | Mirror path | Source-x reversal correct, if implemented |
@@ -612,6 +688,8 @@ tools/asset_import.py validate assets/manifest_candidate_b.json
 | | |
 |---|---|
 | Each character walks in all four directions, identifiably | |
+| The eight-frame cycle reads as a walk, not a shuffle | The approved anatomy, on glass |
+| No foot sliding at the runtime speed, whatever it is | What distance phasing exists to prevent |
 | Idle pose holds without twitching | |
 | No residue, trail or flicker behind a moving character | |
 | No shade shift between idle and walking | palette identity |
@@ -630,15 +708,18 @@ is the owner's judgement — as it was for every visual question in M0.
 
 ```
                      Candidate A        Candidate B        Candidate C
-  PNG size           64 x 120           128 x 240          64 x 120
+  PNG size           64 x 216           128 x 432          64 x 216
   Frame              16 x 24            32 x 48            16 x 24
-  Layout             4 columns (toward, left, right, away) x 5 rows
+  Layout             4 columns (toward, left, right, away) x 9 rows
   Row 0              IDLE - a pose that holds. NOT a stride
-  Rows 1-4           walk cycle, loops row 4 -> row 1
+  Rows 1-8           the APPROVED 8-frame heel-to-toe cycle, loops row 8 -> row 1
+  Gait               150 ms/pose, 1200 ms/cycle, 100 steps/min,
+                     40 DISPLAYED px of travel per cycle  (Motion Study 04)
   Colours            <= 32 including magenta #FF00FF. The importer will NOT quantise
   Transparency       alpha 0 or #FF00FF. HARD EDGES - no anti-aliasing
-  foot_anchor        authored frame coords, lowest drawn row, IDENTICAL in all 20
-  Do not             apply the 2x scale, pad the sheet, flatten your layers
+  foot_anchor        authored frame coords, lowest drawn row, IDENTICAL in all 36
+  Do not             apply the 2x scale, pad the atlas, flatten your layers,
+                     mirror column 2 to make column 1
 ```
 
 ```json
@@ -648,18 +729,26 @@ is the owner's judgement — as it was for every visual question in M0.
   "file": "ch01_miller_walk.png",
   "frame_width": 32,
   "frame_height": 48,
-  "frames": 5,
+  "frames": 9,
   "directions": 4,
   "direction_order": ["down", "left", "right", "up"],
   "foot_anchor": [16, 47],
-  "walk_frame_ms": 140,
+  "walk_frame_ms": 150,
+  "walk_cycle_px": 40,
+  "walk_phase_px": [5, 5, 5, 5, 5, 5, 5, 5],
   "logical_scale": 1
 }
 ```
 
 *(Candidate A and C: `frame_width` 16, `frame_height` 24, `foot_anchor` `[8, 23]`,
-`logical_scale` 2. `walk_frame_ms` is the one field the importer does not accept
-yet — §7, change 1.)*
+`logical_scale` 2. `walk_cycle_px` and `walk_phase_px` stay at 40 and eight 5s
+for all three candidates — they are in **displayed** pixels, §4. The three
+`walk_*` fields are the ones the importer does not accept yet — §7, change 1.)*
+
+**The eight uniform 5s are a deliberate placeholder.** They mean "uniform
+distance phasing", which is a complete and correct fallback. Replace them with
+the gait's real contact distances only if you can supply them — and they must
+still sum to 40.
 
 ### Run this before delivering
 
@@ -684,6 +773,10 @@ resampling caveat. Silence about a warning reads as not having run the tool.
    re-deriving geometry, and a flattened file throws that away.
 6. **Don't apply the 2× scale.** Author at 16 × 24 for A and C; the renderer
    scales.
+7. **Don't build column 1 by mirroring column 2.** Motion Study 04 was authored
+   right-facing, so column 2 is the reference — but the renderer cannot mirror
+   (§6), and a left column that is a flipped right column moves every accessory
+   to the wrong side. Author all four.
 
 ### Open questions for the art agent
 
@@ -691,9 +784,10 @@ resampling caveat. Silence about a warning reads as not having run the tool.
 |---|---|
 | 1 | Does any of the nine designs exceed **32 colours**? If so, which, and by how many — so the limit can be raised deliberately rather than the art reduced |
 | 2 | Is any character asymmetric in a way that matters (satchel, tool, parting)? Informational — four authored directions make it free |
-| 3 | Is a **4-frame** walk right for all three, or does one want 6 for a distinctive gait? |
+| 3 | **Can eight anatomically distinct poses survive 16 × 24?** At A and C's resolution a figure's legs occupy roughly 8 rows, so gross limb position is fine but **heel-to-toe articulation is one or two pixels**. If several of the eight are pixel-identical at that scale, say so — duplicate frames waste only flash, which is irrelevant, but it is **useful input to the candidate comparison**, since it is exactly what A's resolution trades away. `M1A_MOTION_STUDY_04.md` §6 |
 | 4 | Should the **contact shadow** be authored into the frames, or rendered? §8 recommends rendered |
-| 5 | Which contact frames (rows 1 and 3) have a foot **planted**? Needed for distance-phased animation |
+| 5 | **Which of rows 1–8 have a foot genuinely planted, and where?** This is what makes distance phasing possible, and it is the only input `walk_phase_px` needs. Uniform 5s are a valid answer if the contact data is not available |
+| 6 | Does the eight-frame cycle read at **both** the approved 33.33 px/s and a calmer runtime speed? Distance phasing keeps the feet correct at any speed, but a cycle can still *read* better at one pace than another |
 
 ---
 
@@ -702,6 +796,11 @@ resampling caveat. Silence about a warning reads as not having run the tool.
 | | |
 |---|---|
 | All nine character designs | **APPROVED** by the owner, 2026-12-03 |
+| **Motion Study 04** | **APPROVED as an anatomical motion reference** — `M1A_MOTION_STUDY_04.md` |
+| The finished Traveler animation | **NOT produced, NOT approved** |
+| Contact-adjusted translation | The owner's **preference**. **Not an approved runtime implementation** |
+| Distance phasing with nonuniform distances | **Evaluated and recommended.** Not implemented; an M1-C decision |
+| All three candidates | **Remain active** |
 | Candidate C Traveler refinement request | **SUPERSEDED** by that approval |
 | Preferred artistic direction | **Candidate B**, the owner's continued preference |
 | **Final candidate selection** | **NOT MADE** |

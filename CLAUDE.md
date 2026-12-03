@@ -238,7 +238,9 @@ alternatives rejected. The existing ones:
 | **No permanent asset architecture until the candidate comparison justifies one** | `docs/milestones/M1A_PLAN.md` §4 |
 | **One `draw_asset_region()` for all candidate formats, not three band-fill functions** | `engine/include/lumen/asset_image.h` |
 | **Four character movement directions, directions-across/frames-down sheets; eight rejected** | `docs/art/M1A_ANIMATION_SPEC.md` §2-3 |
-| **20 frames per character: 4 directions x (1 dedicated idle row + 4 walk rows)** | `docs/art/M1A_CHARACTER_CONTRACT.md` §3 |
+| **36 frames per character: 4 directions x (1 dedicated idle row + 8 walk rows)** | `docs/art/M1A_CHARACTER_CONTRACT.md` §3, `M1A_MOTION_STUDY_04.md` |
+| **Contact-adjusted gait adjusts animation PHASE, never world POSITION** - nonuniform position steps would make characters surge and hesitate eight times a cycle | `M1A_MOTION_STUDY_04.md` §4 |
+| **The world anchor is fixed in every frame; anatomical foot-contact positions move** - contacts feed the phase table and are never used for positioning | `M1A_MOTION_STUDY_04.md` §3 |
 | **One sheet per character, so one palette per character** - two sheets means a shade shift when the character stops | `M1A_CHARACTER_CONTRACT.md` §5 |
 | **Contact shadows darken the ground with `(c >> 1) & 0x7BEF`** - no blending, no alpha, no second source; footprint must stay inside the mover's dirty rect | `M1A_CHARACTER_CONTRACT.md` §8 |
 | **One `draw_asset_frame()` for all three candidates, in the engine** - not three per-candidate blitters | `M1A_CHARACTER_CONTRACT.md` §7 |

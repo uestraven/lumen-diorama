@@ -200,7 +200,9 @@ physical results: `M1A_PHYSICAL_VALIDATION.md`.
 | Validated build archived | `releases/v0.2.0-m1a-static/`, `3c2056e5…1f93bfae`, 2,221,568 B |
 
 | Character designs | **ALL NINE APPROVED** - owner, 2026-12-03. CH01 Miller, CH02 Traveler, CH03 Gardener x A, B, C. The Candidate C Traveler refinement request is **superseded** |
-| Character animation contract | **COMPLETE** - `docs/art/M1A_CHARACTER_CONTRACT.md`. 20 frames each, 4 directions x (1 idle + 4 walk); 138,816 B of flash for all nine, **zero SRAM** |
+| Character animation contract | **COMPLETE** - `docs/art/M1A_CHARACTER_CONTRACT.md`. **36 frames each**, 4 directions x (1 idle + 8 walk); atlases 64x216 (A, C) and 128x432 (B); 249,408 B of flash for all nine, **zero SRAM** |
+| **Motion Study 04** | **APPROVED as an anatomical motion reference** - owner, 2026-12-03. 8 frames, 150 ms/pose, 1200 ms/cycle, 100 steps/min, 40 displayed px/cycle, 33.33 px/s. All six derivable parameters checked mutually consistent. `docs/art/M1A_MOTION_STUDY_04.md` |
+| The finished Traveler animation | **NOT produced, NOT approved.** The motion study is a reference, not a delivered asset |
 
 | Still blocked | |
 |---|---|
