@@ -1,6 +1,6 @@
 # Project Status
 
-**Updated: 2026-12-03 — M0 CLOSED; M1-A static physical validation COMPLETE**
+**Updated: 2026-12-03 — M0 CLOSED; M1-A at the ENVIRONMENTAL ANIMATION handoff**
 
 | | |
 |---|---|
@@ -8,7 +8,8 @@
 | **Gate A** | **PASS** |
 | **Gate B** | **PASSED 2026-12-03** |
 | **M0** | **COMPLETE** — closed on the owner's explicit authorization |
-| **M1** | **M1-A IN PROGRESS — at the character-art handoff.** Static physical validation **COMPLETE**; artistic selection **PENDING** |
+| **M1** | **M1-A IN PROGRESS — at the environmental animation handoff.** Static physical validation **COMPLETE**; artistic selection **PENDING** |
+| **Reprioritised** | **Environmental animation ahead of further character animation production** (owner, 2026-12-03). LUMEN is primarily a living diorama; the environment must feel alive independently of its inhabitants. **A change of order, not of scope** — no Traveler work is discarded |
 | **M7** | Battery-operation evaluation and the production configuration mechanism |
 | **Storage** | **32 GB microSD installed** 2026-12-03. Hybrid architecture recorded; feasibility testing is **M1-B Task S** |
 | **Blocking** | **The owner's final artistic selection**, then animation assets from the art agent. `docs/art/M1A_ANIMATION_SPEC.md` |
@@ -215,7 +216,11 @@ physical results: `M1A_PHYSICAL_VALIDATION.md`.
 | Still blocked | |
 |---|---|
 | **Artistic selection** | **The owner's.** Preliminary preference is Candidate B; the final selection is **pending** |
-| Production sprite sheets | Not commissioned. The contract is agreed; the art is not drawn |
+| Production sprite sheets | Not commissioned. The contract is agreed; the art is not drawn. **Paused**, not cancelled |
+| **Environmental animation** | **Contract COMPLETE** — `docs/art/M1A_ENVIRONMENT_CONTRACT.md`. E01 waterwheel, E02 waterfall, E03 river, E04 smoke, E05 vegetation. Ambient wildlife deferred. **Artwork production is the next step** |
+| Environment budget | **202,768 B flash (1.21%)**, total 8.11% with the Traveler. **Zero SRAM** for assets, **+256 B** for a larger dirty list |
+| Three conflicts found before production | **56.5% of the declared water rectangles is stationary scenery** (measured on the approved background) → masked overlays; **the waterwheel has no background behind it** → opaque complete tiles; **dirty-region capacity 27 against 24** → raise to 40. Risks R38–R40 |
+| Environmental comparison procedure | **Written** — `docs/milestones/M1A_ENVIRONMENT_COMPARISON.md` |
 | Three specified code changes | `draw_asset_frame()`, a transparent index on `AssetImage`, and a timing field in the importer. **Identified and specified, not written** |
 | Final animated comparison | **Not done** - no animation assets exist |
 | Characters, water phases, occlusion masks | **Not supplied.** Not fabricated |

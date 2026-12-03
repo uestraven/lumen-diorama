@@ -286,6 +286,8 @@ third_party/ vendored dependencies and licences
 | [`docs/milestones/M1A_PHYSICAL_VALIDATION.md`](docs/milestones/M1A_PHYSICAL_VALIDATION.md) | **The owner's physical results**: all three stable, telemetry, what it does and does not establish |
 | [`docs/art/M1A_CHARACTER_CONTRACT.md`](docs/art/M1A_CHARACTER_CONTRACT.md) | **Current task.** The character animation contract: nine approved designs, **36 frames each**, atlas dimensions, anchors, palettes, flash and SRAM, the contact shadow, and the three code changes required |
 | [`docs/art/M1A_MOTION_STUDY_04.md`](docs/art/M1A_MOTION_STUDY_04.md) | The approved anatomical walk reference, why contact adjustment must adjust animation **phase** rather than world **position**, and the ground-space/screen-space projection |
+| [`docs/art/M1A_ENVIRONMENT_CONTRACT.md`](docs/art/M1A_ENVIRONMENT_CONTRACT.md) | **Current task.** Environmental animation: the five elements, why water needs masks rather than rectangles, the waterwheel's missing background, capacity and budgets |
+| [`docs/milestones/M1A_ENVIRONMENT_COMPARISON.md`](docs/milestones/M1A_ENVIRONMENT_COMPARISON.md) | How the owner judges whether the environment feels alive with nobody in it |
 | [`docs/milestones/M1A_TRAVELER_PILOT.md`](docs/milestones/M1A_TRAVELER_PILOT.md) | The planned physical Traveler pilot, and what the asset importer accepts **today** against what is only specified |
 | [`docs/art/M1A_ANIMATION_SPEC.md`](docs/art/M1A_ANIMATION_SPEC.md) | Movement directions, sprite-sheet layout, water-phase format, region metadata |
 | [`docs/milestones/M1A_STATIC_COMPARISON.md`](docs/milestones/M1A_STATIC_COMPARISON.md) | How the owner compared the three backgrounds on the panel. Executed |

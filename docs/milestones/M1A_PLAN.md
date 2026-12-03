@@ -33,7 +33,56 @@ chooses.
 | Artistic selection | **PENDING — the owner's.** Preliminary preference: **Candidate B** |
 | Final animated comparison | **NOT DONE** — no animation assets exist |
 
-**M1-A is at the character-art handoff.**
+**M1-A is at the environmental animation handoff.**
+
+### Development sequence, revised 2026-12-03
+
+**Environmental animation is reprioritised ahead of further character animation
+production**, by owner decision: *LUMEN is primarily a living diorama; the
+environment must feel alive independently of its inhabitants.*
+
+| # | Step | State |
+|---|---|---|
+| 1 | Three backgrounds integrated, physically validated | **DONE** |
+| 2 | Character animation contract, 36 frames | **DONE, approved** |
+| 3 | Motion Study 04 and the four-way separation | **DONE, approved** |
+| 4 | Candidate B right-facing Traveler | **APPROVED** |
+| 5 | Candidate B Traveler toward / left / away | **DELIVERED, approval pending** |
+| **6** | **Environmental animation contract** | **DONE — `docs/art/M1A_ENVIRONMENT_CONTRACT.md`** |
+| **7** | **Environmental artwork production** | **NEXT — art agent** |
+| 8 | The three specified code changes, plus environmental ones | Specified, **not written** |
+| 9 | Physical environmental comparison | Procedure written: `M1A_ENVIRONMENT_COMPARISON.md` |
+| 10 | Physical Traveler pilot | Planned: `M1A_TRAVELER_PILOT.md`. Waits on step 5's approval |
+| 11 | Remaining character animation — Miller, Gardener, candidates A and C | **Paused**, not cancelled |
+| 12 | Owner's final artistic selection | **PENDING** |
+
+**Reprioritisation is a change of order, not of scope.** No Traveler work is
+discarded, no approval is withdrawn, and all three candidates stay active.
+
+### Environmental animation — what the contract found
+
+Three architectural conflicts, identified **before** artwork production:
+
+| | Finding |
+|---|---|
+| **Rectangles are wrong for water — measured** | **56.5% of the declared water rectangles is stationary scenery**, measured on the approved Candidate B background. `mill_cascade` is only **20.1%** water. Resolution: masked overlays (`opaque: false`), so stationary scenery comes from the background and a phase change cannot touch it |
+| **The waterwheel has no background behind it** | The approved background contains the wheel in one position, so there are no pixels to restore when a spoke rotates away. Resolution: **opaque complete tiles** including the scene behind — simpler and smaller than a clean plate plus masked frames, and it removes the restore step entirely |
+| **Dirty-region capacity overflows** | Ten characters (20 rects) + five elements (7 regions) = **27 against `kMaxDirtyRegions` 24**. Fix: raise to 40, costing **+256 B** of static SRAM. The reserve is untouched |
+
+| Budget | |
+|---|---|
+| Environment flash, candidate B | **202,768 B — 1.21%** of 16 MB |
+| Flash total with Traveler and environment | **1,360,524 B — 8.11%** |
+| **SRAM for assets** | **0** |
+| SRAM for the larger dirty list | **+256 B** |
+| Expected dirty area, ten characters + environment | **10.7%** of the panel |
+| **Worst case, everything changing in one update** | **27.7%** — on the boundary of the 25% case the plan costed at 3.5 MB/s |
+
+**That worst case is the first figure in this project where a worst case and a
+documented limit coincide**, and the recommended answer is a **per-update area
+budget**: environmental phase changes have no deadline, so a spike can be
+refused and the element deferred by one update — 33 ms against periods of
+125–530 ms, imperceptible. Proposed, not decided; M1-C's call.
 
 Three preliminary backgrounds were integrated, built into one firmware,
 flashed and validated on hardware: **A, B and C all render perfectly stably**,

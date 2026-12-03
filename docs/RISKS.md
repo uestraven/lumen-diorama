@@ -1144,3 +1144,105 @@ thing that gets written once and lived with: the **direction hysteresis test mus
 compare ground deltas, not screen deltas.** A ground-space 45° diagonal projects
 to `(1, 0.4)` on screen, so a screen-space dominant-axis test picks horizontal
 every time and **a character walking diagonally away would face sideways.**
+
+---
+
+## R38 — Dirty-region capacity overflows with the combined workload
+
+| | |
+|---|---|
+| **Severity** | Low — found by arithmetic before any artwork exists, and the fix is one constant |
+| **Status** | Open. **Identified before production**, which is the point |
+
+| | |
+|---|---|
+| `kMaxDirtyRegions` | **24** |
+| Ten characters | **20** rectangles — previous and current position each |
+| Environmental elements E01–E05 | **7** regions |
+| **Total** | **27** |
+
+Overflow is handled by *widening* an existing region — correct, but it does more
+work, and a renderer that silently does more work than a well-sized list would is
+exactly what `kMaxDirtyRegions` was raised from 12 to 24 to avoid when the
+ten-character benchmark was built.
+
+**Fix:** raise to **40**. `DirtyList` grows from **392 B to 648 B** — **+256 B**
+of static SRAM against 19,852 B uncommitted, leaving **19,596 B** and the 16 KiB
+reserve untouched.
+
+**Mitigation beyond the constant:** extend the existing no-overflow test from the
+benchmark workload to the combined environmental workload, so the number cannot
+silently become wrong again as elements are added.
+
+---
+
+## R39 — The combined worst-case dirty area sits on a documented limit
+
+| | |
+|---|---|
+| **Severity** | Medium — it is the first worst case in this project to coincide with a limit |
+| **Status** | Open, **unmeasured.** A named acceptance measurement |
+
+| | Dirty px | Share of panel |
+|---|---|---|
+| Ten characters with shadows | 17,680 | 7.7% |
+| **+ environment, expected** | 24,659 | **10.7%** |
+| **+ environment, worst case** | 63,796 | **27.7%** |
+
+`M1A_PLAN.md` §5 costed "25% of the panel per update at 30 FPS" at **3.5 MB/s**
+of flash read, against a W25Q128 in quad mode. **27.7% is not over that; it is
+at it**, and the expected case is comfortably under.
+
+The spike arises when all seven environmental elements change phase in the same
+update. Expected elements changing per update is **≈ 1.1**, so the worst case is
+a **6.6× spike** over the typical one.
+
+| Mitigation | Effect |
+|---|---|
+| Mutually non-commensurate periods, staggered phase offsets | Makes a spike **rare**. Does not bound it |
+| **A per-update area budget** | **Bounds it.** Environmental phase changes have no deadline — refuse the spike and defer the element one update: 33 ms against a 125–530 ms period, imperceptible |
+
+The budget is the recommended answer and is **not implemented**; it is an M1-C
+design. It is recorded now because the manifest must carry per-element period and
+area for it to be possible, and retrofitting that means re-delivered manifests.
+
+**This must be measured, not reasoned about.** `docs/art/M1A_ENVIRONMENT_CONTRACT.md`
+§11 makes mean and worst dirty area, regions merged, and worst exposed
+framebuffer write named acceptance measurements.
+
+---
+
+## R40 — Reconstructed background patches may show visible seams
+
+| | |
+|---|---|
+| **Severity** | Medium — the artefact looks like a bug rather than like art |
+| **Status** | Open. Inherent to animating anything that occludes approved artwork |
+
+The waterwheel, and any vegetation that hides scenery, require a **limited
+background reconstruction**: the approved background contains the wheel in one
+fixed position, so the pixels behind it do not exist anywhere and must be
+repainted.
+
+The owner's constraint bounds the work — *reconstruction limited to regions
+necessary for independent environmental animation; do not regenerate the entire
+environment* — but it does not remove the risk:
+
+> **Every reconstructed pixel is approved artwork being repainted.** If the patch
+> does not match its surroundings exactly at the rectangle's edges, the seam is
+> visible **as a rectangle on screen** — the one artefact guaranteed to read as a
+> defect rather than as art, because nothing in a painted landscape has
+> axis-aligned straight edges.
+
+| Mitigation | |
+|---|---|
+| Deliver reconstructions with a few pixels of **overlap** into unchanged artwork | So the match can be verified rather than trusted |
+| Extend the importer to check **edge continuity** against the background | Specified, not implemented |
+| A named physical check | `docs/milestones/M1A_ENVIRONMENT_COMPARISON.md` §2 and §4 ask for visible rectangle edges specifically, as a fault to report rather than a judgement to make |
+
+**Opaque complete tiles make this more likely, not less** — they are the
+recommended approach for the wheel because they remove the restore problem, but
+they mean the reconstruction is baked into eight frames rather than one plate, so
+a mismatch repeats eight times. The compensating check is the moving-footprint
+report: pixels that differ across frames reveal whether the stationary part was
+authored from one fixed plate.

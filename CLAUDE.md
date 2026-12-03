@@ -105,7 +105,7 @@ implementation detail, and needs the owner's agreement.
 | Milestone | Scope |
 |---|---|
 | **M0** | Dev environment, hardware investigation, diagnostic firmware, host tests, physical validation package. **COMPLETE — Gate B passed 2026-12-03. `docs/milestones/M0_FINAL_REPORT.md`.** |
-| M1 | Rendering engine and first Willowbrook scene. **Current milestone.** M1-A artistic resolution study **in progress, at the character-art handoff**: static comparison validated on hardware (`docs/milestones/M1A_PHYSICAL_VALIDATION.md`), **artistic selection pending**, animation formats confirmed (`docs/art/M1A_ANIMATION_SPEC.md`); then M1-B asset architecture, M1-C production renderer, M1-D artistic proof of concept. |
+| M1 | Rendering engine and first Willowbrook scene. **Current milestone.** M1-A artistic resolution study **in progress, at the environmental animation handoff** (`docs/art/M1A_ENVIRONMENT_CONTRACT.md`): static comparison validated on hardware (`docs/milestones/M1A_PHYSICAL_VALIDATION.md`), **artistic selection pending**, animation formats confirmed (`docs/art/M1A_ANIMATION_SPEC.md`); then M1-B asset architecture, M1-C production renderer, M1-D artistic proof of concept. |
 | M2 | Village construction and environment art. |
 | M3 | Inhabitant simulation: occupations, routines, needs. |
 | M4 | Time, weather, seasons, events. |
@@ -113,7 +113,7 @@ implementation detail, and needs the owner's agreement.
 | M6 | Enclosure design and fabrication. |
 | M7 | Battery-operation evaluation and the production configuration mechanism. `docs/architecture/POWER_AND_TIME.md`. |
 
-**M0 is closed. M1-A is in progress and stops at the character-art handoff.**
+**M0 is closed. M1-A is in progress and stops at the environmental animation handoff.**
 Do not begin M1-B, M1-C or M1-D, and do not make the artistic selection — that
 is the owner's.
 
@@ -253,6 +253,11 @@ alternatives rejected. The existing ones:
 | **Contact shadows darken the ground with `(c >> 1) & 0x7BEF`** - no blending, no alpha, no second source; footprint must stay inside the mover's dirty rect | `M1A_CHARACTER_CONTRACT.md` §8 |
 | **One `draw_asset_frame()` for all three candidates, in the engine** - not three per-candidate blitters | `M1A_CHARACTER_CONTRACT.md` §7 |
 | **No dynamic perspective scaling** | Owner decision, `M1A_CHARACTER_CONTRACT.md` §8 |
+| **Environmental animation is reprioritised ahead of further character animation production** - the environment must feel alive without inhabitants | `docs/art/M1A_ENVIRONMENT_CONTRACT.md` |
+| **Water animates as a MASKED overlay, never an opaque rectangle** - 56.5% of the declared water rects is stationary scenery, measured | `M1A_ENVIRONMENT_CONTRACT.md` §4a |
+| **The waterwheel ships as opaque complete tiles, not a clean plate plus masked frames** - there is no background behind the wheel to restore | `M1A_ENVIRONMENT_CONTRACT.md` §4b |
+| **Environmental phase changes have no deadline, so a per-update area budget may refuse a spike** | `M1A_ENVIRONMENT_CONTRACT.md` §7, risk R39 |
+| **Region kinds are VALIDATION CLASSES, not identity labels** - hence one new `animated` kind rather than one per element | `M1A_ENVIRONMENT_CONTRACT.md` §2 |
 | **Animation regions live in the candidate manifest, validated in the same pass as the art** | `docs/art/M1A_ANIMATION_SPEC.md` §5 |
 | **Full-length checksums everywhere, never abbreviations** | risk R27 |
 | **Three storage tiers: SRAM working set, flash fallback, microSD variant library** | `docs/architecture/STORAGE_ARCHITECTURE.md` §3 |
@@ -376,6 +381,16 @@ When you make a new one, add a row and write the rationale next to the code.
   With the approved 40 px stride, `steps/min = 120 x speed / 40`: 33.33 px/s is
   100 steps/min and 10 px/s is 30, which is not a walk. Below ~23 px/s the
   approved stride stops reading as walking.
+- **A rectangle around water is mostly not water.** Measured on the approved
+  candidate B background: the three declared water rectangles are **43.5% water
+  and 56.5% stationary scenery**, and `mill_cascade` is only 20.1% water. Any
+  difference between phases in that 56.5% is flicker in scenery that should be
+  still - the M0-F defect class. Animate water as a **masked** overlay
+  (`opaque: false`) so the background supplies the still parts and a phase change
+  cannot touch them.
+- **`kMaxDirtyRegions` is 24, and ten characters plus five environmental elements
+  need 27.** Raise it to 40 (+256 B) before the combined workload exists, or
+  overflow silently widens regions and inflates every measurement (risk R38).
 - **Anything composed directly into the framebuffer is visible half-finished.**
   There is no moment when the scanout is not reading it. Compose into staging
   and copy the finished region in.
