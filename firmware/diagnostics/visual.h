@@ -45,6 +45,7 @@ enum class VisualMode : int {
     kIsolation,      // one of the eight isolation workloads
     kPattern,        // a single static pattern, composed once and held
     kBench10,        // M1-A: ten characters, for the performance baseline
+    kCandidate,      // M1-A: one artistic candidate background, composed once
 };
 
 const char* visual_mode_name(VisualMode m);
@@ -107,6 +108,15 @@ int visual_current_iso();
 // measurement of the future ten-villager simulation** - that will have real
 // artwork, a simulation step, weather and lighting on top of this.
 bool visual_select_bench10();
+
+// Select M1-A artistic candidate 1, 2 or 3 (A, B, C).
+//
+// The background is composed ONCE and then held: nothing redraws a stationary
+// background, and `fbhash` can prove it. No label, border or overlay is drawn -
+// the owner is judging the picture, and anything added to it is a thumb on the
+// scale.
+bool visual_select_candidate(int n);
+int visual_current_candidate();
 
 // Select static pattern `index` (0..static_pattern_count()-1). Renders it once
 // and then never writes to the framebuffer again.
@@ -190,6 +200,10 @@ struct VisualStats {
 
 VisualStats visual_stats();
 void visual_reset_stats();
+
+// Microseconds the last candidate composition spent writing to the framebuffer,
+// summed across its 40 bands. The composition itself happens off-screen.
+std::uint32_t visual_candidate_commit_us();
 
 }  // namespace diag
 }  // namespace lumen

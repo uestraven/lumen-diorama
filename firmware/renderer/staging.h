@@ -89,6 +89,18 @@ struct CommitStats {
 void commit_region(const Rect& logical_region, const StillSceneState& st, CommitMode mode,
                    CommitStats& stats);
 
+// A surface over the staging buffer standing in for `physical_window` of the
+// framebuffer, addressed in scene coordinates.
+//
+// `physical_window` must be no wider than the panel and no taller than
+// kStageRows; a larger request is clamped, because silently writing past the
+// band would corrupt whatever follows it in SRAM.
+//
+// Exposed so a caller that composes something other than the diagnostic scene -
+// the M1-A candidate backgrounds, for instance - uses the same buffer and the
+// same addressing rather than a second copy of this logic.
+Surface stage_surface(const Rect& physical_window);
+
 // Address of the staging buffer, for the memory report.
 std::uintptr_t stage_base_address();
 

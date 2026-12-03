@@ -87,6 +87,12 @@ venv/
 /docs/milestones/evidence/*
 !/docs/milestones/evidence/.gitkeep
 
+# --- Generated assets ----------------------------------------------------
+# assets/generated/ is produced by tools/asset_import.py during the build. The
+# SUBMITTED artwork under assets/m1a_review/ is committed; its conversion is
+# not, because a derived artefact in git goes stale silently.
+/assets/generated/
+
 # --- Archived releases win over the blanket binary patterns above --------
 # The `*.uf2` / `*.elf` / `*.bin` rules further up are about build output.
 # An archived accepted artifact is not build output - it is evidence - so the

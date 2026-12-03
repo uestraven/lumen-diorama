@@ -55,6 +55,19 @@ std::uint32_t wait_for_beam_to_leave(const Rect& window) {
 
 }  // namespace
 
+Surface stage_surface(const Rect& physical_window) {
+    Surface s;
+    if (!physical_window.empty()) {
+        s.pixels = g_stage;
+        s.w = physical_window.w < kPhysicalWidth ? physical_window.w : kPhysicalWidth;
+        s.h = physical_window.h < kStageRows ? physical_window.h : kStageRows;
+        s.stride = kPhysicalWidth;
+        s.origin_x = physical_window.x;
+        s.origin_y = physical_window.y;
+    }
+    return s;
+}
+
 void commit_region(const Rect& logical_region, const StillSceneState& st, CommitMode mode,
                    CommitStats& stats) {
     const Rect logical = clip(logical_region, logical_viewport());
@@ -76,13 +89,7 @@ void commit_region(const Rect& logical_region, const StillSceneState& st, Commit
         // A staging surface standing in for this window of the framebuffer.
         // origin_* is what makes the scene's own coordinates land in the right
         // place in a buffer that is not the framebuffer.
-        Surface s;
-        s.pixels = g_stage;
-        s.w = window.w;
-        s.h = window.h;
-        s.stride = kPhysicalWidth;
-        s.origin_x = window.x;
-        s.origin_y = window.y;
+        Surface s = stage_surface(window);
 
         const std::uint32_t t0 = time_us_32();
         compose_region(s, band_logical, st);

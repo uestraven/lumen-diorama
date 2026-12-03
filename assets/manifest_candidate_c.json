@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "candidate": "C",
+  "assets": [
+    {
+      "name": "background_c",
+      "kind": "background_rgb565",
+      "file": "m1a_review/assets/candidate_c/background.png",
+      "logical_scale": 1
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "A": {
+    "source_dimensions": [
+      1254,
+      1254
+    ],
+    "dimensions": [
+      240,
+      240
+    ],
+    "bit_depth": 8,
+    "png_color_type": 3,
+    "interlace": 0,
+    "unique_rgb_colors": 256,
+    "unique_rgb565_colors": 250,
+    "opaque": true,
+    "scale": 2
+  },
+  "B": {
+    "source_dimensions": [
+      1254,
+      1254
+    ],
+    "dimensions": [
+      480,
+      480
+    ],
+    "bit_depth": 8,
+    "png_color_type": 2,
+    "interlace": 0,
+    "unique_rgb_colors": 185760,
+    "unique_rgb565_colors": 15870,
+    "opaque": true,
+    "scale": 1
+  },
+  "C": {
+    "source_dimensions": [
+      1254,
+      1254
+    ],
+    "dimensions": [
+      480,
+      480
+    ],
+    "bit_depth": 8,
+    "png_color_type": 2,
+    "interlace": 0,
+    "unique_rgb_colors": 178677,
+    "unique_rgb565_colors": 15168,
+    "opaque": true,
+    "scale": 1
+  }
+}

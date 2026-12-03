@@ -10,7 +10,7 @@
 | **M0** | **COMPLETE** — closed on the owner's explicit authorization |
 | **M1** | **M1-A IN PROGRESS — at the art-agent handoff** |
 | **M7** | Battery-operation evaluation and the production configuration mechanism |
-| **Blocking** | **Three authored candidate asset sets from the art agent.** `docs/art/M1A_ASSET_SPEC.md` |
+| **Blocking** | **Owner's static background comparison.** `docs/milestones/M1A_STATIC_COMPARISON.md` |
 | **Final report** | `docs/milestones/M0_FINAL_REPORT.md` |
 
 ---
@@ -89,11 +89,25 @@ compared on the physical panel and the owner chooses. Plan: `M1A_PLAN.md`.
 | Comparison procedure | `M1A_COMPARISON_PROCEDURE.md` - written now so artwork is authored against a known comparison |
 | M0 archived | `releases/v0.1.0-m0/`, binary committed, provenance verified |
 
-| Blocked | |
+| Delivered since | |
 |---|---|
-| Candidate render modes A, B, C | **No artwork exists.** No substitute was created |
-| Flash-read performance with real assets | Needs assets to measure |
-| Artistic selection | The owner's, after the physical comparison |
+| Three backgrounds imported | A 240×240 indexed (251 colours, 2×), B and C 480×480 raw RGB565. Every figure the art agent reported was reproduced independently |
+| Conversion verified | `asset_import.py compare` against the art agent's own RGB565 simulations: **230,400 of 230,400 pixels identical for all three**. What the owner approved in the previews is byte-for-byte what is in flash |
+| All three in one build | `cand a | b | c`, composed once and held, no reflash between, nothing drawn over the artwork |
+| Engine asset reader | `draw_asset_region()` - indexed or raw, 1× or 2×, region-clipped, host-tested with 15 tests and four mutations |
+| Flash | 979,224 bytes of artwork, **5.84% of 16 MB**. Zero SRAM |
+
+| Still blocked | |
+|---|---|
+| Characters, water phases, occlusion masks | **Not supplied.** Not fabricated |
+| Animation regions | `preliminary_regions.json` holds estimates only - bridge routes, water rectangles and chimney clearance all need refinement |
+| Artistic selection | The owner's, after the static comparison |
+
+**The artwork is preliminary.** All three were BOX-resampled from generated
+1254×1254 sources rather than authored at target resolution, so the strict
+native-authorship requirement is **not met**; they are accepted for physical
+comparison only. `assets/M1A_SUBMISSION.md` records the submission, its
+checksums and the art agent's own caveats.
 
 One finding worth the owner's attention before choosing: **raw RGB565
 backgrounds (candidates B and C) give up the cheap palette-based day/night

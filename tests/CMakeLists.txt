@@ -7,6 +7,7 @@
 
 add_executable(lumen_tests
     lumen_test_main.cpp
+    test_asset_image.cpp
     test_calendar.cpp
     test_checksum.cpp
     test_color.cpp

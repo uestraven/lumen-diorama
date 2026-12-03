@@ -14,6 +14,7 @@
 #include "firmware/hal/backlight.h"
 #include "firmware/hal/display_timing.h"
 #include "firmware/hal/rgb_scanout.h"
+#include "firmware/renderer/candidates.h"
 #include "firmware/renderer/framebuffer.h"
 #include "firmware/renderer/staging.h"
 
@@ -66,6 +67,8 @@ VisualMode g_mode = VisualMode::kOff;
 VisualPath g_path = VisualPath::kStaged;
 int g_iso = kIsoCount;  // iso8 by default: the configuration that failed
 int g_pattern = 0;
+int g_candidate = 0;  // 0 = none, 1..3 = A, B, C
+std::uint32_t g_candidate_commit_us = 0;
 int g_brightness = 100;
 int g_requested_fps = 0;
 bool g_vsync = true;
@@ -312,6 +315,7 @@ const char* visual_mode_name(VisualMode m) {
         case VisualMode::kIsolation: return "isolation workload";
         case VisualMode::kPattern: return "static pattern, composed once";
         case VisualMode::kBench10: return "M1-A ten-character benchmark";
+        case VisualMode::kCandidate: return "M1-A artistic candidate, composed once";
     }
     return "unknown";
 }
@@ -389,10 +393,30 @@ bool visual_select(int id) {
         case VisualMode::kIsolation:
         case VisualMode::kPattern:
         case VisualMode::kBench10:
+        case VisualMode::kCandidate:
             break;
     }
     return true;
 }
+
+bool visual_select_candidate(int n) {
+    if (n < 1 || n > fb::kCandidateCount) {
+        return false;
+    }
+    const fb::Candidate c = static_cast<fb::Candidate>(n);
+    if (!fb::candidate_available(c)) {
+        return false;
+    }
+    g_mode = VisualMode::kCandidate;
+    g_candidate = n;
+    reset_counters(time_us_64());
+    hal::backlight_set(g_brightness);
+    // Composed once, through the staging band, and then never touched again.
+    g_candidate_commit_us = fb::candidate_render(c);
+    return true;
+}
+
+int visual_current_candidate() { return g_candidate; }
 
 bool visual_select_bench10() {
     g_mode = VisualMode::kBench10;
@@ -437,7 +461,7 @@ bool visual_active() { return g_mode != VisualMode::kOff; }
 
 bool visual_is_static_hold() {
     return g_mode == VisualMode::kV01Static || g_mode == VisualMode::kV02Brightness ||
-           g_mode == VisualMode::kPattern;
+           g_mode == VisualMode::kPattern || g_mode == VisualMode::kCandidate;
 }
 
 void visual_set_brightness(int percent) {
@@ -572,6 +596,7 @@ void visual_tick(std::uint64_t now_us) {
         case VisualMode::kV01Static:
         case VisualMode::kV02Brightness:
         case VisualMode::kPattern:
+        case VisualMode::kCandidate:
             break;
     }
 
@@ -638,6 +663,8 @@ void visual_select_production() {
 }
 
 int visual_production_fps() { return timing::kProductionTargetFps; }
+
+std::uint32_t visual_candidate_commit_us() { return g_candidate_commit_us; }
 
 void visual_reset_stats() { reset_counters(time_us_64()); }
 

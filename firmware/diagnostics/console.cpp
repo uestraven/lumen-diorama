@@ -21,6 +21,7 @@
 #include "firmware/diagnostics/runner.h"
 #include "firmware/diagnostics/visual.h"
 #include "firmware/hal/signal_tuning.h"
+#include "firmware/renderer/candidates.h"
 #include "firmware/renderer/staging.h"
 #include "firmware/hal/backlight.h"
 #include "firmware/hal/board_pins.h"
@@ -356,6 +357,10 @@ void describe_active_workload(char* out, std::size_t cap) {
             std::snprintf(out, cap, "mode=pat:%s held",
                           static_pattern_name(visual_current_pattern()));
             return;
+        case VisualMode::kCandidate:
+            std::snprintf(out, cap, "mode=cand%c held",
+                          'A' + static_cast<char>(visual_current_candidate() - 1));
+            return;
         case VisualMode::kBench10:
             std::snprintf(out, cap, "mode=bench10 path=%s fps=%d",
                           visual_path() == VisualPath::kStaged ? "staged" : "legacy",
@@ -483,6 +488,54 @@ void report_visual() {
 //
 // Every metric the M1-A brief asks for, in one block, so the owner can paste it
 // back as a single artefact. Deliberately explicit about what it is NOT.
+// The M1-A candidate report. Serial only - nothing is ever drawn over the
+// artwork, because the owner is judging the picture.
+void report_candidates() {
+    print_rule();
+    std::printf("M1-A ARTISTIC CANDIDATES\n");
+    print_rule();
+    const int active = (visual_current() == VisualMode::kCandidate)
+                           ? visual_current_candidate()
+                           : 0;
+    std::uint32_t total_flash = 0;
+    for (int n = 1; n <= fb::kCandidateCount; ++n) {
+        const fb::Candidate c = static_cast<fb::Candidate>(n);
+        const AssetImage& img = fb::candidate_image(c);
+        const std::uint32_t bytes = fb::candidate_flash_bytes(c);
+        total_flash += bytes;
+        std::printf("  %c %-26s %s\n", (n == active) ? '*' : ' ', fb::candidate_name(c),
+                    fb::candidate_available(c) ? "" : "NOT LINKED");
+        std::printf("      %s\n", fb::candidate_description(c));
+        std::printf("      authored %dx%d, scale %dx, %s, %lu B flash\n", img.width,
+                    img.height, img.scale,
+                    img.format == AssetFormat::kIndexed8 ? "indexed 8bpp" : "raw RGB565",
+                    static_cast<unsigned long>(bytes));
+        if (img.format == AssetFormat::kIndexed8) {
+            std::printf("      palette %d entries\n", img.palette_size);
+        }
+    }
+    print_rule();
+    print_kv_u32("candidate flash total", total_flash, "bytes");
+    print_centi("  share of 16 MB",
+                static_cast<std::uint32_t>((static_cast<std::uint64_t>(total_flash) *
+                                            10000ull) / 16777216ull),
+                "%");
+    print_kv_str("SRAM cost of the artwork", "0 bytes - read from flash in place");
+    if (active != 0) {
+        print_kv_u32("last composition, framebuffer write", visual_candidate_commit_us(),
+                     "us across 40 bands");
+        print_kv_str("state", "composed once and held; `fbhash` twice will confirm");
+    } else {
+        print_kv_str("state", "no candidate selected; use `cand a`, `cand b` or `cand c`");
+    }
+    print_rule();
+    std::printf("PRELIMINARY ARTWORK, accepted for physical comparison only. The\n");
+    std::printf("backgrounds are BOX-resampled from generated source illustrations,\n");
+    std::printf("so the native-authorship requirement is NOT met. No characters,\n");
+    std::printf("water phases or occlusion masks were supplied. No artistic\n");
+    std::printf("resolution strategy has been selected.\n");
+}
+
 void report_bench10() {
     print_rule();
     std::printf("M1-A TEN-CHARACTER PERFORMANCE BASELINE\n");
@@ -795,6 +848,10 @@ void print_help() {
     std::printf("  visual vsync on | off       sync localized writes to blanking\n");
     std::printf("  visual iso [1..8]           isolation workloads; no argument lists them\n");
     std::printf("  visual bench [status]       M1-A ten-character performance baseline\n");
+    print_rule();
+    std::printf("M1-A ARTISTIC COMPARISON\n");
+    std::printf("  cand a | b | c              show one candidate background, held\n");
+    std::printf("  cand status                 all three, with flash and format detail\n");
     std::printf("  visual path legacy | staged how a localized update reaches the panel\n");
     std::printf("  visual beam on | off        staged commits wait for the scanout\n");
     print_rule();
@@ -1075,6 +1132,41 @@ bool dispatch(const Tokens& t) {
                         visual_vsync() ? "on" : "off",
                         visual_requested_fps() > 0 ? "paced" : "unpaced");
         }
+        return true;
+    }
+
+    if (iequals(c0, "cand") || iequals(c0, "candidate")) {
+        const char* c1 = t.arg(1);
+        if (c1 == nullptr || iequals(c1, "status") || iequals(c1, "list")) {
+            report_candidates();
+            return true;
+        }
+        int n = 0;
+        if (iequals(c1, "a") || iequals(c1, "1")) {
+            n = 1;
+        } else if (iequals(c1, "b") || iequals(c1, "2")) {
+            n = 2;
+        } else if (iequals(c1, "c") || iequals(c1, "3")) {
+            n = 3;
+        } else {
+            std::printf("cand ERROR expected 'a', 'b', 'c' or 'status'\n");
+            return true;
+        }
+        if (!visual_select_candidate(n)) {
+            std::printf("cand ERROR candidate %c is not linked into this build\n",
+                        static_cast<char>('A' + n - 1));
+            return true;
+        }
+        const fb::Candidate c = static_cast<fb::Candidate>(n);
+        std::printf("cand OK %s\n", fb::candidate_name(c));
+        std::printf("  %s\n", fb::candidate_description(c));
+        std::printf("  composed once through the staging band, now held.\n");
+        std::printf("  framebuffer write: %lu us across 40 bands\n",
+                    static_cast<unsigned long>(visual_candidate_commit_us()));
+        std::printf("  backlight %d%%, pixel clock %lu MHz - identical for all three.\n",
+                    visual_brightness(),
+                    static_cast<unsigned long>(
+                        hal::scanout_timing().pixel_clock_hz() / 1000000u));
         return true;
     }
 

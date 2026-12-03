@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "candidate": "A",
+  "palette_limit": 256,
+  "assets": [
+    {
+      "name": "background_a",
+      "kind": "background_indexed",
+      "file": "m1a_review/assets/candidate_a/background.png",
+      "logical_scale": 2
+    }
+  ]
+}

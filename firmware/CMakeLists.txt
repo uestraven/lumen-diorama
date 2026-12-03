@@ -8,7 +8,69 @@ configure_file(
     @ONLY
 )
 
+# --- M1-A artistic candidate assets --------------------------------------
+#
+# Three backgrounds, converted from the art agent's PNGs by the project's own
+# importer at BUILD time rather than checked in as generated files. Two reasons:
+# derived artefacts in git go stale silently, and running the importer here
+# means every build re-validates the artwork against the specification instead
+# of trusting that someone did.
+#
+# The importer is dependency-free and deterministic, so this does not weaken
+# reproducibility - verify_deps.sh already requires Python 3.8+.
+#
+# Each candidate produces its own blob, its own .incbin wrapper and its own
+# generated header in its own namespace, so all three link together.
+# Python is needed to run the importer. Required, not optional: the firmware
+# cannot be built without the candidate assets.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+
+set(LUMEN_ASSET_DIR ${CMAKE_CURRENT_BINARY_DIR}/generated)
+set(LUMEN_ASSET_SOURCES "")
+set(LUMEN_ASSET_HEADERS "")
+
+foreach(cand a b c)
+    set(_manifest ${CMAKE_SOURCE_DIR}/assets/manifest_candidate_${cand}.json)
+    set(_out ${LUMEN_ASSET_DIR}/candidate_${cand})
+    set(_blob ${_out}/assets.bin)
+    set(_asm ${_out}/assets_blob.S)
+    set(_hdr ${_out}/assets_generated.h)
+
+    if(NOT EXISTS ${_manifest})
+        message(FATAL_ERROR
+            "Missing ${_manifest}. The M1-A candidate backgrounds are required to "
+            "build this firmware; see docs/art/M1A_ASSET_SPEC.md.")
+    endif()
+
+    # DEPENDS on the manifest AND the artwork, so editing either rebuilds.
+    file(READ ${_manifest} _manifest_text)
+    string(JSON _file_rel GET ${_manifest_text} assets 0 file)
+    set(_art ${CMAKE_SOURCE_DIR}/assets/${_file_rel})
+
+    add_custom_command(
+        OUTPUT ${_blob} ${_asm} ${_hdr}
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${_out}
+        COMMAND ${Python3_EXECUTABLE} -I
+                ${CMAKE_SOURCE_DIR}/tools/asset_import.py build ${_manifest}
+                --out ${_out}
+        DEPENDS ${_manifest} ${_art} ${CMAKE_SOURCE_DIR}/tools/asset_import.py
+        COMMENT "Importing M1-A candidate ${cand} artwork"
+        VERBATIM
+    )
+
+    # .incbin resolves its path relative to the assembler's working directory,
+    # so the include path has to contain the blob's directory.
+    set_source_files_properties(${_asm} PROPERTIES
+        INCLUDE_DIRECTORIES ${_out}
+        OBJECT_DEPENDS ${_blob}
+    )
+
+    list(APPEND LUMEN_ASSET_SOURCES ${_asm})
+    list(APPEND LUMEN_ASSET_HEADERS ${_hdr})
+endforeach()
+
 add_executable(lumen_m0_diagnostics
+    ${LUMEN_ASSET_SOURCES}
     main.cpp
     diagnostics/bench.cpp
     diagnostics/console.cpp
@@ -22,6 +84,7 @@ add_executable(lumen_m0_diagnostics
     hal/signal_tuning.cpp
     hal/st7701.cpp
     hal/sysinfo.cpp
+    renderer/candidates.cpp
     renderer/framebuffer.cpp
     renderer/staging.cpp
     storage/sd_backend.cpp
@@ -35,6 +98,13 @@ target_include_directories(lumen_m0_diagnostics PRIVATE
     ${CMAKE_SOURCE_DIR}
     ${CMAKE_CURRENT_BINARY_DIR}/generated
 )
+
+# The generated headers are not reachable through a source dependency - nothing
+# includes them until candidates.cpp does - so they are attached as an explicit
+# target dependency. Without this a fresh build races: the compiler can reach
+# candidates.cpp before the importer has written the header it includes.
+add_custom_target(lumen_m1a_assets DEPENDS ${LUMEN_ASSET_HEADERS})
+add_dependencies(lumen_m0_diagnostics lumen_m1a_assets)
 
 # Assemble the four PIO programs that synthesise the RGB interface.
 pico_generate_pio_header(lumen_m0_diagnostics
