@@ -1,25 +1,36 @@
 # Project Status
 
-**Updated: 2026-12-03 (M0 closure candidate)**
+**Updated: 2026-12-03 — M0 CLOSED**
 
 | | |
 |---|---|
 | **Milestone** | M0 — Hardware Validation and Repository Initialization |
-| **Sub-milestone** | M0-F — **complete**; M0 closure candidate prepared |
 | **Gate A** | **PASS** |
-| **Gate B** | **PENDING** |
-| **M0** | **OPEN — closure candidate awaiting final physical acceptance** |
-| **M1** | **NOT STARTED** |
-| **M7** | **NEW** — battery-operation evaluation and the production configuration mechanism |
-| **Blocking** | The board's owner running `docs/milestones/M0_FINAL_ACCEPTANCE.md` |
+| **Gate B** | **PASSED 2026-12-03** |
+| **M0** | **COMPLETE** — closed on the owner's explicit authorization |
+| **M1** | **READY TO BEGIN — not started** |
+| **M7** | Battery-operation evaluation and the production configuration mechanism |
+| **Blocking** | Nothing. M1 awaits the owner's go-ahead |
+| **Final report** | `docs/milestones/M0_FINAL_REPORT.md` |
 
 ---
 
 ## Where things stand
 
-**Both visual defects found during M0-F now have corrective implementations the
-owner has physically validated**, and both are the firmware's default at boot.
-M0 has a closure candidate: `docs/milestones/M0_CLOSURE_CANDIDATE.md`.
+**M0 is complete.** The owner completed final physical acceptance on 2026-12-03,
+confirmed all twelve acceptance items, approved the hardware and rendering
+architecture, and authorized formal closure. Gate B is **PASSED**. The full
+record is `docs/milestones/M0_FINAL_REPORT.md`.
+
+| | |
+|---|---|
+| Accepted firmware | `v0.0.5-m0-rc1`, re-released unchanged as **`v0.1.0-m0`** |
+| SHA-256 | `605913cb5873e3ddd201fcf446dc83e6c6ba3f00b69828a65e42911cd4299fca` |
+| Build commit | `6ecf1b388cb8` — **not** the closure commit; see the final report §12 |
+| Acceptance matrix | 16 passed, 2 deferred, 0 failed-and-open |
+
+Both visual defects found during M0-F have corrective implementations the owner
+physically validated, and both are the firmware's default at boot.
 
 | Defect | Correction | Owner's verdict |
 |---|---|---|

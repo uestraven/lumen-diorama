@@ -21,6 +21,8 @@ build diagnostic firmware, and prepare for physical validation.
 | M0-D Automated testing and build verification | Complete |
 | M0-E Physical validation package | Complete |
 | M0-F microSD filesystem support | Deferred, does not block M0 |
+| M0-F visual stability and brightness (4 physical rounds) | **Complete.** Two defects found on glass, traced, corrected and owner-validated |
+| **M0 closure** | **COMPLETE 2026-12-03. Gate B PASSED.** `M0_FINAL_REPORT.md` |
 
 **Exit: Gate B** — all mandatory physical tests pass, ≥10 FPS achieved, memory
 measurements support the architecture, rendering architecture formally approved,
@@ -31,6 +33,32 @@ Detail: `docs/milestones/M0.md`.
 ---
 
 ## M1 — Rendering engine and first scene
+
+**READY TO BEGIN. Not started.** Entry criteria met: Gate B passed, architecture
+approved and locked, limitations recorded. Proposed phases:
+
+| Phase | Scope |
+|---|---|
+| **M1-A** | Artistic resolution and composition study |
+| **M1-B** | Production asset architecture |
+| **M1-C** | Production rendering engine |
+| **M1-D** | Artistic proof of concept and physical validation |
+
+**Agent separation**, from the owner's decision:
+
+| Agent | Responsible for |
+|---|---|
+| **Coding agent** | Engineering, asset integration, rendering, validation, performance |
+| **Art agent** | Artistic exploration and graphical asset creation |
+
+**All production art requires the owner's approval.** The existing diagnostic
+artwork is not a candidate - it exists to make instability visible, not to be
+looked at.
+
+Before M1-C commits to a design: measure ten-character performance (the 30 FPS
+result is the diagnostic workload, not the production simulation), and fix the
+heartbeat logging label (R24).
+
 
 Turn the diagnostic renderer into a real one.
 

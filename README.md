@@ -23,11 +23,12 @@ shows a menu, a prompt or a configuration screen.
 
 | | |
 |---|---|
-| **Milestone** | **M0 — Hardware Validation and Repository Initialization** |
-| **Sub-milestone** | **M0-F — complete. M0 closure candidate prepared.** |
+| **Milestone** | **M0 — COMPLETE.** Closed 2026-12-03 on the owner's authorization |
 | **Gate A** (software ready for physical validation) | **PASS** |
-| **Gate B** (physical validation complete) | **PENDING** |
-| **Next action** | **The board's owner runs [`docs/milestones/M0_FINAL_ACCEPTANCE.md`](docs/milestones/M0_FINAL_ACCEPTANCE.md)** |
+| **Gate B** (physical validation complete) | **PASSED** |
+| **Accepted firmware** | `v0.1.0-m0` — SHA-256 `605913cb…f30b`, built from `6ecf1b38` |
+| **Next milestone** | **M1 — ready to begin, not started** |
+| **Final report** | [`docs/milestones/M0_FINAL_REPORT.md`](docs/milestones/M0_FINAL_REPORT.md) |
 
 The firmware has run on the owner's board through three M0-F rounds. **Both
 visual defects found during M0-F now have corrective implementations that the
@@ -49,6 +50,21 @@ owner has physically validated**, and both are the default at boot:
   timing compliance is claimed.
   [`M0F_TIMING_INVESTIGATION.md`](docs/milestones/M0F_TIMING_INVESTIGATION.md)
 
+### M0 result
+
+The board drives the panel at **57.726 Hz** from a single native 480×480 RGB565
+framebuffer in SRAM, with **30 application updates per second**, **zero** DMA
+errors, **zero** scanout stall recoveries, **zero** heap use after start-up, and
+**19,972 bytes** of SRAM uncommitted above the 16 KiB reserve. The owner has
+physically validated it, approved the architecture and authorized closure —
+16 of 18 original tests passed, 2 deferred, none failed and open.
+
+What is **not** claimed: the 30 FPS figure is the diagnostic workload, not the
+future ten-villager simulation; the shimmer fix works but its electrical cause
+was never instrumentally established; no panel timing compliance was
+demonstrated; RTC retention failed and is deferred. All carried in
+[`docs/RISKS.md`](docs/RISKS.md).
+
 ### The production baseline, selected automatically at boot
 
 | | |
@@ -64,10 +80,10 @@ No serial command is needed. The D01–D07 cycle (`visual off`), the superseded
 renderer (`visual path legacy`) and the superseded timing (`pclk 16`) all remain
 as diagnostics.
 
-**M0 is not closed.** Nine acceptance items remain, covering autonomous boot, a
-30-minute soak, three power cycles, runtime memory stability and the RTC — all in
-[`M0_FINAL_ACCEPTANCE.md`](docs/milestones/M0_FINAL_ACCEPTANCE.md). Gate B
-remains PENDING.
+**M0 is closed and Gate B is passed.** M1 — the production rendering engine and
+the first Willowbrook scene — is ready to begin and has not been started. Its
+proposed phases and the art/coding agent separation are in
+[`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md).
 
 | Measured | Where it came from |
 |---|---|
@@ -242,8 +258,9 @@ third_party/ vendored dependencies and licences
 | [`CLAUDE.md`](CLAUDE.md) | Project vision, constraints, milestone boundaries, approval gates, and the things that will bite you. Read before changing anything. |
 | [`docs/milestones/M0.md`](docs/milestones/M0.md) | What M0 did, requirement by requirement, including six stated deviations |
 | [`docs/milestones/M0_PHYSICAL_VALIDATION.md`](docs/milestones/M0_PHYSICAL_VALIDATION.md) | The owner's hands-on guide and the 18-test validation matrix |
-| [`docs/milestones/M0_CLOSURE_CANDIDATE.md`](docs/milestones/M0_CLOSURE_CANDIDATE.md) | **The closure report**: production baseline, defect dispositions, deferred experiments, RTC findings, memory reconciliation |
-| [`docs/milestones/M0_FINAL_ACCEPTANCE.md`](docs/milestones/M0_FINAL_ACCEPTANCE.md) | **Current task.** The final acceptance procedure, Windows 11 + PuTTY |
+| [`docs/milestones/M0_FINAL_REPORT.md`](docs/milestones/M0_FINAL_REPORT.md) | **The M0 closure report**: objectives, timeline, defects, the reconciled acceptance matrix, measurements, owner acceptance, limitations, the locked baseline and M1 entry criteria |
+| [`docs/milestones/M0_CLOSURE_CANDIDATE.md`](docs/milestones/M0_CLOSURE_CANDIDATE.md) | The closure candidate that preceded acceptance |
+| [`docs/milestones/M0_FINAL_ACCEPTANCE.md`](docs/milestones/M0_FINAL_ACCEPTANCE.md) | The acceptance procedure the owner completed |
 | [`docs/milestones/M0F_VISUAL_VALIDATION_3.md`](docs/milestones/M0F_VISUAL_VALIDATION_3.md) | Round 3, completed: the pixel-clock A/B |
 | [`docs/milestones/M0F_TIMING_INVESTIGATION.md`](docs/milestones/M0F_TIMING_INVESTIGATION.md) | Round 3: hypothesis ranking after the pattern sweep, the corrected setup-window arithmetic, and the integer-divider feasibility assessment |
 | [`docs/milestones/M0F_VISUAL_VALIDATION_2.md`](docs/milestones/M0F_VISUAL_VALIDATION_2.md) | Round 2, partly completed, with the pattern results recorded |
@@ -264,7 +281,7 @@ third_party/ vendored dependencies and licences
 | [`docs/hardware/SOURCES.md`](docs/hardware/SOURCES.md) | Every source consulted, with URL, date and SHA-256 |
 | [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md) | Toolchain installation and build instructions |
 | [`docs/architecture/POWER_AND_TIME.md`](docs/architecture/POWER_AND_TIME.md) | How LUMEN is powered and how it learns the time: USB now, battery evaluated in M7, and what happens when the clock is not trustworthy |
-| [`docs/RISKS.md`](docs/RISKS.md) | 23 risks and the known limitations |
+| [`docs/RISKS.md`](docs/RISKS.md) | 24 risks and the known limitations |
 | [`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md) | M0 through M6 |
 | [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) | Current state, updated as work proceeds |
 

@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# Project LUMEN - publish the M0 diagnostic firmware as a GitHub prerelease.
+# Project LUMEN - publish a firmware release to GitHub.
 #
-# Creates and pushes the tag, creates the prerelease, and uploads exactly four
-# assets. Verifies the artifact checksum against the approved manifest FIRST and
-# refuses to publish anything if it does not match.
+# Creates and pushes the tag, creates the release, and uploads the artifact with
+# the validation and reference documents. Verifies the artifact checksum against
+# dist/SHA256SUMS.txt FIRST and refuses to publish anything if it does not match.
+#
+# The M0-F rounds were prereleases; v0.1.0-m0 is a full release, so the
+# prerelease flag is off. Set it back for any future candidate.
 #
 # It does NOT rebuild the firmware. The artifact in dist/ is published as-is,
 # because its checksum is what was approved and a rebuild at a later commit
@@ -16,6 +19,9 @@
 #
 # Usage:
 #   scripts/publish_release.sh              publish
+#
+# It does NOT build. The artifact in dist/ is published as-is, which is what
+# preserves a physically accepted binary byte-for-byte.
 #   scripts/publish_release.sh --dry-run    verify and print, change nothing
 
 set -euo pipefail
@@ -25,8 +31,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lumen_env.sh"
 
 REPO="${LUMEN_RELEASE_REPO:-uestraven/lumen-diorama}"
-TAG="${LUMEN_RELEASE_TAG:-v0.0.5-m0-rc1}"
-TITLE="${LUMEN_RELEASE_TITLE:-LUMEN v0.0.5: M0 closure candidate (release candidate)}"
+TAG="${LUMEN_RELEASE_TAG:-v0.1.0-m0}"
+TITLE="${LUMEN_RELEASE_TITLE:-LUMEN v0.1.0: M0 complete}"
 TARGET_COMMIT="${LUMEN_RELEASE_COMMIT:-$(git rev-parse HEAD)}"
 
 # Optional pin. When LUMEN_APPROVED_SHA256 is set, the artifact must match it
@@ -80,6 +86,8 @@ GUIDE3="$LUMEN_ROOT/docs/milestones/M0F_VISUAL_VALIDATION_2.md"
 GUIDE4="$LUMEN_ROOT/docs/milestones/M0F_VISUAL_VALIDATION_3.md"
 GUIDE5="$LUMEN_ROOT/docs/milestones/M0_FINAL_ACCEPTANCE.md"
 GUIDE6="$LUMEN_ROOT/docs/milestones/M0_CLOSURE_CANDIDATE.md"
+GUIDE7="$LUMEN_ROOT/docs/milestones/M0_FINAL_REPORT.md"
+GUIDE8="$LUMEN_ROOT/docs/hardware/HARDWARE_REFERENCE.md"
 NOTES="$LUMEN_DIST/RELEASE_NOTES_${TAG}.md"
 ASSETS=(
     "$UF2"
@@ -92,6 +100,8 @@ ASSETS=(
 [[ -f "$GUIDE4" ]] && ASSETS+=("$GUIDE4")
 [[ -f "$GUIDE5" ]] && ASSETS+=("$GUIDE5")
 [[ -f "$GUIDE6" ]] && ASSETS+=("$GUIDE6")
+[[ -f "$GUIDE7" ]] && ASSETS+=("$GUIDE7")
+[[ -f "$GUIDE8" ]] && ASSETS+=("$GUIDE8")
 for a in "${ASSETS[@]}" "$NOTES"; do
     [[ -f "$a" ]] || die "missing $a"
 done
@@ -135,8 +145,8 @@ git push origin HEAD:main
 git push origin "refs/tags/$TAG"
 echo "  pushed"
 
-# --- 5. Create the prerelease and upload --------------------------------
-say "Creating the prerelease"
+# --- 5. Create the release and upload -----------------------------------
+say "Creating the release"
 
 if command -v gh >/dev/null 2>&1; then
     if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
@@ -147,7 +157,6 @@ if command -v gh >/dev/null 2>&1; then
             --repo "$REPO" \
             --title "$TITLE" \
             --notes-file "$NOTES" \
-            --prerelease \
             --verify-tag
     fi
 else
@@ -167,7 +176,7 @@ print(json.dumps({
   "name": sys.argv[3],
   "body": open(sys.argv[4], encoding="utf-8").read(),
   "draft": False,
-  "prerelease": True,
+  "prerelease": False,
 }))' "$TAG" "$TARGET_COMMIT" "$TITLE" "$NOTES")"
 
     resp="$(api -X POST "https://api.github.com/repos/$REPO/releases" -d "$body")"

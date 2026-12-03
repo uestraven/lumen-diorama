@@ -638,3 +638,36 @@ the protection and charge-termination arrangements.
 A lithium cell in an ornament that runs unattended for weeks is a safety
 question, not only an engineering one. M7's first output is a decision about
 whether to proceed at all.
+
+---
+
+## R24 — Heartbeat logging reports the diagnostic test, not the active visual mode
+
+| | |
+|---|---|
+| **Severity** | Low — cosmetic, but it misleads in the evidence channel |
+| **Status** | Open. Found during M0 closure; deliberately NOT fixed in the accepted binary |
+
+`console_periodic()` prints its periodic heartbeat as:
+
+```
+[uptime] test=<name> phase=n/m panel_frames=... dma_err=... heap_free=...
+```
+
+The `test=` and `phase=` fields come from the D01–D07 sequencer. The production
+baseline boots into a visual mode, which **suspends** that sequencer - `main.cpp`
+only calls `runner_tick()` when no visual mode is active - so the sequencer's
+state is frozen at whatever it held at boot. The heartbeat therefore reports a
+stale test name and phase while the living landscape is what is actually on
+screen.
+
+`panel_frames`, `dma_err` and `heap_free` in the same line are live and correct,
+so no measurement in this project is affected. What is affected is a reader of
+the log believing the board was running D01 when it was running V07.
+
+**Not fixed in the accepted artifact, on purpose.** The owner physically
+accepted a specific binary and it is preserved byte-for-byte; changing it to
+correct a log label would produce an unaccepted build. First item of
+post-closure housekeeping: the heartbeat should report the active visual mode
+when one is selected, and the sequencer's state only when it is actually
+running.

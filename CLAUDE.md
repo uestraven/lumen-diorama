@@ -88,8 +88,8 @@ implementation detail, and needs the owner's agreement.
 
 | Milestone | Scope |
 |---|---|
-| **M0** | Dev environment, hardware investigation, diagnostic firmware, host tests, physical validation package. **Current milestone — closure candidate prepared, `docs/milestones/M0_CLOSURE_CANDIDATE.md`.** |
-| M1 | Rendering engine and first Willowbrook scene. Requires M0 Gate B. |
+| **M0** | Dev environment, hardware investigation, diagnostic firmware, host tests, physical validation package. **COMPLETE — Gate B passed 2026-12-03. `docs/milestones/M0_FINAL_REPORT.md`.** |
+| M1 | Rendering engine and first Willowbrook scene. **Current milestone — ready to begin, not started.** Phases M1-A artistic resolution study, M1-B asset architecture, M1-C production renderer, M1-D artistic proof of concept. |
 | M2 | Village construction and environment art. |
 | M3 | Inhabitant simulation: occupations, routines, needs. |
 | M4 | Time, weather, seasons, events. |
@@ -97,10 +97,20 @@ implementation detail, and needs the owner's agreement.
 | M6 | Enclosure design and fabrication. |
 | M7 | Battery-operation evaluation and the production configuration mechanism. `docs/architecture/POWER_AND_TIME.md`. |
 
-**While M0 is open, do not implement:** production artwork, village
-construction, character simulation, enclosure fabrication, or anything from M1
-onwards. Directories for future work exist and contain placeholder READMEs.
-Leave them that way.
+**M0 is closed; M1 is ready but not started.** Do not implement M1 work until
+the owner says to begin.
+
+**Art and engineering are separate responsibilities**, by owner decision:
+
+| Agent | Responsible for |
+|---|---|
+| **Coding agent** | Engineering, asset integration, rendering, validation, performance |
+| **Art agent** | Artistic exploration and graphical asset creation |
+
+**All production art requires the owner's approval.** The diagnostic artwork in
+`engine/src/still_scene.cpp` and `diag_assets.h` is **not** production artwork —
+it exists to make instability visible — and must not be presented as a
+candidate.
 
 ## 5. Repository layout
 
@@ -205,6 +215,7 @@ alternatives rejected. The existing ones:
 | `Surface` carries an origin, so staging addresses scene coordinates | `engine/include/lumen/raster.h` |
 | Pad drive/slew and DMA priority exposed, not changed, at boot | `firmware/hal/signal_tuning.h` |
 | No panel register is written for the shimmer investigation | `docs/milestones/M0F_SHIMMER_INVESTIGATION.md` §4 |
+| **The M0 architecture baseline is LOCKED** | `docs/milestones/M0_FINAL_REPORT.md` §13 |
 | **Production baseline: 15 MHz / divider 5 / staged updates / 30 FPS, selected at boot** | `firmware/hal/display_timing.h`, `firmware/main.cpp` |
 | **Power: USB primary; battery evaluated in M7** | `docs/architecture/POWER_AND_TIME.md` §2 |
 | **Time: UTC internally; untrustworthy clock ⇒ fallback daytime operation, never a menu** | `docs/architecture/POWER_AND_TIME.md` §3-4 |

@@ -14,6 +14,11 @@ looked uniform" is useful evidence; "PASS" alone is not.
 > **A note on honesty.** None of the tests below have been run. Nobody has had
 > this board in their hands. Every status in §18 says PENDING, and the firmware
 > was written entirely from Waveshare's published schematic, datasheets and
+> **M0 IS CLOSED. Gate B PASSED on the owner's authorization, 2026-12-03. The
+> matrix below is reconciled: 16 passed, 2 deferred, none failed-and-open. Each
+> disposition names its evidence kind, and where a later test is strictly
+> stronger the supersession is stated. Full record: `M0_FINAL_REPORT.md`.**
+>
 > **SUPERSEDED FOR THE DISPLAY TESTS. The firmware now boots into the production
 > baseline - 15 MHz pixel clock, staged updates, the living landscape at 30 FPS -
 > rather than the D01..D07 cycle this guide describes. `visual off` restores the
@@ -972,24 +977,24 @@ Status values: **PASS** · **FAIL** · **PENDING** (not yet run) ·
 
 | ID | Test | Required | §  | Status |
 |---|---|---|---|---|
-| P01 | BOOTSEL and USB enumeration | Yes | 3, 4, 6 | **PENDING** |
-| P02 | UF2 installation and reboot | Yes | 7, 8 | **PENDING** |
-| P03 | Solid-colour display test | Yes | 11 | **PENDING** |
-| P04 | Colour gradient and byte ordering | Yes | 11 | **PENDING** |
-| P05 | Orientation and pixel addressing | Yes | 11 | **PENDING** |
-| P06 | 2× logical pixel scaling | Yes | 11 | **PENDING** |
-| P07 | Animated motion and tearing inspection | Yes | 11 | **PENDING** |
-| P08 | Representative scene performance | Yes | 12 | **PENDING** |
-| P09 | Runtime memory measurements | Yes | 12, 16 | **PENDING** |
-| P10 | RTC reading and setting | Yes | 13 | **PENDING** |
-| P11 | USB serial operation | Yes | 9 | **PENDING** |
-| P12 | Operation without an attached serial terminal | Yes | 8 | **PENDING** |
-| P13 | Operation without a microSD card | Yes | 14 | **PENDING** |
-| P14 | microSD read/write verification | Optional | 15 | **PENDING** (firmware-side: DEFERRED to M0-F) |
-| P15 | Backlight adjustment | If supported | 11 | **PENDING** |
-| P16 | RTC backup retention | Optional | 17 | **PENDING** (needs a backup cell) |
-| P17 | Thirty-minute continuous operation | Yes | 16 | **PENDING** |
-| P18 | USB power-cycle recovery | Yes | 17 | **PENDING** |
+| P01 | BOOTSEL and USB enumeration | Yes | 3, 4, 6 | **PASS** — OWNER, four installations |
+| P02 | UF2 installation and reboot | Yes | 7, 8 | **PASS** — OWNER; superseded by final acceptance Test 1 |
+| P03 | Solid-colour display test | Yes | 11 | **PASS** — OWNER r1; superseded by the static suite |
+| P04 | Colour gradient and byte ordering | Yes | 11 | **PASS** — OWNER r1 + r2 channel probes; AUTO bit layout |
+| P05 | Orientation and pixel addressing | Yes | 11 | **PASS** — OWNER r1; superseded by 1-px probes |
+| P06 | 2× logical pixel scaling | Yes | 11 | **PASS** — OWNER r1; AUTO full logical sweep |
+| P07 | Animated motion and tearing inspection | Yes | 11 | **PASS** — OWNER r1–r3; superseded by V04/V05 |
+| P08 | Representative scene performance | Yes | 12 | **PASS** — MEASURED 18.62 FPS (D06), 30.01 FPS (staged) |
+| P09 | Runtime memory measurements | Yes | 12, 16 | **PASS** — MEASURED, byte-exact vs linker map |
+| P10 | RTC reading and setting | Yes | 13 | **PASS** — OWNER final acceptance §7A |
+| P11 | USB serial operation | Yes | 9 | **PASS** — OWNER, every round |
+| P12 | Operation without an attached serial terminal | Yes | 8 | **PASS** — OWNER final acceptance Tests 1 and 7 |
+| P13 | Operation without a microSD card | Yes | 14 | **PASS** — OWNER, no card ever fitted |
+| P14 | microSD read/write verification | Optional | 15 | **DEFERRED** (optional) — firmware reports DEFERRED |
+| P15 | Backlight adjustment | If supported | 11 | **PASS** — OWNER r1 (D07) + r2 (V02); polarity INFERRED |
+| P16 | RTC backup retention | Optional | 17 | **DEFERRED — FAILED, not passed.** Owner-accepted |
+| P17 | Thirty-minute continuous operation | Yes | 16 | **PASS** — OWNER final acceptance Test 4; log excerpt partial |
+| P18 | USB power-cycle recovery | Yes | 17 | **PASS** — OWNER final acceptance Test 5, three cycles |
 
 ---
 
@@ -1395,14 +1400,16 @@ and the commensurability probes. Dispositions in
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| Display works, stable | **owner-confirmed** | rounds 1 and 3 |
+| **GATE B** | **PASSED 2026-12-03** | owner authorization, 12 of 12 acceptance items |
+| Display works, stable | **owner-confirmed** | rounds 1 and 3, final acceptance |
 | ≥ 10 FPS | **met** — 30.01 FPS staged, 18.62 FPS on D06 | rounds 1 and 3 telemetry |
 | Memory measurements support the architecture | **met, byte-exact** | round 3 telemetry vs linker map |
 | USB diagnostics work | **owner-confirmed** | all three rounds used them |
 | Runs without a microSD card | **owner-confirmed** | no card fitted in any round |
-| RTC works | **to confirm** — two commands | `M0_FINAL_ACCEPTANCE.md` §7A |
-| RTC retention | **UNVERIFIED, needs hardware** | §7B; owner deferral required |
-| 30-minute soak | **outstanding at the production baseline** | §5 |
-| Three power cycles | **outstanding** | §6 |
-| Rendering architecture formally approved | **outstanding** | §9 |
-| Owner approves progression | **outstanding** | §9 |
+| RTC works (powered) | **PASS** | final acceptance §7A |
+| RTC retention | **DEFERRED — tested, FAILED, owner-accepted** | §7B, risk R21 |
+| 30-minute soak | **PASS** | final acceptance Test 4; log excerpt covers part of the window |
+| Three power cycles | **PASS** | final acceptance Test 5 |
+| Standalone, no terminal | **PASS** | final acceptance Test 7, phone charger |
+| Rendering architecture formally approved | **APPROVED** | owner, 2026-12-03 |
+| Owner approves progression | **AUTHORIZED** | owner, 2026-12-03 |
