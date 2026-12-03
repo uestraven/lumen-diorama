@@ -1,8 +1,25 @@
 # M0-F Round 3 — RGB signal timing and the residual shimmer
 
+> **OUTCOME: the owner validated `pclk 15` and reported that it ELIMINATED the
+> visible shimmering.** The 15 MHz integer-divider configuration is now the
+> production baseline and is selected at boot.
+>
+> The measured refresh rate was **57.72 Hz** against **57.726 Hz** predicted,
+> which confirms the arithmetic in this document describes the hardware.
+>
+> **It does not confirm the mechanism.** No oscilloscope was used; the artefact
+> disappearing where the arithmetic said it would is consistent with the
+> explanation, not a proof of it. Panel inversion interacting with the stripe
+> period was never excluded. No panel timing compliance is claimed - the
+> ST7701S data sheet is not available to this project.
+>
+> The commensurability probes, the pad-drive sweep, the load experiment and the
+> asymmetric-duty redesign of §6 are **deferred as not required**, with reasons
+> in `M0_CLOSURE_CANDIDATE.md` §5. None is marked passed.
+
 **Status: one hypothesis refuted, one weakened, one promoted to leading, one
-still untested. A reversible timing experiment is implemented. Nothing is
-confirmed, and the cause is not classified as inherent to the panel.**
+still untested. A reversible timing experiment is implemented, and the owner has
+since validated it as a practical correction.**
 
 This continues `M0F_SHIMMER_INVESTIGATION.md` (defect B) with the owner's
 pattern sweep in hand. Defect A — the character blinking — is unaffected by

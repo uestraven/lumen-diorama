@@ -78,12 +78,12 @@ stays in flash and is read directly by the blitter.
 
 | Section | Bytes | KiB |
 |---|---|---|
-| `.bss` | 477,668 | 466.5 |
+| `.bss` | 477,716 | 466.5 |
 | `.data` | 7,896 | 7.7 |
 | `.heap` (reserved minimum) | 2,048 | 2.0 |
 | `.ram_vector_table` | 272 | 0.3 |
-| **Total static** | **487,884** | **476.4** |
-| **Free** | **36,404** | **35.6** |
+| **Total static** | **487,932** | **476.5** |
+| **Free** | **36,356** | **35.5** |
 
 **Utilisation: 93.06%.**
 
@@ -241,15 +241,15 @@ next to.
 | | Bytes | KiB |
 |---|---|---|
 | Main striped SRAM | 524,288 | 512.0 |
-| Static allocations **[STATIC]** | 487,884 | 476.4 |
-| **Free** | **36,404** | **35.6** |
+| Static allocations **[STATIC]** | 487,932 | 476.5 |
+| **Free** | **36,356** | **35.5** |
 | Required safety margin | 16,384 | 16.0 |
-| **Uncommitted after the margin** | **20,020** | **19.6** |
+| **Uncommitted after the margin** | **19,972** | **19.5** |
 
 Plus, outside this region: 8 KiB of core 0 stack across both scratch banks (core 1 is not started, so its stack is zero bytes).
 
 **The provisional 16 KiB minimum uncommitted SRAM requirement is satisfied with
-19.6 KiB to spare.** `scripts/check_memory.py` enforces it and exits non-zero if
+19.5 KiB to spare.** `scripts/check_memory.py` enforces it and exits non-zero if
 a future change breaks it, so this fails at build time rather than at flash
 time.
 
@@ -375,7 +375,30 @@ The brief asks that these be distinguished, and the difference is instructive.
 The 8 KiB point is the one worth remembering: **70 KiB was never available as
 one block.** 62 KiB is, of which 35.6 KiB survives the firmware.
 
-### The runtime heap figure reconciles with the linker
+### The runtime figures reconcile with the linker EXACTLY — M0-F round 3
+
+The round-3 physical run produced the first byte-exact agreement:
+
+| | Value | Source |
+|---|---|---|
+| `__end__ − 0x20000000` | **485,896 B** | linker map |
+| `static memory below heap` | **485,896 B** | the board's `memory` command |
+| `__HeapLimit − __end__` | **38,392 B** | linker map |
+| `heap region` free | **38,392 B** | the board's `memory` command |
+| sum | 524,288 B | exactly 512 KiB |
+| `heap used` | **0 B** | after a 60-second run |
+
+Not approximately: the same integers. The no-dynamic-allocation rule is
+therefore confirmed on hardware rather than by inspection, and the memory model
+in this document is confirmed against the running board.
+
+The 2,024-byte difference against the linker-derived *total* is the structural
+offset explained below — the reserved `.heap` section the section-size sum
+includes and `__end__` excludes, less inter-section alignment. The alignment
+component varies by a few bytes between builds, so the offset is not a constant;
+its two causes are.
+
+### The earlier round-1 heap figure also reconciled
 
 The owner's round-1 `memory` command reported a **51,092-byte heap region**
 against the linker's 49,052 free bytes at that build:
@@ -414,8 +437,9 @@ hardware, and it is worth more than either figure alone.
 | Contingency, 50% | 5,500 B |
 | **Projected total** | **≈ 16,500 B** |
 
-Against **20,020 B** uncommitted: **≈ 3.4 KiB spare on top of the 16 KiB
-margin.**
+Against **19,972 B** uncommitted: **≈ 3.5 KiB spare on top of the 16 KiB
+margin** - or ≈ 5.5 KiB once the diagnostic-only allocations below are dropped
+from a production build.
 
 **Conclusion: the projected budget still supports the planned simulation, but
 the headroom is now thin rather than comfortable.** M0-F round 2 spent 12.6 KiB
@@ -426,11 +450,24 @@ Two levers exist if M1 needs the room back, in order of preference:
 
 | Lever | Recovers | Cost |
 |---|---|---|
-| Drop the bus-load generator from a non-diagnostic build | 1,024 B | Nothing; it exists only to test one shimmer hypothesis |
-| Halve the staging band to 6 physical rows | 5,760 B | Twice as many copies per region; the worst exposed write is already 3 µs against 925 µs of blanking, so this is close to free |
+| Drop the bus-load generator from a non-diagnostic build | 1,024 B | Nothing; it exists only to test a hypothesis now deferred |
+| Drop D06's benchmark histogram | 1,048 B | Nothing; the production baseline does not use D06 |
+| Halve the staging band to 6 physical rows | 5,760 B | Twice as many copies per region; the worst exposed write is already microseconds against ~987 µs of blanking, so this is close to free |
 
-Together those return 6,784 B, putting the headroom back to ≈ 10 KiB. Neither is
-needed yet, and neither will be done speculatively.
+Together those return 7,832 B. None is needed yet, and none will be done
+speculatively.
+
+### Diagnostic-only memory, for a production build
+
+| Item | Bytes | Load-bearing in production? |
+|---|---|---|
+| `lumen::hal::g_load_scratch` | 1,024 | No — bus-load generator only |
+| `lumen::diag::g_render_stats` | 1,048 | No — D06 benchmark histogram |
+| `lumen::diag::g_reader` | 104 | Only if the serial console goes entirely, which is not recommended |
+| **Reclaimable without touching anything load-bearing** | **≈ 2,072** | |
+
+The staging band, the framebuffer and the dirty-region list are **not** in this
+list: all three are production machinery.
 
 What would change that answer:
 - A second framebuffer (impossible — 900 KiB).

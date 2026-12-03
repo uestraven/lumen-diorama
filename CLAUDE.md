@@ -81,7 +81,7 @@ implementation detail, and needs the owner's agreement.
 
 | Milestone | Scope |
 |---|---|
-| **M0** | Dev environment, hardware investigation, diagnostic firmware, host tests, physical validation package. **Current milestone.** |
+| **M0** | Dev environment, hardware investigation, diagnostic firmware, host tests, physical validation package. **Current milestone — closure candidate prepared, `docs/milestones/M0_CLOSURE_CANDIDATE.md`.** |
 | M1 | Rendering engine and first Willowbrook scene. Requires M0 Gate B. |
 | M2 | Village construction and environment art. |
 | M3 | Inhabitant simulation: occupations, routines, needs. |
@@ -197,6 +197,7 @@ alternatives rejected. The existing ones:
 | `Surface` carries an origin, so staging addresses scene coordinates | `engine/include/lumen/raster.h` |
 | Pad drive/slew and DMA priority exposed, not changed, at boot | `firmware/hal/signal_tuning.h` |
 | No panel register is written for the shimmer investigation | `docs/milestones/M0F_SHIMMER_INVESTIGATION.md` §4 |
+| **Production baseline: 15 MHz / divider 5 / staged updates / 30 FPS, selected at boot** | `firmware/hal/display_timing.h`, `firmware/main.cpp` |
 | Pixel clock selectable at run time, so the owner can A/B it in one session | `firmware/hal/rgb_scanout.h` |
 | Scanout timing arithmetic in the engine, with tests, not in a document | `engine/include/lumen/scanout_timing.h` |
 | Divider 5 (15 MHz) chosen over a 128 MHz system clock with divider 4 | `docs/milestones/M0F_TIMING_INVESTIGATION.md` §5 |

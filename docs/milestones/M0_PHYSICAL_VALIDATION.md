@@ -14,6 +14,16 @@ looked uniform" is useful evidence; "PASS" alone is not.
 > **A note on honesty.** None of the tests below have been run. Nobody has had
 > this board in their hands. Every status in §18 says PENDING, and the firmware
 > was written entirely from Waveshare's published schematic, datasheets and
+> **SUPERSEDED FOR THE DISPLAY TESTS. The firmware now boots into the production
+> baseline - 15 MHz pixel clock, staged updates, the living landscape at 30 FPS -
+> rather than the D01..D07 cycle this guide describes. `visual off` restores the
+> cycle, so every test below still works, but the final acceptance procedure is
+> `M0_FINAL_ACCEPTANCE.md`.**
+>
+> The 18-test matrix in this document was exercised by the owner in round 1 and
+> reported as functionally successful; the completed per-test matrix was never
+> returned, so no individual test here is recorded as passed.
+>
 > driver source. It compiles cleanly and the host-side tests pass, but that
 > says nothing about whether it drives your panel. If something does not work,
 > that is useful information, not a failure on your part.
@@ -1343,3 +1353,56 @@ A clear description of a failure is more valuable than a guess at its cause.
 | The 30-minute test fails | Highest priority. A product meant to run for weeks cannot reset in half an hour. |
 
 **M1 does not begin until Gate B passes and you say so.**
+
+
+---
+
+## Round-3 physical results and the final matrix
+
+Recorded here because this is the document the matrix lives in. The display
+tests have moved on through three M0-F rounds; the authoritative records are:
+
+| Round | Guide | Outcome |
+|---|---|---|
+| M0-F round 1 | `M0F_VISUAL_VALIDATION.md` §15 | V01/V03 experiment confirmed; two defects found |
+| M0-F round 2 | `M0F_VISUAL_VALIDATION_2.md` §14 | Pattern sweep; one hypothesis refuted, one weakened |
+| M0-F round 3 | this section | Both corrections validated |
+| M0 closure | `M0_FINAL_ACCEPTANCE.md` | **outstanding** |
+
+### Round 3, as reported by the owner — firmware `747eae2d1685`
+
+| Item | Result | Kind of evidence |
+|---|---|---|
+| Test B | **successful** | owner observation |
+| `pclk 15` (15 MHz integer divider) | **eliminated the visible shimmering** | owner observation |
+| Staged rendering path at 30 FPS | **worked flawlessly** | owner observation |
+| Character blinking | **none objectionable** | owner observation |
+| Application rate | 30.01 FPS (1,827 updates / 60,882 ms) | board telemetry |
+| Panel refresh | 57.72 Hz (3,514 frames) | board telemetry |
+| DMA errors | 0 | board telemetry |
+| Stall recoveries | 0 | board telemetry |
+| Runtime free heap | 38,392 B, 0 used | board telemetry |
+| Static below heap | 485,896 B — **matches the linker map exactly** | board telemetry + map |
+| Core 0 stack reservation | 8,192 B | board telemetry |
+| RTC | `OSCILLATOR_STOPPED` — expected without a cell on BAT1 | board telemetry |
+
+**Not reported, and not assumed anywhere:** individual static pattern ratings at
+15 MHz, framebuffer checksums, the load / bus-priority / pad-drive experiments,
+and the commensurability probes. Dispositions in
+`M0_CLOSURE_CANDIDATE.md` §5.
+
+### Gate B status
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Display works, stable | **owner-confirmed** | rounds 1 and 3 |
+| ≥ 10 FPS | **met** — 30.01 FPS staged, 18.62 FPS on D06 | rounds 1 and 3 telemetry |
+| Memory measurements support the architecture | **met, byte-exact** | round 3 telemetry vs linker map |
+| USB diagnostics work | **owner-confirmed** | all three rounds used them |
+| Runs without a microSD card | **owner-confirmed** | no card fitted in any round |
+| RTC works | **to confirm** — two commands | `M0_FINAL_ACCEPTANCE.md` §7A |
+| RTC retention | **UNVERIFIED, needs hardware** | §7B; owner deferral required |
+| 30-minute soak | **outstanding at the production baseline** | §5 |
+| Three power cycles | **outstanding** | §6 |
+| Rendering architecture formally approved | **outstanding** | §9 |
+| Owner approves progression | **outstanding** | §9 |

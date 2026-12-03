@@ -1,26 +1,48 @@
 # Project Status
 
-**Updated: 2026-12-02 (round 2)**
+**Updated: 2026-12-03 (M0 closure candidate)**
 
 | | |
 |---|---|
 | **Milestone** | M0 — Hardware Validation and Repository Initialization |
-| **Sub-milestone** | M0-F — visual stability, round 3 (RGB signal timing) |
+| **Sub-milestone** | M0-F — **complete**; M0 closure candidate prepared |
 | **Gate A** | **PASS** |
 | **Gate B** | **PENDING** |
-| **M0** | **OPEN — awaiting physical visual validation** |
+| **M0** | **OPEN — closure candidate awaiting final physical acceptance** |
 | **M1** | **NOT STARTED** |
-| **Blocking** | The board's owner running `docs/milestones/M0F_VISUAL_VALIDATION_3.md` |
+| **Blocking** | The board's owner running `docs/milestones/M0_FINAL_ACCEPTANCE.md` |
 
 ---
 
 ## Where things stand
 
-The firmware **has** run on the owner's board. It brought the panel up, the
-benchmark produced real figures (18.62 FPS application rate against D06, 61.58 Hz
-measured refresh, 99.97 % render CPU, zero DMA errors), and the owner reported
-one material visual defect: the picture looked **dim and flashy rather than
-stationary**.
+**Both visual defects found during M0-F now have corrective implementations the
+owner has physically validated**, and both are the firmware's default at boot.
+M0 has a closure candidate: `docs/milestones/M0_CLOSURE_CANDIDATE.md`.
+
+| Defect | Correction | Owner's verdict |
+|---|---|---|
+| Character blinking in the multi-object scene | Staged complete-region composition into an 11,520-byte band | "worked flawlessly" at 30 FPS |
+| Fine shimmer on detailed imagery | 15 MHz integer-divider pixel clock | "eliminated the visible shimmering" |
+
+Neither mechanism claim is stronger than the evidence: the blink fix is
+supported by 345 host tests *and* the owner's observation; the shimmer fix is a
+practical correction whose electrical mechanism was never measured, and no panel
+timing compliance is claimed.
+
+Round-3 telemetry closed two long-standing questions. The measured refresh rate
+was **57.72 Hz against 57.726 Hz computed**, confirming the timing arithmetic
+describes the hardware. And the runtime memory figures matched the linker map
+**to the byte** — 485,896 bytes below the heap, 38,392 bytes of heap region,
+zero used — which is the first exact agreement between the two and confirms the
+no-dynamic-allocation rule on real hardware.
+
+### How it started
+
+The firmware ran on the owner's board, brought the panel up, produced real
+benchmark figures (18.62 FPS against D06, 61.58 Hz refresh, 99.97 % render CPU,
+zero DMA errors), and the owner reported one material visual defect: the picture
+looked **dim and flashy rather than stationary**.
 
 M0-F round 1 investigated that, implemented seven controlled modes, and the
 owner tested them. **The main hypothesis was confirmed**: V01 and V03 show a

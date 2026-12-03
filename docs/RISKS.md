@@ -444,8 +444,8 @@ Not risks — things that are simply true and should not surprise anyone.
 
 | | |
 |---|---|
-| **Severity** | High, now mitigated |
-| **Status** | Fix implemented, physical validation PENDING |
+| **Severity** | High, corrected |
+| **Status** | **Fix physically validated by the owner** at 30 FPS; adopted as the production baseline |
 
 The RGB interface has no frame memory, so the scanout DMA reads the framebuffer
 continuously and any sequence of writes is visible in whatever intermediate
@@ -459,8 +459,14 @@ covering it - in an 11,520-byte staging buffer and copied in whole, so the
 framebuffer transitions directly from old content to new. Host-tested for
 atomicity after every band copy. See `docs/milestones/M0F_BLINK_INVESTIGATION.md`.
 
-**Residual.** Whether the panel is visibly stable is unverified. The exposed
-write interval is now instrumented but has never been measured on hardware.
+**Validated.** The owner reported the staged path "worked flawlessly" at 30 FPS
+with no objectionable blinking, across 1,827 updates and 3,514 panel frames with
+zero DMA errors and zero stall recoveries.
+
+**Residual.** The framebuffer-write interval was in the truncated part of the
+log and is still not known as a number; the residual in the reported breakdown
+bounds it from above but does not measure it. Beam-wait time was counted but not
+totalled, which is now fixed. See `M0_CLOSURE_CANDIDATE.md` §2.
 
 ---
 
@@ -468,8 +474,8 @@ write interval is now instrumented but has never been measured on hardware.
 
 | | |
 |---|---|
-| **Severity** | Medium to High - affects the product's whole purpose |
-| **Status** | Under investigation, no fix |
+| **Severity** | Medium to High - affected the product's whole purpose |
+| **Status** | **Practically corrected.** Mechanism not independently proven. |
 
 The owner reports a fine shimmer across detailed imagery that is present when
 the framebuffer is provably not being written, is unaffected by backlight
@@ -481,10 +487,18 @@ does not track the number of switching data lines), and panel inversion on
 mid-tones (refuted - all three uniform grays are clean). See
 `docs/milestones/M0F_TIMING_INVESTIGATION.md`.
 
-**It may not be fixable in firmware.** If it is inherent to the panel or the
-board's wiring, the honest outcomes are to live with it, to change the artwork
-to avoid the spatial frequencies that trigger it, or to change hardware. A
-26-pattern diagnostic suite exists to find out which.
+**Corrected in firmware.** The owner's pattern sweep refuted panel inversion on
+mid-tones and weakened the undriven-input hypothesis; the remaining candidate
+was the fractional clock divider, and switching to an integer divider (15 MHz,
+`pclk 15`) eliminated the visible shimmering. That configuration is now the
+production baseline.
+
+**What is not claimed:** that the electrical mechanism has been proven - no
+oscilloscope was used - or that panel timing compliance has been demonstrated -
+the ST7701S data sheet is not available. Panel inversion interacting with the
+stripe period was never excluded as a contributor. The artefact is gone; why it
+was there rests on arithmetic that matched the outcome, which is weaker than a
+measurement and is recorded as such.
 
 ---
 
@@ -513,3 +527,35 @@ asymmetric PCLK duty cycle in the PIO program (costed, not implemented), or pad
 drive strength. The ST7701S's required setup time is unknown to this project, so
 none of these figures can be called a violation - only a difference between
 configurations.
+
+---
+
+## R21 — The RTC cannot retain time without a backup cell
+
+| | |
+|---|---|
+| **Severity** | Low for M0, **Medium for the product** |
+| **Status** | Open; a limitation of the board as delivered, not a firmware defect |
+
+The PCF85063A has a single supply pin and keeps time only while powered. This
+board brings a backup supply in on `BAT1` (SH1.0 2-pin, through a 1N5819 diode
+and a 100 kΩ resistor). With nothing fitted there, removing USB power stops the
+oscillator, the chip sets its oscillator-stop flag, and the time is lost.
+
+The owner's round-3 log reports exactly that. **A firmware audit found no
+defect:** boot writes only Control_1 and never the seconds register, so it
+cannot clear the flag or disturb a running clock; `rtc set` clears the flag and
+verifies that it cleared. `M0_CLOSURE_CANDIDATE.md` §6 has the audit item by
+item.
+
+**Does not block M0.** Retention was always optional physical test P16, not a
+Gate B requirement, but closing M0 with it UNVERIFIED needs the owner's explicit
+agreement rather than silence.
+
+**Does affect the product.** LUMEN's premise includes real-world-synchronised
+day and night, and without retention wall-clock time is lost on every power
+interruption. Four options are costed in `M0_CLOSURE_CANDIDATE.md` §6; the
+recommendation for M1 is flash-persisted time as the default, with the RTC used
+when trustworthy and a fitted cell as an optional accuracy upgrade. Note that
+constraint 5 says the project must not *require* additional electronics, so a
+cell cannot be the only answer.

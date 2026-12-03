@@ -1,8 +1,22 @@
 # M0-F Defect A — Character blinking in the multi-object scene
 
-**Status: a defect in the update path is CONFIRMED by construction and by test.
-Its magnitude on hardware is UNMEASURED. The fix is implemented and awaits
-physical validation.**
+> **OUTCOME: the owner validated the staged path and reported it "worked
+> flawlessly" at 30 FPS, with no objectionable character blinking.** Staged
+> complete-region composition and the 11,520-byte bounded staging band are now
+> the production baseline and are selected at boot.
+>
+> Telemetry from that run: 1,827 updates in 60.882 s (30.01 FPS), 3,514 panel
+> frames (57.72 Hz), 3 dirty regions and 12 staging bands in the last update,
+> 2.00% of the panel updated, **0 DMA errors, 0 stall recoveries**.
+>
+> The legacy path is retained as a diagnostic (`visual path legacy`) so the
+> defect can still be reproduced, and the magnitude question below is partly
+> answered: see `M0_CLOSURE_CANDIDATE.md` §2 for what the telemetry does and
+> does not establish about the framebuffer-write interval, which was in the
+> truncated part of the log.
+
+**Status: the defect was CONFIRMED by construction and by test, and the fix has
+now been physically validated by the owner under the reported test conditions.**
 
 Treated as a separate problem from the residual shimmer
 (`M0F_SHIMMER_INVESTIGATION.md`). Nothing here assumes that correcting one

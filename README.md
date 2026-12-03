@@ -19,45 +19,64 @@ Entirely offline.
 | | |
 |---|---|
 | **Milestone** | **M0 — Hardware Validation and Repository Initialization** |
-| **Sub-milestone** | **M0-F — visual stability, round 3 (RGB signal timing)** |
+| **Sub-milestone** | **M0-F — complete. M0 closure candidate prepared.** |
 | **Gate A** (software ready for physical validation) | **PASS** |
 | **Gate B** (physical validation complete) | **PENDING** |
-| **Next action** | **The board's owner runs [`docs/milestones/M0F_VISUAL_VALIDATION_3.md`](docs/milestones/M0F_VISUAL_VALIDATION_3.md)** |
+| **Next action** | **The board's owner runs [`docs/milestones/M0_FINAL_ACCEPTANCE.md`](docs/milestones/M0_FINAL_ACCEPTANCE.md)** |
 
-The firmware has run on the owner's board through two rounds. Round 1 confirmed
-the main M0-F hypothesis — an identical picture is stable when written once and
-flickers when rewritten continuously — and left **two defects**:
+The firmware has run on the owner's board through three M0-F rounds. **Both
+visual defects found during M0-F now have corrective implementations that the
+owner has physically validated**, and both are the default at boot:
 
-- **Defect A, character blinking.** Three characters plus animated water and
-  smoke blinked several times a second. Root cause found: a localized update
-  erased each character and redrew it in a later pass, so the panel could be
-  shown a frame with the characters missing. Fixed by composing each dirty
-  region complete in an 11,520-byte staging buffer and copying the finished
-  region in. [`M0F_BLINK_INVESTIGATION.md`](docs/milestones/M0F_BLINK_INVESTIGATION.md)
-- **Defect B, a fine shimmer on detailed imagery.** Present when the framebuffer
-  is not being written, unaffected by brightness, absent on flat colour. **Not a
-  rendering defect.** The owner's pattern sweep then refuted panel inversion on
-  mid-tones, weakened the undriven-input theory, and pointed at the pixel clock:
-  the divider 4.6875 is not an integer, so the window the panel's data has to
-  settle in alternates between 4 and 5 processor cycles. An integer divider
-  (15 MHz, 57.7 Hz) is implemented and selectable at run time with `pclk 15`.
-  Still unconfirmed. [`M0F_TIMING_INVESTIGATION.md`](docs/milestones/M0F_TIMING_INVESTIGATION.md)
+- **Defect A, character blinking — CORRECTED.** A localized update erased each
+  character and redrew it in a later pass, so the panel could be shown a frame
+  with the characters missing. Fixed by composing each dirty region complete in
+  an 11,520-byte staging buffer and copying the finished region in. The owner
+  reports it "worked flawlessly" at 30 FPS.
+  [`M0F_BLINK_INVESTIGATION.md`](docs/milestones/M0F_BLINK_INVESTIGATION.md)
+- **Defect B, a fine shimmer on detailed imagery — PRACTICALLY CORRECTED.** Not
+  a rendering defect: it was present when the framebuffer was not being written.
+  The owner's pattern sweep refuted panel inversion on mid-tones and weakened
+  the undriven-input theory, leaving the clock divider: 4.6875 is not an integer,
+  so the window the panel's data has to settle in alternated between 4 and 5
+  processor cycles. An integer divider — **15 MHz, 57.726 Hz** — eliminated the
+  visible shimmering. The mechanism is **not** independently proven and no panel
+  timing compliance is claimed.
+  [`M0F_TIMING_INVESTIGATION.md`](docs/milestones/M0F_TIMING_INVESTIGATION.md)
 
-**No acceptance criterion is marked passed.** Gate B remains PENDING, the
-completed 18-test functional matrix has not been returned, and the round-2
-criteria (B1–B7, C1–C5) are all PENDING.
+### The production baseline, selected automatically at boot
+
+| | |
+|---|---|
+| System clock | 150 MHz, rated maximum |
+| Pixel clock | **15 MHz, divider 5 (integer)** |
+| LCD refresh | 57.726 Hz computed, **57.72 Hz measured** |
+| Framebuffer | one, native 480 × 480 RGB565 |
+| Update path | staged complete-region composition, 11,520 B band |
+| Application target | 30 FPS, provisional |
+
+No serial command is needed. The D01–D07 cycle (`visual off`), the superseded
+renderer (`visual path legacy`) and the superseded timing (`pclk 16`) all remain
+as diagnostics.
+
+**M0 is not closed.** Nine acceptance items remain, covering autonomous boot, a
+30-minute soak, three power cycles, runtime memory stability and the RTC — all in
+[`M0_FINAL_ACCEPTANCE.md`](docs/milestones/M0_FINAL_ACCEPTANCE.md). Gate B
+remains PENDING.
 
 | Measured | Where it came from |
 |---|---|
 | Host tests | 345 passing, 17,319,251 assertions, clean under ASan/UBSan/LSan |
-| Firmware flash | 111,552 B (0.66% of 16 MB) |
-| Firmware SRAM | 487,920 B of 512 KiB (93.06%), **35.5 KiB free** |
+| Firmware flash | 112,344 B (0.67% of 16 MB) |
+| Firmware SRAM | 487,932 B of 512 KiB (93.06%), **35.5 KiB free** |
 | Framebuffer | 460,800 B (450 KiB) |
 | Staging buffer | 11,520 B — one 480 × 12 band, not a second framebuffer |
 | Computed refresh rate | 61.57 Hz — derived from the PIO timing |
 | **Measured refresh rate** | **61.58 Hz** — owner's `bench report` |
 | **Measured application rate** | **18.62 FPS** on D06, 99.97% CPU — owner's `bench report` |
-| **Measured localized rate** | **60.00 FPS** — owner's round-1 `visual status` |
+| **Measured localized rate** | **30.01 FPS** at the production baseline — owner's round-3 telemetry |
+| **Measured refresh** | **57.72 Hz** against 57.726 Hz computed |
+| **Runtime heap used** | **0 B** after 60 s — matches the linker map to the byte |
 
 Those measured figures are the owner's. The D06 figure is against the
 representative workload, which is unchanged; the localized figure is a different
@@ -218,7 +237,9 @@ third_party/ vendored dependencies and licences
 | [`CLAUDE.md`](CLAUDE.md) | Project vision, constraints, milestone boundaries, approval gates, and the things that will bite you. Read before changing anything. |
 | [`docs/milestones/M0.md`](docs/milestones/M0.md) | What M0 did, requirement by requirement, including six stated deviations |
 | [`docs/milestones/M0_PHYSICAL_VALIDATION.md`](docs/milestones/M0_PHYSICAL_VALIDATION.md) | The owner's hands-on guide and the 18-test validation matrix |
-| [`docs/milestones/M0F_VISUAL_VALIDATION_3.md`](docs/milestones/M0F_VISUAL_VALIDATION_3.md) | **Current task.** Round-3 guide: the pixel-clock A/B, the commensurability sweep, and the experiments round 2 left unrun |
+| [`docs/milestones/M0_CLOSURE_CANDIDATE.md`](docs/milestones/M0_CLOSURE_CANDIDATE.md) | **The closure report**: production baseline, defect dispositions, deferred experiments, RTC findings, memory reconciliation |
+| [`docs/milestones/M0_FINAL_ACCEPTANCE.md`](docs/milestones/M0_FINAL_ACCEPTANCE.md) | **Current task.** The final acceptance procedure, Windows 11 + PuTTY |
+| [`docs/milestones/M0F_VISUAL_VALIDATION_3.md`](docs/milestones/M0F_VISUAL_VALIDATION_3.md) | Round 3, completed: the pixel-clock A/B |
 | [`docs/milestones/M0F_TIMING_INVESTIGATION.md`](docs/milestones/M0F_TIMING_INVESTIGATION.md) | Round 3: hypothesis ranking after the pattern sweep, the corrected setup-window arithmetic, and the integer-divider feasibility assessment |
 | [`docs/milestones/M0F_VISUAL_VALIDATION_2.md`](docs/milestones/M0F_VISUAL_VALIDATION_2.md) | Round 2, partly completed, with the pattern results recorded |
 | [`docs/milestones/M0F_BLINK_INVESTIGATION.md`](docs/milestones/M0F_BLINK_INVESTIGATION.md) | Defect A: why the characters blinked, what was refuted along the way, and the staged-update fix |
@@ -237,7 +258,7 @@ third_party/ vendored dependencies and licences
 | [`docs/hardware/GPIO_SAFETY_AUDIT.md`](docs/hardware/GPIO_SAFETY_AUDIT.md) | Per-pin electrical safety audit: can this firmware harm the non-touch board? |
 | [`docs/hardware/SOURCES.md`](docs/hardware/SOURCES.md) | Every source consulted, with URL, date and SHA-256 |
 | [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md) | Toolchain installation and build instructions |
-| [`docs/RISKS.md`](docs/RISKS.md) | 20 risks and the known limitations |
+| [`docs/RISKS.md`](docs/RISKS.md) | 21 risks and the known limitations |
 | [`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md) | M0 through M6 |
 | [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) | Current state, updated as work proceeds |
 

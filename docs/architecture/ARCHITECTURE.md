@@ -300,6 +300,8 @@ so the published SHA-256 identifies the source rather than the build run.
 |---|---|
 | Architecture B: single native framebuffer in SRAM | `DISPLAY_ARCHITECTURE.md` §5. Only option with hardware precedent; budget closes with 32 KiB spare. |
 | Whole-frame DMA, not vendor chunking | 925 µs re-arm slack instead of ~500 ns. `DISPLAY_ARCHITECTURE.md` §6. |
+| **Production baseline: 15 MHz pixel clock, divider 5** | The fractional divider 4.6875 made the PCLK low phase alternate between 4 and 5 system cycles, compressing the data setup window. An integer divider removes the shorter one. Owner-validated as eliminating the shimmer; mechanism not independently proven. `M0F_TIMING_INVESTIGATION.md` |
+| **Production baseline selected at boot, not by command** | M0 closure requires autonomous operation. The diagnostics are displaced, not removed. `firmware/main.cpp` |
 | Localized dirty-region updates, not full-frame redraw | A full frame takes ~54 ms against a 16.24 ms scanout period, so sprites are absent from the framebuffer for part of every cycle. `M0F_VISUAL_INVESTIGATION.md` §3. |
 | `Surface` carries a clip rectangle | Makes a region compose provably identical to the same region of a full compose — the property localized updates depend on, and the one `test_still_scene.cpp` asserts. |
 | 150 MHz, not Waveshare's 240 MHz | Constraint 3. The PIO divider is exact at 150 MHz. §7. |
