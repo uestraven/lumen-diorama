@@ -111,6 +111,6 @@ Artifacts
 
 SHA-256
 -------
-  c1b804ef7a58396ee1811605f34a8fa1322a8078082afb9dc0b4437114ba3a9b  lumen-m0.uf2
-  a9b4e0a6e7db75a9ae96695562de9574f0aeedb572dcbb13ae20cb642c4e18bf  lumen_m0_diagnostics.elf
+  a6ff58f6f1374e59a2a86fd71cd4cffb8f352acbd3c54450afb3b7d4bc783133  lumen-m0.uf2
+  10601788f33e56b08553e4d20f0abcd91c6ef9a86bed9d99e892583b0ef8c205  lumen_m0_diagnostics.elf
 

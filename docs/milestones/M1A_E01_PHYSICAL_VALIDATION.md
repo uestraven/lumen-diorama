@@ -12,9 +12,10 @@ Allow about **45 minutes**, plus a soak you can leave running.
 |---|---|
 | **Filename** | **`lumen-m0.uf2`** |
 | **Size** | **2,657,792 bytes** |
-| **SHA-256** | **`c1b804ef7a58396ee1811605f34a8fa1322a8078082afb9dc0b4437114ba3a9b`** |
-| **Build commit** | **`e61c87a1de89102ef688578567cddd9d0bb91b28`** (`e61c87a1de89` read back from the ELF) |
+| **SHA-256** | **`a6ff58f6f1374e59a2a86fd71cd4cffb8f352acbd3c54450afb3b7d4bc783133`** |
+| **Build commit** | **`3ded31b0f0835ab7c5c90b2fa2ab6985b869c604`** (`3ded31b0f083` read back from the ELF) |
 | Toolchain | arm-none-eabi-gcc 14.2.1, Pico SDK 2.3.1 |
+| Note | The build commit is the **source** commit. This document is committed afterwards, so the commit containing it is one later — a checksum manifest cannot contain its own commit hash |
 | Platform | rp2350-arm-s, 150 MHz, **not overclocked** |
 
 The file is in `dist/`. Full provenance in `dist/BUILD_METADATA.txt`.
@@ -74,7 +75,7 @@ alone on the panel. Those are physical questions and only you can answer them.
 Get-FileHash .\lumen-m0.uf2 -Algorithm SHA256 | Format-List
 ```
 
-It must read `c1b804ef7a58396ee1811605f34a8fa1322a8078082afb9dc0b4437114ba3a9b`.
+It must read `a6ff58f6f1374e59a2a86fd71cd4cffb8f352acbd3c54450afb3b7d4bc783133`.
 
 1. Unplug the board. 2. Hold **BOOT**, plug in USB-C, release **BOOT**.
 3. Drag the UF2 onto the `RP2350` drive. 4. It reboots. That is correct.

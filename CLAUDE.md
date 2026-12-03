@@ -105,7 +105,7 @@ implementation detail, and needs the owner's agreement.
 | Milestone | Scope |
 |---|---|
 | **M0** | Dev environment, hardware investigation, diagnostic firmware, host tests, physical validation package. **COMPLETE — Gate B passed 2026-12-03. `docs/milestones/M0_FINAL_REPORT.md`.** |
-| M1 | Rendering engine and first Willowbrook scene. **Current milestone.** M1-A artistic resolution study **in progress, at the environmental animation handoff** (`docs/art/M1A_ENVIRONMENT_CONTRACT.md`): static comparison validated on hardware (`docs/milestones/M1A_PHYSICAL_VALIDATION.md`), **artistic selection pending**, animation formats confirmed (`docs/art/M1A_ANIMATION_SPEC.md`); then M1-B asset architecture, M1-C production renderer, M1-D artistic proof of concept. |
+| M1 | Rendering engine and first Willowbrook scene. **Current milestone.** M1-A **E01 waterwheel implemented, awaiting physical validation** (`docs/milestones/M1A_E01_PHYSICAL_VALIDATION.md`): static comparison validated on hardware (`docs/milestones/M1A_PHYSICAL_VALIDATION.md`), **artistic selection pending**, animation formats confirmed (`docs/art/M1A_ANIMATION_SPEC.md`); then M1-B asset architecture, M1-C production renderer, M1-D artistic proof of concept. |
 | M2 | Village construction and environment art. |
 | M3 | Inhabitant simulation: occupations, routines, needs. |
 | M4 | Time, weather, seasons, events. |
@@ -113,7 +113,7 @@ implementation detail, and needs the owner's agreement.
 | M6 | Enclosure design and fabrication. |
 | M7 | Battery-operation evaluation and the production configuration mechanism. `docs/architecture/POWER_AND_TIME.md`. |
 
-**M0 is closed. M1-A is in progress and stops at the environmental animation handoff.**
+**M0 is closed. M1-A stops at the E01 physical validation handoff.**
 Do not begin M1-B, M1-C or M1-D, and do not make the artistic selection — that
 is the owner's.
 
@@ -260,6 +260,11 @@ alternatives rejected. The existing ones:
 | **Validators compare each frame against the BACKGROUND inside a permitted-change mask, not phases against each other** - a region wrong the same way in every frame defeats a phase diff | `M1A_ENVIRONMENT_CONTRACT.md` §4b |
 | **The wheel and the water striking it are ONE element** - the declared waterfall lies 82% inside the wheel tile and their motion is not independent | `M1A_ENVIRONMENT_CONTRACT.md` §4c |
 | **One environmental element is commissioned at a time; the waterwheel is first** | `M1A_ENVIRONMENT_CONTRACT.md` §13 |
+| **Animation phase is DERIVED from elapsed time, never accumulated** - an accumulated remainder drifts systematically, and a phase counted in updates runs at the render rate | `engine/include/lumen/anim_phase.h` |
+| **A dirty region is marked only when the animation frame actually changes** - at 30 FPS a 150 ms phase changes one update in 4.5 | `firmware/renderer/waterwheel.cpp` |
+| **Disabling an animation RESTORES the background** - frame 0 is a rotation phase, not the still scene | `firmware/renderer/waterwheel.cpp` |
+| **One `draw_asset_frame()` serves both vertical overlay atlases and directions-across character sheets** | `engine/include/lumen/asset_image.h` |
+| **The importer rejects unknown manifest keys** | `tools/asset_import.py`, risk R35 closed |
 | **Environmental phase changes have no deadline, so a per-update area budget may refuse a spike** | `M1A_ENVIRONMENT_CONTRACT.md` §7, risk R39 |
 | **Region kinds are VALIDATION CLASSES, not identity labels** - hence one new `animated` kind rather than one per element | `M1A_ENVIRONMENT_CONTRACT.md` §2 |
 | **Animation regions live in the candidate manifest, validated in the same pass as the art** | `docs/art/M1A_ANIMATION_SPEC.md` §5 |

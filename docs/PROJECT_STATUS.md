@@ -1,6 +1,6 @@
 # Project Status
 
-**Updated: 2026-12-03 — M0 CLOSED; M1-A at the ENVIRONMENTAL ANIMATION handoff**
+**Updated: 2026-12-03 — M0 CLOSED; M1-A E01 waterwheel IMPLEMENTED, awaiting physical validation**
 
 | | |
 |---|---|
@@ -218,6 +218,9 @@ physical results: `M1A_PHYSICAL_VALIDATION.md`.
 | **Artistic selection** | **The owner's.** Preliminary preference is Candidate B; the final selection is **pending** |
 | Production sprite sheets | Not commissioned. The contract is agreed; the art is not drawn. **Paused**, not cancelled |
 | **Environmental animation** | **Contract COMPLETE** — `docs/art/M1A_ENVIRONMENT_CONTRACT.md`. E01 waterwheel, E02 waterfall, E03 river, E04 smoke, E05 vegetation. Ambient wildlife deferred. **Artwork production is the next step** |
+| **E01 waterwheel** | **IMPLEMENTED AND PACKAGED.** `lumen-m0.uf2`, 2,657,792 B, SHA-256 `a6ff58f6f1374e59a2a86fd71cd4cffb8f352acbd3c54450afb3b7d4bc783133`, built from `3ded31b0f083`. **Physical validation PENDING** - `docs/milestones/M1A_E01_PHYSICAL_VALIDATION.md` |
+| E01 approved configuration | 16 frames, 150 ms a phase, 2,400 ms loop, 3.125 RPM (eightfold symmetry: 8 loops = 1 revolution, 19.2 s). Rect `[78,188,82,81]`, raw RGB565 opaque tiles, 212,544 B flash, **zero SRAM** |
+| E01 verification, reproduced by the project importer | 76/76 package checksums; supplied background **byte-identical** to the committed candidate B; 2,013 distinct RGB565; permitted mask 4,101 px; **0 pixels outside the mask differ from the background across all 16 frames**; moving footprint 3,742 px; 16/16 unique frames |
 | Environmental architecture | **APPROVED** by the owner, 2026-12-03, subject to clarifications. **First pilot: E01 waterwheel alone, Candidate B.** E02-E05 not commissioned |
 | Waterwheel region | **`[76,184,86,90]`, 7,740 px, hub ~`[105,230]`** - owner-supplied, provisional artistic bounds |
 | Wheel representation | **RGB565 forced**: the crop has **2,369 distinct RGB565 colours** against an indexed ceiling of 256, so pixel-identity and an indexed tile are mutually exclusive. RGB565 overlays are **not supported by the importer today** |

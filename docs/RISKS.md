@@ -1042,7 +1042,7 @@ boundary.
 | | |
 |---|---|
 | **Severity** | **Medium, and the most insidious of the current gaps** |
-| **Status** | Open. Found while confirming what the importer actually accepts |
+| **Status** | **CLOSED 2026-12-03.** The importer now rejects unknown keys, naming the offender and the accepted set, with a self-test asserting it |
 
 `tools/asset_import.py` has **no unknown-key rejection.** A manifest entry
 carrying `walk_frame_ms`, `walk_cycle_px` and `walk_phase_px` — the fields the
@@ -1286,8 +1286,8 @@ authored from one fixed plate.
 
 | | |
 |---|---|
-| **Severity** | Medium — it blocks the first environmental pilot until implemented |
-| **Status** | Open. Identified before artwork production, which is why it is cheap |
+| **Severity** | Medium — it blocked the first environmental pilot |
+| **Status** | **CLOSED 2026-12-03.** Raw RGB565 overlays are implemented, the E01 atlas is stored at 212,544 B unquantised, and the permitted-change mask proves its stationary pixels equal the background exactly |
 
 `tools/asset_import.py` stores every `animation_overlay` **indexed**: the build
 path tests for `background_rgb565` and `occlusion_mask` and everything else falls

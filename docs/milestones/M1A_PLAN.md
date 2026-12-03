@@ -49,7 +49,7 @@ environment must feel alive independently of its inhabitants.*
 | 4 | Candidate B right-facing Traveler | **APPROVED** |
 | 5 | Candidate B Traveler toward / left / away | **DELIVERED, approval pending** |
 | **6** | **Environmental animation contract** | **DONE — `docs/art/M1A_ENVIRONMENT_CONTRACT.md`** |
-| **7** | **E01 waterwheel only — the first environmental pilot** | **NEXT — art agent.** Candidate B. **E02–E05 are not commissioned** |
+| **7** | **E01 waterwheel** | **ARTWORK APPROVED AND INTEGRATED.** Firmware packaged; **physical validation pending** — `M1A_E01_PHYSICAL_VALIDATION.md`. E02–E05 **not commissioned** |
 | 8 | The three specified code changes, plus environmental ones | Specified, **not written** |
 | 9 | Physical environmental comparison | Procedure written: `M1A_ENVIRONMENT_COMPARISON.md` |
 | 10 | Physical Traveler pilot | Planned: `M1A_TRAVELER_PILOT.md`. Waits on step 5's approval |
