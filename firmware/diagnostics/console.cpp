@@ -48,6 +48,26 @@ std::uint32_t g_last_clock_report_ms = 0;
 constexpr std::uint32_t kHeartbeatIntervalMs = 5000;
 constexpr std::uint32_t kClockReportIntervalMs = 30000;
 
+// Diagnostic verbosity.
+//
+// `quiet` prints nothing unsolicited at all, which is what a production build
+// will eventually default to - a desk ornament that chatters into a serial port
+// nobody is reading is just burning cycles. `normal` is the M0 behaviour and
+// remains the default for this diagnostic firmware, because the owner's
+// validation evidence comes out of that stream. `verbose` adds the update
+// timing breakdown for when something is being chased.
+enum class LogLevel : int { kQuiet = 0, kNormal, kVerbose };
+LogLevel g_log_level = LogLevel::kNormal;
+
+const char* log_level_name(LogLevel l) {
+    switch (l) {
+        case LogLevel::kQuiet: return "quiet (nothing unsolicited)";
+        case LogLevel::kNormal: return "normal (heartbeat + clock)";
+        case LogLevel::kVerbose: return "verbose (heartbeat + timing breakdown)";
+    }
+    return "unknown";
+}
+
 // The storage test needs 2 x kPayloadBytes of scratch (4 KiB). That is NOT a
 // static array: the read/write test is deferred in M0, and reserving 4 KiB of a
 // 44 KiB remaining-SRAM budget for a feature that cannot run would be wasteful.
@@ -313,6 +333,57 @@ void report_storage() {
     }
 }
 
+// One short phrase naming what the panel is actually showing.
+//
+// The heartbeat and `status` both use it, so they cannot disagree.
+void describe_active_workload(char* out, std::size_t cap) {
+    if (out == nullptr || cap == 0) {
+        return;
+    }
+    if (!visual_active()) {
+        std::snprintf(out, cap, "test=%s phase=%d/%d", runner_current_name(),
+                      runner_sequencer().phase() + 1,
+                      runner_sequencer().info().phase_count);
+        return;
+    }
+    switch (visual_current()) {
+        case VisualMode::kIsolation:
+            std::snprintf(out, cap, "mode=iso%d path=%s fps=%d", visual_current_iso(),
+                          visual_path() == VisualPath::kStaged ? "staged" : "legacy",
+                          visual_requested_fps());
+            return;
+        case VisualMode::kPattern:
+            std::snprintf(out, cap, "mode=pat:%s held",
+                          static_pattern_name(visual_current_pattern()));
+            return;
+        case VisualMode::kBench10:
+            std::snprintf(out, cap, "mode=bench10 path=%s fps=%d",
+                          visual_path() == VisualPath::kStaged ? "staged" : "legacy",
+                          visual_requested_fps());
+            return;
+        case VisualMode::kV01Static:
+        case VisualMode::kV02Brightness:
+            // Composed once and held: no update path or rate applies.
+            std::snprintf(out, cap, "mode=V0%d held", static_cast<int>(visual_current()));
+            return;
+        case VisualMode::kOff:
+            // visual_active() already excluded this. Listed so -Wswitch-enum
+            // keeps this function honest when a mode is added.
+            std::snprintf(out, cap, "mode=off");
+            return;
+        case VisualMode::kV03FullRedraw:
+        case VisualMode::kV04FullAnim:
+        case VisualMode::kV05Localized:
+        case VisualMode::kV06Paced:
+        case VisualMode::kV07Environment:
+            std::snprintf(out, cap, "mode=V0%d path=%s fps=%d",
+                          static_cast<int>(visual_current()),
+                          visual_path() == VisualPath::kStaged ? "staged" : "legacy",
+                          visual_requested_fps());
+            return;
+    }
+}
+
 void report_visual() {
     print_rule();
     std::printf("CONTROLLED VISUAL DIAGNOSTICS (M0-F)\n");
@@ -406,6 +477,87 @@ void report_visual() {
     std::printf("  %-34s %s\n", "note",
                 "zero DMA errors means the transfers completed. It is not");
     std::printf("  %-34s %s\n", "", "evidence that the picture looked right.");
+}
+
+// The M1-A ten-character performance baseline report.
+//
+// Every metric the M1-A brief asks for, in one block, so the owner can paste it
+// back as a single artefact. Deliberately explicit about what it is NOT.
+void report_bench10() {
+    print_rule();
+    std::printf("M1-A TEN-CHARACTER PERFORMANCE BASELINE\n");
+    print_rule();
+    if (visual_current() != VisualMode::kBench10) {
+        print_kv_str("state", "not selected - run `visual bench` first");
+        return;
+    }
+    const VisualStats v = visual_stats();
+    const ScanoutTiming& t = hal::scanout_timing();
+
+    print_kv_str("workload", "10 characters, crossing paths, animated pond and smoke");
+    print_kv_str("update path", visual_path_name(visual_path()));
+    print_kv_u32("characters", static_cast<std::uint32_t>(kStillMoverCount), "");
+    print_rule();
+    std::printf("Rate\n");
+    print_kv_u32("  application updates", v.frames, "");
+    print_kv_u32("  elapsed", static_cast<std::uint32_t>(v.elapsed_us / 1000ull), "ms");
+    print_centi("  application rate", v.rate_centi_hz, "FPS");
+    print_kv_u32("  requested rate", static_cast<std::uint32_t>(visual_requested_fps()),
+                 "FPS (0 = unpaced)");
+    print_kv_u32("  panel frames", v.scanout_frames, "");
+    print_centi("  measured refresh", v.scanout_rate_centi_hz, "Hz");
+    print_rule();
+    std::printf("Update duration\n");
+    print_kv_u32("  total, mean", v.mean_total_us, "us");
+    print_kv_u32("  total, worst", v.max_total_us, "us");
+    print_kv_u32("  total, last", v.last_total_us, "us");
+    print_kv_u32("  composition (off-screen), last", v.last_compose_us, "us");
+    print_kv_u32("  framebuffer write, last", v.last_commit_us, "us");
+    print_kv_u32("  framebuffer write, mean", v.mean_commit_us, "us");
+    print_kv_u32("  framebuffer write, worst", v.max_commit_us, "us");
+    print_kv_u32("  vertical-blank wait, last", v.last_wait_us, "us");
+    print_kv_u32("  beam wait, total", v.beam_wait_us, "us");
+    print_kv_u32("  beam wait, worst update", v.max_beam_wait_us, "us");
+    if (v.frames > 0) {
+        print_kv_u32("  beam wait, mean per update", v.beam_wait_us / v.frames, "us");
+    }
+    print_kv_u32("  blanking available", t.vblank_micros(), "us");
+    std::printf("  %-34s %s\n", "  worst write fits in blanking",
+                v.max_commit_us <= t.vblank_micros() ? "yes" : "NO");
+    print_rule();
+    std::printf("Dirty regions\n");
+    print_kv_u32("  merged regions, last update", v.regions, "");
+    print_kv_u32("  staging bands, last update", v.bands, "");
+    print_kv_u32("  pixels written, last update", v.pixels_written, "of 230400");
+    if (v.pixels_written > 0) {
+        print_centi("  area as a share of the panel",
+                    static_cast<std::uint32_t>(
+                        (static_cast<std::uint64_t>(v.pixels_written) * 10000ull) / 230400ull),
+                    "%");
+    }
+    if (v.region_overflow) {
+        print_kv_str("  dirty list", "OVERFLOWED - report this");
+    }
+    print_rule();
+    std::printf("Integrity and memory\n");
+    print_kv_u32("  dma errors", hal::scanout_dma_errors(), "");
+    print_kv_u32("  stall recoveries", hal::scanout_stall_recoveries(), "");
+    print_kv_u32("  heap free", static_cast<std::uint32_t>(hal::heap_free_bytes()), "bytes");
+    print_kv_u32("  heap used", static_cast<std::uint32_t>(hal::heap_used_bytes()), "bytes");
+    if (hal::stack_painting_active()) {
+        print_kv_u32("  core0 stack high water",
+                     static_cast<std::uint32_t>(hal::core0_stack_used_bytes()),
+                     "bytes (lower bound)");
+    } else {
+        print_kv_str("  core0 stack high water", "unavailable (stack not painted)");
+    }
+    print_rule();
+    std::printf("THIS IS NOT A MEASUREMENT OF THE PRODUCTION SIMULATION.\n");
+    std::printf("Ten diagnostic sprites over diagnostic scenery, with no simulation\n");
+    std::printf("step, no weather, no lighting transitions and no production artwork.\n");
+    std::printf("It is the engineering floor M1-C has to beat, not the ceiling it has\n");
+    std::printf("to reach. The 10 FPS requirement, 20 FPS desired figure and 30 FPS\n");
+    std::printf("provisional target all still refer to the representative workload.\n");
 }
 
 void report_signal() {
@@ -642,6 +794,7 @@ void print_help() {
     std::printf("  visual status               mode, rates and pixel counts\n");
     std::printf("  visual vsync on | off       sync localized writes to blanking\n");
     std::printf("  visual iso [1..8]           isolation workloads; no argument lists them\n");
+    std::printf("  visual bench [status]       M1-A ten-character performance baseline\n");
     std::printf("  visual path legacy | staged how a localized update reaches the panel\n");
     std::printf("  visual beam on | off        staged commits wait for the scanout\n");
     print_rule();
@@ -654,6 +807,7 @@ void print_help() {
     std::printf("  pads slew fast | slow       pad slew rate on the display pins\n");
     std::printf("  busprio high | default      scanout DMA bus priority\n");
     std::printf("  load on | off               generate bus traffic to compete with DMA\n");
+    std::printf("  log quiet | normal | verbose unsolicited output level\n");
     std::printf("  pclk 16 | 15 | 12           pixel clock: baseline, integer divider,\n");
     std::printf("                              or the low diagnostic rate\n");
     std::printf("  bl <0..100>                 fixed backlight percentage\n");
@@ -677,8 +831,13 @@ void cmd_status() {
     print_kv_u32("panel frames", hal::scanout_frame_count(), "");
     print_kv_u32("dma errors", hal::scanout_dma_errors(), "");
     print_kv_u32("stall recoveries", hal::scanout_stall_recoveries(), "");
-    print_kv_str("current test", runner_current_name());
+    // The same description the heartbeat prints, so the two cannot disagree -
+    // which they did before R24 was fixed.
+    char what[72];
+    describe_active_workload(what, sizeof what);
+    print_kv_str("showing", what);
     print_kv_str("benchmark", bench_running() ? "running" : "idle");
+    print_kv_str("log level", log_level_name(g_log_level));
     const hal::RtcStatus rtc = hal::rtc_read();
     print_kv_str("rtc", hal::rtc_state_name(rtc.state));
     print_kv_u32("heap free", static_cast<std::uint32_t>(hal::heap_free_bytes()), "bytes");
@@ -791,6 +950,21 @@ bool dispatch(const Tokens& t) {
         if (iequals(c1, "off")) {
             visual_select(0);
             std::printf("visual OK off; D01..D07 sequencer resumed, backlight 80%%\n");
+            return true;
+        }
+        if (iequals(c1, "bench")) {
+            const char* c2 = t.arg(2);
+            if (c2 != nullptr && iequals(c2, "status")) {
+                report_bench10();
+                return true;
+            }
+            visual_select_bench10();
+            std::printf("visual OK M1-A ten-character benchmark\n");
+            std::printf("  10 characters with crossing paths, animated pond and smoke.\n");
+            std::printf("  path: %s\n", visual_path_name(visual_path()));
+            std::printf("  Let it settle, then `visual bench status` for the full report.\n");
+            std::printf("  Use `fps 0` for the unpaced ceiling, or `fps 30` for the\n");
+            std::printf("  provisional target.\n");
             return true;
         }
         if (iequals(c1, "iso")) {
@@ -996,6 +1170,32 @@ bool dispatch(const Tokens& t) {
             return true;
         }
         std::printf("pads ERROR expected 'drive' or 'slew'\n");
+        return true;
+    }
+
+    if (iequals(c0, "log")) {
+        const char* c1 = t.arg(1);
+        if (c1 == nullptr || iequals(c1, "status")) {
+            std::printf("log is %s\n", log_level_name(g_log_level));
+            std::printf("  `log quiet` nothing unsolicited · `log normal` heartbeat + "
+                        "clock · `log verbose` adds timing\n");
+            return true;
+        }
+        if (iequals(c1, "quiet")) {
+            g_log_level = LogLevel::kQuiet;
+        } else if (iequals(c1, "normal")) {
+            g_log_level = LogLevel::kNormal;
+        } else if (iequals(c1, "verbose")) {
+            g_log_level = LogLevel::kVerbose;
+        } else {
+            std::printf("log ERROR expected 'quiet', 'normal' or 'verbose'\n");
+            return true;
+        }
+        std::printf("log OK %s\n", log_level_name(g_log_level));
+        if (g_log_level == LogLevel::kQuiet) {
+            std::printf("  Reports on request still work: `status`, `report`, `memory`,\n");
+            std::printf("  `visual status`. A production build will default to this.\n");
+        }
         return true;
     }
 
@@ -1379,16 +1579,43 @@ void console_periodic(std::uint32_t now_ms) {
         return;
     }
 
+    if (g_log_level == LogLevel::kQuiet) {
+        return;
+    }
+
     if (now_ms - g_last_heartbeat_ms >= kHeartbeatIntervalMs) {
         g_last_heartbeat_ms = now_ms;
         char up[32];
         hal::format_uptime(hal::uptime_us(), up, sizeof up);
-        std::printf("[%s] test=%s phase=%d/%d panel_frames=%lu dma_err=%lu heap_free=%lu\n",
-                    up, runner_current_name(), runner_sequencer().phase() + 1,
-                    runner_sequencer().info().phase_count,
+
+        // R24: report what is ACTUALLY on the panel.
+        //
+        // This line used to print `test=` and `phase=` from the D01..D07
+        // sequencer unconditionally. The production baseline boots into a visual
+        // mode, which SUSPENDS that sequencer - main.cpp only ticks it when no
+        // visual mode is active - so the heartbeat reported a frozen test name
+        // while the living landscape was on screen. The owner spotted it in a
+        // log. The live fields were always correct; only the label lied.
+        char what[72];
+        describe_active_workload(what, sizeof what);
+
+        std::printf("[%s] %s panel_frames=%lu dma_err=%lu heap_free=%lu\n", up, what,
                     static_cast<unsigned long>(hal::scanout_frame_count()),
                     static_cast<unsigned long>(hal::scanout_dma_errors()),
                     static_cast<unsigned long>(hal::heap_free_bytes()));
+
+        if (g_log_level == LogLevel::kVerbose && visual_active()) {
+            const VisualStats v = visual_stats();
+            std::printf("    rate=%lu.%02lu fps update_mean=%luus write_worst=%luus "
+                        "regions=%lu bands=%lu beam_wait_mean=%luus\n",
+                        static_cast<unsigned long>(v.rate_centi_hz / 100u),
+                        static_cast<unsigned long>(v.rate_centi_hz % 100u),
+                        static_cast<unsigned long>(v.mean_total_us),
+                        static_cast<unsigned long>(v.max_commit_us),
+                        static_cast<unsigned long>(v.regions),
+                        static_cast<unsigned long>(v.bands),
+                        static_cast<unsigned long>(v.frames ? v.beam_wait_us / v.frames : 0u));
+        }
     }
 
     if (now_ms - g_last_clock_report_ms >= kClockReportIntervalMs) {
