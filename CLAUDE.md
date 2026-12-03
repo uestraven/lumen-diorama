@@ -89,7 +89,7 @@ implementation detail, and needs the owner's agreement.
 | Milestone | Scope |
 |---|---|
 | **M0** | Dev environment, hardware investigation, diagnostic firmware, host tests, physical validation package. **COMPLETE — Gate B passed 2026-12-03. `docs/milestones/M0_FINAL_REPORT.md`.** |
-| M1 | Rendering engine and first Willowbrook scene. **Current milestone — ready to begin, not started.** Phases M1-A artistic resolution study, M1-B asset architecture, M1-C production renderer, M1-D artistic proof of concept. |
+| M1 | Rendering engine and first Willowbrook scene. **Current milestone.** M1-A artistic resolution study **in progress, at the art-agent handoff** (`docs/milestones/M1A_PLAN.md`); then M1-B asset architecture, M1-C production renderer, M1-D artistic proof of concept. |
 | M2 | Village construction and environment art. |
 | M3 | Inhabitant simulation: occupations, routines, needs. |
 | M4 | Time, weather, seasons, events. |
@@ -183,6 +183,7 @@ scripts/run_tests.sh --asan # host tests, including sanitizers
 scripts/build_firmware.sh   # firmware compiles, warnings are errors
 scripts/check_memory.py     # SRAM budget still has its safety margin
 scripts/check_hygiene.sh    # no absolute paths, secrets or build output
+scripts/check_tools.sh      # host-side asset pipeline self-test
 ```
 
 ## 7. Human approval gates
@@ -216,6 +217,9 @@ alternatives rejected. The existing ones:
 | Pad drive/slew and DMA priority exposed, not changed, at boot | `firmware/hal/signal_tuning.h` |
 | No panel register is written for the shimmer investigation | `docs/milestones/M0F_SHIMMER_INVESTIGATION.md` §4 |
 | **The M0 architecture baseline is LOCKED** | `docs/milestones/M0_FINAL_REPORT.md` §13 |
+| **Assets are flash-resident and read in place; they cost zero SRAM** | `docs/art/M1A_ASSET_SPEC.md` §9 |
+| **No permanent asset architecture until the candidate comparison justifies one** | `docs/milestones/M1A_PLAN.md` §4 |
+| Heartbeat and `status` share one workload description | `firmware/diagnostics/console.cpp` |
 | **Production baseline: 15 MHz / divider 5 / staged updates / 30 FPS, selected at boot** | `firmware/hal/display_timing.h`, `firmware/main.cpp` |
 | **Power: USB primary; battery evaluated in M7** | `docs/architecture/POWER_AND_TIME.md` §2 |
 | **Time: UTC internally; untrustworthy clock ⇒ fallback daytime operation, never a menu** | `docs/architecture/POWER_AND_TIME.md` §3-4 |

@@ -8,9 +8,9 @@
 | **Gate A** | **PASS** |
 | **Gate B** | **PASSED 2026-12-03** |
 | **M0** | **COMPLETE** — closed on the owner's explicit authorization |
-| **M1** | **READY TO BEGIN — not started** |
+| **M1** | **M1-A IN PROGRESS — at the art-agent handoff** |
 | **M7** | Battery-operation evaluation and the production configuration mechanism |
-| **Blocking** | Nothing. M1 awaits the owner's go-ahead |
+| **Blocking** | **Three authored candidate asset sets from the art agent.** `docs/art/M1A_ASSET_SPEC.md` |
 | **Final report** | `docs/milestones/M0_FINAL_REPORT.md` |
 
 ---
@@ -73,6 +73,32 @@ This closed the last item that needed an owner decision rather than a
 measurement, and it overruled one of this project's own recommendations: a
 flash-persisted timestamp is only a lower bound on the current time, and
 presenting it as the time would mean a confidently wrong clock.
+
+## M1-A — artistic resolution study
+
+**In progress, at the art-agent handoff.** Three artistic approaches will be
+compared on the physical panel and the owner chooses. Plan: `M1A_PLAN.md`.
+
+| Built | |
+|---|---|
+| R24 fixed | The heartbeat reports the active visual mode; one shared description so `status` and the heartbeat cannot disagree |
+| Verbosity control | `log quiet | normal | verbose`. Production should eventually default to quiet |
+| Ten-character benchmark | `visual bench` + `visual bench status`, reporting every metric the brief lists. Six regression tests |
+| Asset pipeline | `tools/asset_import.py` - validates against the spec, converts, packs a flash blob, generates the header. 40 self-checks, wired into `scripts/check_tools.sh` |
+| Asset specification | `docs/art/M1A_ASSET_SPEC.md` - the art-agent handoff |
+| Comparison procedure | `M1A_COMPARISON_PROCEDURE.md` - written now so artwork is authored against a known comparison |
+| M0 archived | `releases/v0.1.0-m0/`, binary committed, provenance verified |
+
+| Blocked | |
+|---|---|
+| Candidate render modes A, B, C | **No artwork exists.** No substitute was created |
+| Flash-read performance with real assets | Needs assets to measure |
+| Artistic selection | The owner's, after the physical comparison |
+
+One finding worth the owner's attention before choosing: **raw RGB565
+backgrounds (candidates B and C) give up the cheap palette-based day/night
+lighting that M4 depends on.** Not a reason to prefer A, but invisible in a
+still picture and better heard before the choice than after. `M1A_PLAN.md` §4.
 
 ### How it started
 

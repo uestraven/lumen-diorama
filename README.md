@@ -27,7 +27,7 @@ shows a menu, a prompt or a configuration screen.
 | **Gate A** (software ready for physical validation) | **PASS** |
 | **Gate B** (physical validation complete) | **PASSED** |
 | **Accepted firmware** | `v0.1.0-m0` — SHA-256 `605913cb…f30b`, built from `6ecf1b38` |
-| **Next milestone** | **M1 — ready to begin, not started** |
+| **Next milestone** | **M1-A — in progress, at the art-agent handoff** |
 | **Final report** | [`docs/milestones/M0_FINAL_REPORT.md`](docs/milestones/M0_FINAL_REPORT.md) |
 
 The firmware has run on the owner's board through three M0-F rounds. **Both
@@ -80,10 +80,12 @@ No serial command is needed. The D01–D07 cycle (`visual off`), the superseded
 renderer (`visual path legacy`) and the superseded timing (`pclk 16`) all remain
 as diagnostics.
 
-**M0 is closed and Gate B is passed.** M1 — the production rendering engine and
-the first Willowbrook scene — is ready to begin and has not been started. Its
-proposed phases and the art/coding agent separation are in
-[`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md).
+**M0 is closed and Gate B is passed.** **M1-A is in progress**: three artistic
+approaches — classic 16-bit at 240×240, native 480×480 detail, and a mix — will
+be compared on the physical panel, and the owner chooses. The engineering is
+ready and the work is **blocked on artwork**, which the art agent authors
+against [`docs/art/M1A_ASSET_SPEC.md`](docs/art/M1A_ASSET_SPEC.md). No
+substitute artwork was created.
 
 | Measured | Where it came from |
 |---|---|
@@ -258,6 +260,9 @@ third_party/ vendored dependencies and licences
 | [`CLAUDE.md`](CLAUDE.md) | Project vision, constraints, milestone boundaries, approval gates, and the things that will bite you. Read before changing anything. |
 | [`docs/milestones/M0.md`](docs/milestones/M0.md) | What M0 did, requirement by requirement, including six stated deviations |
 | [`docs/milestones/M0_PHYSICAL_VALIDATION.md`](docs/milestones/M0_PHYSICAL_VALIDATION.md) | The owner's hands-on guide and the 18-test validation matrix |
+| [`docs/art/M1A_ASSET_SPEC.md`](docs/art/M1A_ASSET_SPEC.md) | **The art-agent handoff**: canvases, formats, transparency, anchors, animation regions, the manifest schema and the budgets |
+| [`docs/milestones/M1A_PLAN.md`](docs/milestones/M1A_PLAN.md) | M1-A: the candidate rendering architecture, flash and SRAM budgets, the ten-character benchmark, risks |
+| [`docs/milestones/M1A_COMPARISON_PROCEDURE.md`](docs/milestones/M1A_COMPARISON_PROCEDURE.md) | How the owner compares the three candidates on the panel |
 | [`docs/milestones/M0_FINAL_REPORT.md`](docs/milestones/M0_FINAL_REPORT.md) | **The M0 closure report**: objectives, timeline, defects, the reconciled acceptance matrix, measurements, owner acceptance, limitations, the locked baseline and M1 entry criteria |
 | [`docs/milestones/M0_CLOSURE_CANDIDATE.md`](docs/milestones/M0_CLOSURE_CANDIDATE.md) | The closure candidate that preceded acceptance |
 | [`docs/milestones/M0_FINAL_ACCEPTANCE.md`](docs/milestones/M0_FINAL_ACCEPTANCE.md) | The acceptance procedure the owner completed |
