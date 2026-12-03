@@ -21,12 +21,12 @@ using assets::candidate_b::kEntryCount;
 // Entry order in the manifest: background, E01, E02-A, E02-B. Asserted rather
 // than trusted - the header is machine-written, and an order that silently
 // changed would draw one element's atlas in another's rectangle.
-static_assert(kEntryCount == 9,
-              "candidate B holds the background, E01, E02-A/B and the five E03 "
-              "water elements");
+static_assert(kEntryCount == 10,
+              "candidate B holds the background, E01, E02-A/B, the five E03 water "
+              "elements and E04 chimney smoke");
 
 constexpr int kBgIndex = 0;
-constexpr int kIndexOf[kEnvElementCount] = {1, 2, 3, 4, 5, 6, 7, 8};
+constexpr int kIndexOf[kEnvElementCount] = {1, 2, 3, 4, 5, 6, 7, 8, 9};
 
 constexpr int entry_index(EnvElement e) { return kIndexOf[static_cast<int>(e)]; }
 
@@ -79,6 +79,18 @@ static_assert(kEntries[8].frames == 8 && kEntries[8].frame_width == 88 &&
                   kEntries[8].is_rgb565 == 1 && kEntries[8].bytes == 30976u,
               "E03-C pool: 8 frames of 88x22 at (83,368), 600 ms, 30,976 B");
 
+// E04 chimney smoke. Composited offline from background-matched binary-alpha
+// source into opaque RGB565 - see environment.h. The permitted-change mask is
+// 536 px of a 2,058 px rectangle, and the moving footprint is 525, so the smoke
+// genuinely occupies about a quarter of its own tile: it is small, as asked.
+static_assert(kEntries[9].frames == 8 && kEntries[9].frame_width == 42 &&
+                  kEntries[9].frame_height == 49 && kEntries[9].origin_x == 318 &&
+                  kEntries[9].origin_y == 15 && kEntries[9].period_ms == 200 &&
+                  kEntries[9].is_rgb565 == 1 && kEntries[9].opaque == 1 &&
+                  kEntries[9].bytes == 32928u,
+              "E04 smoke: 8 frames of 42x49 at (318,15), 200 ms, opaque raw "
+              "RGB565, 32,928 B");
+
 static_assert(kEntries[kBgIndex].width == kPhysicalWidth &&
                   kEntries[kBgIndex].height == kPhysicalHeight &&
                   kEntries[kBgIndex].frames == 1,
@@ -93,10 +105,10 @@ constexpr bool disjoint(int a, int b) {
            kEntries[a].origin_y + kEntries[a].frame_height <= kEntries[b].origin_y ||
            kEntries[b].origin_y + kEntries[b].frame_height <= kEntries[a].origin_y;
 }
-// All 28 pairs, checked at compile time rather than by hand. Eight elements is
-// where a hand-written list of pairs stops being reviewable - and the E03
-// contract records four rectangles that overlapped something before delivery,
-// so this is not a theoretical concern.
+// All 36 pairs, checked at compile time rather than by hand. The loop scales
+// with the element count, so a tenth element is covered the moment it is added -
+// which is the point: the E03 contract records four rectangles that overlapped
+// something before delivery, and a hand-written list would not have grown.
 constexpr bool all_pairs_disjoint() {
     for (int i = 0; i < kEnvElementCount; ++i) {
         for (int j = i + 1; j < kEnvElementCount; ++j) {
@@ -108,7 +120,7 @@ constexpr bool all_pairs_disjoint() {
     return true;
 }
 static_assert(all_pairs_disjoint(),
-              "all eight environmental rectangles must be pairwise disjoint; an "
+              "all nine environmental rectangles must be pairwise disjoint; an "
               "overlapping pair would need a declared composition order and a "
               "merged commit, neither of which this renderer implements");
 
@@ -121,8 +133,8 @@ constexpr std::uint32_t worst_dirty_px() {
     }
     return t;
 }
-static_assert(worst_dirty_px() == 28391u,
-              "the approved worst-case unmerged dirty area is 28,391 px, 12.32% "
+static_assert(worst_dirty_px() == 30449u,
+              "the approved worst-case unmerged dirty area is 30,449 px, 13.22% "
               "of the panel; if this changes the performance analysis is stale");
 
 constexpr AssetImage make_rgb565(int i) {
@@ -138,7 +150,8 @@ constexpr AssetImage make_rgb565(int i) {
 const AssetImage kBackground = make_rgb565(kBgIndex);
 const AssetImage kAtlas[kEnvElementCount] = {
     make_rgb565(1), make_rgb565(2), make_rgb565(3), make_rgb565(4),
-    make_rgb565(5), make_rgb565(6), make_rgb565(7), make_rgb565(8)};
+    make_rgb565(5), make_rgb565(6), make_rgb565(7), make_rgb565(8),
+    make_rgb565(9)};
 
 struct Element {
     PhaseTracker phase{};
@@ -236,6 +249,7 @@ const char* env_element_name(EnvElement e) {
         case EnvElement::kE03Outflow: return "E03-A3 lower outflow";
         case EnvElement::kE03Bridge: return "E03-B bridge channel";
         case EnvElement::kE03Pool: return "E03-C pool reflections";
+        case EnvElement::kE04Smoke: return "E04 chimney smoke";
     }
     return "unknown";
 }
@@ -250,6 +264,7 @@ const char* env_element_id(EnvElement e) {
         case EnvElement::kE03Outflow: return "e03a3";
         case EnvElement::kE03Bridge: return "e03b";
         case EnvElement::kE03Pool: return "e03c";
+        case EnvElement::kE04Smoke: return "e04";
     }
     return "?";
 }
@@ -259,6 +274,7 @@ const char* env_group_name(EnvGroup g) {
         case EnvGroup::kE01: return "E01";
         case EnvGroup::kE02: return "E02";
         case EnvGroup::kE03: return "E03";
+        case EnvGroup::kE04: return "E04";
         case EnvGroup::kAll: return "all";
     }
     return "?";
@@ -280,9 +296,26 @@ bool env_in_group(EnvElement e, EnvGroup g) {
         case EnvElement::kE03Bridge:
         case EnvElement::kE03Pool:
             return g == EnvGroup::kE03;
+        case EnvElement::kE04Smoke:
+            return g == EnvGroup::kE04;
     }
     return false;
 }
+
+// The activation seam M4 will own. Today it is simply enable/disable on the
+// smoke element, and the diagnostic commands route through it so that a future
+// time-of-day policy replaces a CALLER rather than reaching into the renderer.
+// Nothing here consults the RTC, and nothing may: smoke must run whether or not
+// the clock is trustworthy.
+void env_smoke_set_active(bool on) {
+    if (on) {
+        env_enable(EnvElement::kE04Smoke);
+    } else {
+        env_disable(EnvElement::kE04Smoke);
+    }
+}
+
+bool env_smoke_active() { return env_enabled(EnvElement::kE04Smoke); }
 
 void env_group_enable(EnvGroup g) {
     for (int i = 0; i < kEnvElementCount; ++i) {

@@ -1,0 +1,44 @@
+{
+  "water_frame_count": 74,
+  "water_atlas_count": 8,
+  "approved_source_hashes_checked_by_prepare_sources": true,
+  "background_sha256": "3ec4cc3ad187f227c6a9bcf515cfe7995ee6155c92bc05b91fcc6c577f9709c1",
+  "region": [
+    318,
+    15,
+    42,
+    49
+  ],
+  "permitted_pixels": 536,
+  "bank_frames": 57,
+  "continuous_frames": 8,
+  "intermittent_timeline_phases": 72,
+  "binary_alpha": true,
+  "rgb565_key_collisions": 0,
+  "opaque_rgb565_colors": 53,
+  "keyed_alpha_composite_equivalence": true,
+  "outside_mask_changes": 0,
+  "overlap_water_rectangles": 0,
+  "lossless_preview_decoded_frames": {
+    "off": 44,
+    "continuous": 44,
+    "intermittent": 132
+  },
+  "e04_contract": "unavailable",
+  "importer_validation": "not run",
+  "hardware_validation": "pending",
+  "independently_verified_prior_frame_hashes": 74,
+  "keyed_atlas_dimensions": [
+    42,
+    2793
+  ],
+  "rgb565_distinct_bank_frames": 57,
+  "opaque_rgb888_colors": 1178,
+  "rgb565_colors_including_key": 54,
+  "full_scene_outside_smoke_mask_comparisons": 192,
+  "editable_layer_reconstructions": 48,
+  "preview_sampling_ms": 100,
+  "raw_rgb565_bank_bytes": 234612,
+  "raw_rgb565_continuous_bytes": 32928,
+  "independently_verified_water_atlas_hashes": 8
+}

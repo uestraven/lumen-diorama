@@ -84,9 +84,9 @@ static_assert(assets::candidate_a::kEntryCount == 1 &&
                   assets::candidate_c::kEntryCount == 1,
               "candidates A and C are background-only; no environmental artwork "
               "has been supplied for them");
-static_assert(assets::candidate_b::kEntryCount == 9,
-              "candidate B carries its background, E01, E02-A/B and the five "
-              "E03 water elements");
+static_assert(assets::candidate_b::kEntryCount == 10,
+              "candidate B carries its background, E01, E02-A/B, the five E03 "
+              "water elements and E04 chimney smoke");
 static_assert(assets::candidate_b::kEntries[0].frames == 1,
               "candidate B's first entry must still be the single-frame background");
 

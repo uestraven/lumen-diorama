@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Project LUMEN - the Candidate B environmental animations.
 //
-// EIGHT ELEMENTS, EIGHT CLOCKS, EIGHT DISJOINT RECTANGLES
+// NINE ELEMENTS, NINE CLOCKS, NINE DISJOINT RECTANGLES
 //
 //   E01    waterwheel        [78,188,82,81]  16 fr  150 ms  2,400 ms loop
 //   E02-A  tailrace          [86,269,61,51]   8 fr  120 ms    960 ms loop
@@ -11,8 +11,21 @@
 //   E03-A3 lower outflow    [348,437,131,42]  8 fr  200 ms  1,600 ms loop
 //   E03-B  bridge channel   [291,380,100,55]  8 fr  300 ms  2,400 ms loop
 //   E03-C  pool reflections  [83,368,88,22]   8 fr  600 ms  4,800 ms loop
+//   E04    chimney smoke     [318,15,42,49]   8 fr  200 ms  1,600 ms loop
 //
-// All TWENTY-EIGHT rectangle pairs are disjoint - asserted at compile time, not
+// E04 is the first element that is not water, and the first with no geometric
+// interaction with anything: every water rectangle is at y >= 188 and the smoke
+// is at y < 64.
+//
+// E04's tiles were COMPOSITED OFFLINE. The art agent delivered
+// background-matched binary-alpha PNGs; tools/ and the build pipeline composite
+// them against the authoritative background - background pixel where alpha is
+// 0, smoke pixel where it is 255 - and store the result as opaque RGB565.
+// There is no runtime alpha blending, no particle engine and no sprite
+// positioning. The equivalence was proven per-pixel at integration:
+// 0 mismatches over all eight frames.
+//
+// All THIRTY-SIX rectangle pairs are disjoint - asserted at compile time, not
 // assumed - so no two elements can ever contend for a pixel and each commits
 // its own region independently.
 //
@@ -71,9 +84,10 @@ enum class EnvElement : int {
     kE03Outflow,
     kE03Bridge,
     kE03Pool,
+    kE04Smoke,
 };
 
-constexpr int kEnvElementCount = 8;
+constexpr int kEnvElementCount = 9;
 
 // The three directional currents, which the alternative timing below retimes
 // together. Grouped because they are one artistic gesture in three rectangles.
@@ -134,7 +148,7 @@ void env_resume_all();
 // Group controls. `kGroupE01`, `kGroupE02`, `kGroupE03` select by milestone, so
 // the existing E01 and E02 commands keep working and E03 can be switched
 // independently of them.
-enum class EnvGroup : int { kE01 = 0, kE02, kE03, kAll };
+enum class EnvGroup : int { kE01 = 0, kE02, kE03, kE04, kAll };
 void env_group_enable(EnvGroup g);
 void env_group_disable(EnvGroup g);
 bool env_in_group(EnvElement e, EnvGroup g);
@@ -142,6 +156,25 @@ const char* env_group_name(EnvGroup g);
 
 // Restore every approved default timing, and E01's approved moderate speed.
 void env_restore_defaults();
+
+// SMOKE ACTIVATION, kept separate from smoke PLAYBACK.
+//
+// The owner has approved an architectural direction for M4: chimney smoke
+// should appear only at certain times of day, driven by household and mill
+// activity, seasonal heating and possibly weather. NONE OF THAT IS IMPLEMENTED
+// HERE, and nothing in the current smoke path depends on the RTC being valid.
+//
+// What exists now is the seam. `env_smoke_set_active()` is the single point a
+// future activation policy will call, and the diagnostic commands call it too -
+// so M4 replaces a caller rather than reaching into the renderer. Today the
+// diagnostic environment displays CONTINUOUS smoke whenever the element is
+// enabled, which is the approved M1-A behaviour.
+//
+// A future policy will also want gradual plume formation and dissipation rather
+// than an abrupt switch. That is a ramp over the activation seam, not a change
+// to playback: the frames are a loop either way.
+void env_smoke_set_active(bool on);
+bool env_smoke_active();
 
 // The directional-current timing experiment.
 //

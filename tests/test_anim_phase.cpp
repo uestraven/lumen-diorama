@@ -595,3 +595,86 @@ LUMEN_TEST(anim_phase, retiming_the_currents_keeps_their_frames_and_does_not_res
     CHECK_EQ(c.frame(), 3);
     CHECK_EQ(static_cast<int>(a.anim().loop_ms()), 2240);
 }
+
+// --- E04: nine elements, and the combined period that did NOT change ------
+
+LUMEN_TEST(anim_phase, e04_smoke_timing_leaves_the_combined_period_at_4800ms) {
+    // E04's 200 ms x 8 frames is a 1,600 ms loop, and 1,600 already divides
+    // 4,800 - so the combined pattern is UNCHANGED at 4,800 ms.
+    //
+    // The E04 contract recommended 220 ms precisely because it would have
+    // stretched the pattern to 52.8 s. The owner approved 200 ms and directed
+    // that approved timings not be changed merely to extend the mathematical
+    // repetition period. That decision is recorded here as a test so the figure
+    // cannot later be quoted as 52.8 s by mistake.
+    const std::uint32_t loops[] = {2400, 960, 1600, 1600, 1600, 1600,
+                                   2400, 4800, 1600};
+    std::uint64_t acc = 1;
+    for (std::uint32_t l : loops) {
+        std::uint64_t a = acc, b = l;
+        while (b != 0) {
+            const std::uint64_t t = a % b;
+            a = b;
+            b = t;
+        }
+        acc = acc / a * l;
+    }
+    CHECK_EQ(static_cast<int>(acc), 4800);
+
+    // And E04's period divides 2,400, so it joins the all-elements alignment
+    // rather than breaking it. Recorded as a fact, not a complaint: the owner
+    // looked for the resulting artefact in the eight-element build and did not
+    // see it.
+    CHECK_EQ(static_cast<int>(2400u % 200u), 0);
+}
+
+LUMEN_TEST(anim_phase, nine_elements_never_skip_a_phase_at_30_fps) {
+    const Spec nine[] = {
+        {"e01", 150, 16}, {"e02a", 120, 8}, {"e02b", 160, 10},
+        {"e03a1", 200, 8}, {"e03a2", 200, 8}, {"e03a3", 200, 8},
+        {"e03b", 300, 8}, {"e03c", 600, 8}, {"e04", 200, 8},
+    };
+    PhaseTracker t[9];
+    for (int i = 0; i < 9; ++i) {
+        t[i].configure(AnimPhase{nine[i].period_ms, nine[i].frames});
+    }
+    int most = 0;
+    for (std::uint64_t ms = 0; ms < 60000; ms += 33) {
+        int n = 0;
+        for (int i = 0; i < 9; ++i) {
+            if (t[i].advance(ms)) {
+                ++n;
+            }
+        }
+        if (n > most) {
+            most = n;
+        }
+    }
+    for (int i = 0; i < 9; ++i) {
+        CHECK_EQ(static_cast<int>(t[i].skips()), 0);
+        CHECK_LT(0u, t[i].changes());
+    }
+    // All nine do coincide, as the 2,400 ms arithmetic predicts.
+    CHECK_EQ(most, 9);
+}
+
+LUMEN_TEST(anim_phase, smoke_runs_on_its_own_clock_not_the_wheels) {
+    // E04 and E03-A1/A2/A3 all use 200 ms, but they are separate trackers with
+    // separate state - so pausing one must not affect another. The activation
+    // seam M4 will use switches one element, and this is the property that
+    // makes that safe.
+    PhaseTracker smoke(AnimPhase{200, 8});
+    PhaseTracker current(AnimPhase{200, 8});
+    smoke.advance(1000);
+    current.advance(1000);
+    CHECK_EQ(smoke.frame(), current.frame());
+
+    smoke.pause();
+    for (std::uint64_t ms = 1000; ms < 3000; ms += 33) {
+        smoke.advance(ms);
+        current.advance(ms);
+    }
+    CHECK_EQ(smoke.frame(), 5);
+    CHECK_EQ(current.frame(), phase_at(AnimPhase{200, 8}, 2968));
+    CHECK_NE(smoke.frame(), current.frame());
+}

@@ -544,6 +544,12 @@ void report_env_element(fb::EnvElement e) {
     }
     std::printf("      atlas %lu B flash, raw RGB565 opaque tiles, 0 B SRAM\n",
                 static_cast<unsigned long>(fb::env_flash_bytes(e)));
+    if (e == fb::EnvElement::kE04Smoke) {
+        std::printf("      composited offline from binary-alpha source; no\n");
+        std::printf("      runtime alpha, no particles, no sprite positioning\n");
+        std::printf("      activation seam for M4: %s (continuous in M1-A)\n",
+                    fb::env_smoke_active() ? "active" : "inactive");
+    }
     if (pm != fb::env_approved_period_ms(e)) {
         std::printf("      NOTE timing differs from the approved %lums\n",
                     static_cast<unsigned long>(fb::env_approved_period_ms(e)));
@@ -993,6 +999,7 @@ void print_help() {
     std::printf("  env currents 200 | 280      approved default | slower experiment\n");
     std::printf("  e03a1|e03a2|e03a3 <cmd>     approach | middle | outflow current\n");
     std::printf("  e03b | e03c <cmd>           bridge channel | pool reflections\n");
+    std::printf("  e04 | smoke <cmd>           chimney smoke (continuous)\n");
     std::printf("  env status                  combined performance report\n");
     std::printf("  env defaults                restore every approved timing\n");
     std::printf("  e01 | e02a | e02b <cmd>     one element: on, off, pause [n],\n");
@@ -1288,7 +1295,7 @@ bool dispatch(const Tokens& t) {
     if (iequals(c0, "env") || iequals(c0, "wheel") || iequals(c0, "e01") ||
         iequals(c0, "e02a") || iequals(c0, "e02b") || iequals(c0, "e03a1") ||
         iequals(c0, "e03a2") || iequals(c0, "e03a3") || iequals(c0, "e03b") ||
-        iequals(c0, "e03c")) {
+        iequals(c0, "e03c") || iequals(c0, "e04") || iequals(c0, "smoke")) {
         const bool scoped = !iequals(c0, "env");
         int argi = 1;
         fb::EnvElement el = fb::EnvElement::kE01Wheel;
@@ -1304,6 +1311,8 @@ bool dispatch(const Tokens& t) {
                : iequals(c0, "e03a3") ? fb::EnvElement::kE03Outflow
                : iequals(c0, "e03b")  ? fb::EnvElement::kE03Bridge
                : iequals(c0, "e03c")  ? fb::EnvElement::kE03Pool
+               : (iequals(c0, "e04") || iequals(c0, "smoke"))
+                                      ? fb::EnvElement::kE04Smoke
                                       : fb::EnvElement::kE01Wheel;
         } else {
             const char* a1 = t.arg(1);
@@ -1324,6 +1333,8 @@ bool dispatch(const Tokens& t) {
                     el = fb::EnvElement::kE03Bridge; all = false; argi = 2;
                 } else if (iequals(a1, "e03c") || iequals(a1, "pool")) {
                     el = fb::EnvElement::kE03Pool; all = false; argi = 2;
+                } else if (iequals(a1, "e04") || iequals(a1, "smoke")) {
+                    el = fb::EnvElement::kE04Smoke; all = false; argi = 2;
                 } else if (iequals(a1, "e02") || iequals(a1, "e03")) {
                     group = iequals(a1, "e02") ? fb::EnvGroup::kE02
                                                : fb::EnvGroup::kE03;
@@ -1390,6 +1401,12 @@ bool dispatch(const Tokens& t) {
             if (all) {
                 fb::env_enable_all();
                 std::printf("env ON all %d elements\n", fb::kEnvElementCount);
+            } else if (el == fb::EnvElement::kE04Smoke) {
+                // Through the activation seam, so a future time-of-day policy
+                // replaces this caller rather than the renderer.
+                fb::env_smoke_set_active(true);
+                std::printf("e04 ON continuous chimney smoke\n");
+                return true;
             } else {
                 fb::env_enable(el);
                 std::printf("%s ON %s\n", fb::env_element_id(el),
@@ -1410,6 +1427,12 @@ bool dispatch(const Tokens& t) {
                 fb::env_disable_all();
                 std::printf("env OFF all elements; original candidate B "
                             "background restored\n");
+            } else if (el == fb::EnvElement::kE04Smoke) {
+                fb::env_smoke_set_active(false);
+                const Rect r = fb::env_rect(el);
+                std::printf("e04 OFF background restored over [%d,%d,%d,%d]\n",
+                            r.x, r.y, r.w, r.h);
+                return true;
             } else {
                 fb::env_disable(el);
                 const Rect r = fb::env_rect(el);

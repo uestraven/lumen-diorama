@@ -1019,3 +1019,233 @@ LUMEN_TEST(asset_image, the_lower_outflow_reaches_the_panel_edge_without_running
     CHECK_EQ(static_cast<int>(fb.at(479, 478)), static_cast<int>(kSentinel));
     CHECK_EQ(static_cast<int>(fb.at(478, 479)), static_cast<int>(kSentinel));
 }
+
+// --- E04: nine elements, and offline compositing --------------------------
+
+namespace {
+
+constexpr Element kE04Smoke{318, 15, 42, 49, 8};
+
+constexpr Element kNine[] = {
+    {78, 188, 82, 81, 16},    // E01    waterwheel
+    {86, 269, 61, 51, 8},     // E02-A  tailrace
+    {104, 320, 85, 16, 10},   // E02-B  wake
+    {45, 302, 41, 28, 8},     // E03-A1 approach
+    {64, 338, 114, 28, 8},    // E03-A2 middle
+    {348, 437, 131, 42, 8},   // E03-A3 outflow
+    {291, 380, 100, 55, 8},   // E03-B  bridge
+    {83, 368, 88, 22, 8},     // E03-C  pool
+    {318, 15, 42, 49, 8},     // E04    chimney smoke
+};
+constexpr int kNineCount = 9;
+
+}  // namespace
+
+LUMEN_TEST(asset_image, all_thirty_six_rectangle_pairs_are_disjoint) {
+    int pairs = 0;
+    for (int i = 0; i < kNineCount; ++i) {
+        for (int j = i + 1; j < kNineCount; ++j) {
+            ++pairs;
+            CHECK_FALSE(overlaps(kNine[i], kNine[j]));
+        }
+    }
+    CHECK_EQ(pairs, 36);
+}
+
+LUMEN_TEST(asset_image, e04_smoke_is_the_only_element_above_the_waterline) {
+    // E04 is the first non-water element and the first with no geometric
+    // interaction with anything: every water rectangle starts at y >= 188 and
+    // the smoke ends at y = 63. That gap is why no composition order between
+    // smoke and water has ever had to be decided.
+    for (int i = 0; i < kNineCount - 1; ++i) {
+        CHECK_LE(188, kNine[i].y);
+    }
+    CHECK_EQ(kE04Smoke.y + kE04Smoke.h, 64);
+    CHECK_LT(kE04Smoke.y + kE04Smoke.h, 188);
+}
+
+LUMEN_TEST(asset_image, the_nine_element_baseline_matches_the_approved_figures) {
+    int area = 0, frames = 0, payload = 0;
+    for (const Element& e : kNine) {
+        CHECK_LE(e.x + e.w, kPhysicalWidth);
+        CHECK_LE(e.y + e.h, kPhysicalHeight);
+        area += e.w * e.h;
+        frames += e.frames;
+        payload += e.w * e.h * 2 * e.frames;
+    }
+    CHECK_EQ(area, 30449);
+    CHECK_EQ(frames, 82);
+    CHECK_EQ(payload, 598896);
+    // 13.22% of the panel.
+    CHECK_EQ(area * 10000 / (kPhysicalWidth * kPhysicalHeight), 1321);
+    // E04's own contribution.
+    CHECK_EQ(kE04Smoke.w * kE04Smoke.h, 2058);
+    CHECK_EQ(kE04Smoke.w * kE04Smoke.h * 2 * kE04Smoke.frames, 32928);
+}
+
+LUMEN_TEST(asset_image, offline_compositing_of_binary_alpha_is_exact_and_reversible) {
+    // The property the E04 integration rests on, as a unit test rather than a
+    // one-off script result.
+    //
+    // The art agent delivers background-matched BINARY-alpha frames. Compositing
+    // is a selection, not a blend: background pixel where alpha is 0, source
+    // pixel where it is 255. So the composite must equal the background exactly
+    // wherever the source was transparent - which is what makes `e04 off`
+    // restore the approved artwork bit-for-bit, and what makes runtime alpha
+    // blending unnecessary.
+    constexpr int kW = 42, kH = 49, kFrames = 8;
+
+    BgFixture bg;
+    // A synthetic binary-alpha source: a diagonal plume, opaque in a band.
+    std::vector<Rgb565> composited(
+        static_cast<std::size_t>(kW) * kH * kFrames, 0);
+    int opaque_count = 0;
+    for (int f = 0; f < kFrames; ++f) {
+        for (int y = 0; y < kH; ++y) {
+            for (int x = 0; x < kW; ++x) {
+                // Binary alpha: opaque inside a moving diagonal band.
+                const bool opaque = ((x + y + f * 3) % 11) < 3;
+                const Rgb565 src = static_cast<Rgb565>(0xF000 | ((x * 7 + y) & 0x0FFF));
+                const Rgb565 under = BgFixture::expected(kE04Smoke.x + x,
+                                                         kE04Smoke.y + y);
+                const std::size_t i =
+                    (static_cast<std::size_t>(f) * kH + y) * kW + x;
+                composited[i] = opaque ? src : under;
+                if (opaque) {
+                    ++opaque_count;
+                }
+            }
+        }
+    }
+    CHECK_LT(0, opaque_count);
+    CHECK_LT(opaque_count, kW * kH * kFrames);  // not a vacuous test
+
+    // 1. Where the source was transparent, the composite IS the background.
+    // 2. Where it was opaque, the composite is the source and nothing else.
+    for (int f = 0; f < kFrames; ++f) {
+        for (int y = 0; y < kH; ++y) {
+            for (int x = 0; x < kW; ++x) {
+                const bool opaque = ((x + y + f * 3) % 11) < 3;
+                const std::size_t i =
+                    (static_cast<std::size_t>(f) * kH + y) * kW + x;
+                const Rgb565 under = BgFixture::expected(kE04Smoke.x + x,
+                                                         kE04Smoke.y + y);
+                if (opaque) {
+                    CHECK_NE(static_cast<int>(composited[i]),
+                             static_cast<int>(under));
+                } else {
+                    CHECK_EQ(static_cast<int>(composited[i]),
+                             static_cast<int>(under));
+                }
+            }
+        }
+    }
+
+    // 3. Drawing a composited frame and then restoring the background returns
+    //    the framebuffer to exactly its previous contents - the `e04 off`
+    //    property, for a tile whose transparent regions were pre-filled with
+    //    the background rather than skipped at run time.
+    Fb fb(kSentinel);
+    draw_asset(fb.s, bg.img);
+    const std::vector<Rgb565> reference = fb.storage;
+
+    std::vector<std::uint8_t> bytes(composited.size() * 2);
+    for (std::size_t i = 0; i < composited.size(); ++i) {
+        bytes[i * 2] = static_cast<std::uint8_t>(composited[i] & 0xFF);
+        bytes[i * 2 + 1] = static_cast<std::uint8_t>(composited[i] >> 8);
+    }
+    AssetImage atlas;
+    atlas.data = bytes.data();
+    atlas.width = kW;
+    atlas.height = kH * kFrames;
+    atlas.format = AssetFormat::kRgb565;
+    atlas.scale = 1;
+
+    for (int f = 0; f < kFrames; ++f) {
+        draw_asset_frame(fb.s, atlas, Rect{0, f * kH, kW, kH},
+                         kE04Smoke.x, kE04Smoke.y);
+    }
+    bool differs = false;
+    for (std::size_t i = 0; i < reference.size(); ++i) {
+        if (fb.storage[i] != reference[i]) {
+            differs = true;
+            break;
+        }
+    }
+    CHECK(differs);
+
+    draw_asset_region(fb.s, bg.img,
+                      Rect{kE04Smoke.x, kE04Smoke.y, kE04Smoke.w, kE04Smoke.h});
+    for (std::size_t i = 0; i < reference.size(); ++i) {
+        CHECK_EQ(static_cast<int>(fb.storage[i]), static_cast<int>(reference[i]));
+    }
+}
+
+LUMEN_TEST(asset_image, disabling_all_nine_elements_restores_the_background_bit_exactly) {
+    Fb fb(kSentinel);
+    BgFixture bg;
+    draw_asset(fb.s, bg.img);
+    const std::vector<Rgb565> reference = fb.storage;
+
+    std::vector<Rgb565Fixture> atlases;
+    atlases.reserve(kNineCount);
+    for (const Element& e : kNine) {
+        atlases.emplace_back(e.w, e.h * e.frames, 1);
+    }
+    for (int step = 0; step < 13; ++step) {
+        for (int i = 0; i < kNineCount; ++i) {
+            const Element& e = kNine[i];
+            draw_asset_frame(fb.s, atlases[static_cast<std::size_t>(i)].img,
+                             Rect{0, ((step * (i + 2)) % e.frames) * e.h, e.w, e.h},
+                             e.x, e.y);
+        }
+    }
+    bool differs = false;
+    for (std::size_t i = 0; i < reference.size(); ++i) {
+        if (fb.storage[i] != reference[i]) {
+            differs = true;
+            break;
+        }
+    }
+    CHECK(differs);
+
+    for (const Element& e : kNine) {
+        draw_asset_region(fb.s, bg.img, Rect{e.x, e.y, e.w, e.h});
+    }
+    for (std::size_t i = 0; i < reference.size(); ++i) {
+        CHECK_EQ(static_cast<int>(fb.storage[i]), static_cast<int>(reference[i]));
+    }
+}
+
+LUMEN_TEST(asset_image, toggling_smoke_leaves_the_eight_water_elements_untouched) {
+    Fb fb(kSentinel);
+    BgFixture bg;
+    draw_asset(fb.s, bg.img);
+    std::vector<Rgb565Fixture> atlases;
+    atlases.reserve(kNineCount);
+    for (const Element& e : kNine) {
+        atlases.emplace_back(e.w, e.h * e.frames, 1);
+    }
+    for (int i = 0; i < kNineCount; ++i) {
+        const Element& e = kNine[i];
+        draw_asset_frame(fb.s, atlases[static_cast<std::size_t>(i)].img,
+                         Rect{0, (i % e.frames) * e.h, e.w, e.h}, e.x, e.y);
+    }
+    const std::vector<Rgb565> all_on = fb.storage;
+
+    draw_asset_region(fb.s, bg.img,
+                      Rect{kE04Smoke.x, kE04Smoke.y, kE04Smoke.w, kE04Smoke.h});
+    for (int y = 0; y < kPhysicalHeight; ++y) {
+        for (int x = 0; x < kPhysicalWidth; ++x) {
+            const std::size_t i = static_cast<std::size_t>(y) * kPhysicalWidth + x;
+            const bool in_smoke = x >= kE04Smoke.x && x < kE04Smoke.x + kE04Smoke.w &&
+                                  y >= kE04Smoke.y && y < kE04Smoke.y + kE04Smoke.h;
+            if (in_smoke) {
+                CHECK_EQ(static_cast<int>(fb.storage[i]),
+                         static_cast<int>(BgFixture::expected(x, y)));
+            } else {
+                CHECK_EQ(static_cast<int>(fb.storage[i]), static_cast<int>(all_on[i]));
+            }
+        }
+    }
+}

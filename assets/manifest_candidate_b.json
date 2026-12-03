@@ -151,6 +151,24 @@
       "permitted_change_mask": "e03_water/e03_c_pool_mask.png",
       "background": "m1a_review/assets/candidate_b/background.png",
       "logical_scale": 1
+    },
+    {
+      "name": "e04_smoke",
+      "kind": "animation_overlay",
+      "file": "e04_smoke/e04_smoke.png",
+      "frame_width": 42,
+      "frame_height": 49,
+      "frames": 8,
+      "origin": [
+        318,
+        15
+      ],
+      "opaque": true,
+      "format": "rgb565",
+      "period_ms": 200,
+      "permitted_change_mask": "e04_smoke/e04_smoke_mask.png",
+      "background": "m1a_review/assets/candidate_b/background.png",
+      "logical_scale": 1
     }
   ],
   "regions": {
@@ -225,6 +243,15 @@
           368,
           88,
           22
+        ]
+      },
+      {
+        "name": "e04_smoke",
+        "rect": [
+          318,
+          15,
+          42,
+          49
         ]
       }
     ]
