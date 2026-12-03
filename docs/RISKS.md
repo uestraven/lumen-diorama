@@ -899,3 +899,138 @@ with a linker-map figure.
 
 `scripts/check_memory.py` enforces the reserve and fails the build if it is
 breached. If the SD path does not fit, **the path changes, not the reserve**.
+
+---
+
+## R32 — An SD-resident active background collides with the dirty-region restore path
+
+| | |
+|---|---|
+| **Severity** | **High if the active background is ever put on the card.** Zero if it is not |
+| **Status** | Open as a design constraint. **An M1-B acceptance requirement** (task S13), with a leading answer |
+
+Identified by the owner, 2026-12-03, and it is the sharpest problem in the
+storage design.
+
+The staged renderer composes each dirty region **complete** — background, then
+smoke, then depth-sorted characters — because background-then-sprites is what
+made characters blink in M0-F. So **every frame in which anything moves requires
+clean background pixels for the region underneath it.** Those reads are random
+access, small, numerous, and unavoidably inside the frame.
+
+An active background held only on microSD makes the restore path an SD read
+path, which R29 forbids. **The two are incompatible**, and R29 is not the one
+that gives.
+
+| Approach | Verdict |
+|---|---|
+| **Active environment always flash-resident** | **Leading.** Zero extra SRAM, bounded latency, and it is what the validated M1-A build already does |
+| Flash region written at transitions | Deferred — R33 |
+| SRAM background cache | **Does not fit.** 44,800 B for ten characters against 19,852 B uncommitted; it supports about four |
+| Predictive prefetch | Rejected as primary. A misprediction *is* a frame-critical read, and a rare one — the worst kind |
+| Active background read from SD per frame | **Incompatible** |
+
+**What dissolves the risk rather than managing it:** all sixteen principal
+variants fit in flash — **43.9%** of it at candidate B's resolution, **5.5%** at
+candidate A's. The card becomes headroom for growth beyond the principal set,
+not a prerequisite for it, and the restore path never changes.
+
+**Adopted rule:** the active environment is always flash-resident. The card
+holds the library; flash holds what is on screen. An environment is promoted
+into flash *before* it becomes active, never streamed while active.
+
+Analysis: `docs/architecture/STORAGE_ARCHITECTURE.md` §9a. **The ranking is
+calculated, not measured** — no approach is assumed feasible until M1-B.
+
+---
+
+## R33 — Runtime flash programming would stop the scanout
+
+| | |
+|---|---|
+| **Severity** | **High if attempted naively** — the failure mode is a dead panel |
+| **Status** | Open. Evaluation only (M1-B task S14), and the task should ideally never run |
+
+If a background is ever copied from the card into a reserved flash region at
+transition time, the write collides with the display in a way that is **specific
+to how this firmware is built**, not a generic caveat.
+
+`firmware/hal/rgb_scanout.cpp` does **not** self-chain the framebuffer DMA. The
+completion interrupt handler re-arms it every frame:
+
+```cpp
+dma_channel_set_read_addr(static_cast<uint>(chan), g_framebuffer, true);
+```
+
+**So if interrupts are masked for longer than one frame period — 17.3 ms at
+57.726 Hz — the DMA is never re-armed and the panel stops being fed.** A 4 KiB
+sector erase is ~45 ms typical and up to ~400 ms worst case **[vendor-typical
+for the W25Q128JV family; confirm against the datasheet]**: 2.6 and 23 frame
+periods. The conventional "mask interrupts and erase" sequence would kill the
+scanout outright.
+
+Not hopeless, because the handler was already written for a world without XIP:
+
+```cpp
+void __no_inline_not_in_flash_func(dma_vblank_handler)() {
+```
+
+It is RAM-resident and its body touches only SRAM globals and DMA registers. The
+requirement is therefore precise and checkable: **every ISR that can fire during
+a flash write, and everything it touches, must be RAM-resident, and interrupts
+must stay enabled.**
+
+| Audit item | Why it matters |
+|---|---|
+| `g_vblank_cb` | The ISR calls a function pointer. A flash-resident target means a ~45 ms stall **inside an interrupt handler** |
+| `time_us_32()`, SDK DMA inlines | Must be confirmed RAM-resident or fully inlined — **from the map file** |
+
+Other findings: **endurance is not the problem** (113 sectors per background,
+~1,460 transitions a year, decades at a 100,000-cycle rating); XIP unavailability
+stalls the main loop, which is **lateness, not instability**, and acceptable;
+power-loss recovery needs **A/B banks with a validity marker and a checksum** so
+the old background stays authoritative until the new one verifies.
+
+**Mitigation, and the reason this is low-urgency:** the principal sixteen
+variants fit in flash, so runtime flash programming is an optimisation for a
+library that does not yet exist. **Not needed, so not built.**
+
+---
+
+## R34 — Scene geometry may drift across environmental variants
+
+| | |
+|---|---|
+| **Severity** | Medium — the symptom is seasonal-only and so is hard to reproduce |
+| **Status** | Open. Preventable in the importer; **not implemented** |
+
+Sixteen principal backgrounds — four seasons × dawn, day, dusk, night — are the
+**same place** at different times. **One `regions` block serves all sixteen**:
+water rectangles, chimney origin, walkable routes, occlusion boundaries.
+
+If the geometry drifts between variants — a pond three pixels left in winter, a
+horizon a row lower at dusk — the shared metadata is right for some variants and
+wrong for others. The water overlay lands off its pond in one season only; a
+character clips scenery at one time of day only. **A bug that appears in one of
+sixteen configurations is the hardest class to reproduce**, and it will be
+reported as an art problem and investigated as a renderer problem.
+
+| Must be identical across variants | |
+|---|---|
+| Scene geometry, perspective, horizon | |
+| Animation coordinates — water, smoke | The `regions` block is shared |
+| Navigation routes and widths | |
+| Occlusion boundaries | |
+| Canvas dimensions and `logical_scale` | Already enforced by the importer |
+
+**Mitigation, cheap and not yet built:** have the importer treat variants as a
+declared **set** and reject a set whose members disagree on dimensions,
+`logical_scale` or the `regions` block. A small amount of validation standing
+between the art agent and a whole class of seasonal-only bugs — the same trade
+that the existing 63 importer self-checks already make.
+
+**Recommended authoring method:** author the geometry once and re-light it
+rather than painting sixteen independent pictures. Lighting, foliage, snow, sky
+and water colour change; **nothing moves.** A deliberate seasonal difference — a
+tree bare instead of in leaf — must not move the trunk or the occlusion
+boundary.

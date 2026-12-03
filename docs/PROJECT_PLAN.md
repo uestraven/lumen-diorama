@@ -77,6 +77,18 @@ Test plan: `docs/milestones/M1B_STORAGE_FEASIBILITY.md`. Its gate is **task
 S9** — whether sustained SD reads disturb the live panel, which cannot be
 counted in software (risk R28) and is settled by the owner's eyes.
 
+**Approved by the owner on 2026-12-03, with four additions** — active-background
+restoration as an explicit M1-B acceptance requirement, a sixteen-background
+environmental plan as a planning target, weather as independently animated
+effects rather than a background per condition, and a four-level SD evidence
+ladder separating presence from capability.
+
+**The one that changes the architecture:** dirty regions are composed complete,
+so every frame in which anything moves needs clean background pixels underneath
+it. **The active environment must therefore always be flash-resident** — and all
+sixteen planned variants fit in flash anyway (43.9% at candidate B's resolution),
+which makes the card headroom rather than a prerequisite. Risk R32.
+
 **Documentation and planning only during M1-A.** Physical microSD testing begins
 in M1-B. The device must remain functional with no card, and the installed card
 is never formatted or written without explicit owner authorisation.

@@ -24,6 +24,13 @@ Decomposed into three questions that can actually be answered:
 | **Q1** | Does the card work at all on this board, and how fast is it? | Tasks S1–S6 |
 | **Q2** | Does using it disturb the panel? | Tasks S7–S10 — **the one that matters** |
 | **Q3** | Does it fail safely? | Tasks S11–S12 |
+| **Q4** | Can dirty regions still be restored from clean background pixels? | **Task S13 — an acceptance requirement** |
+
+**Presence is not capability.** A 32 GB card is installed, which is a hardware
+fact and **not a result**. Initialisation, filesystem access and concurrent
+SD/scanout operation are three further claims with **no evidence behind any of
+them** — the ladder is in `STORAGE_ARCHITECTURE.md` §9d. **All SD feasibility
+tests remain pending.**
 
 **Q2 is the whole investigation.** A card that reads at 10 MB/s and costs one
 visible artefact per transition is useless to this project; a card that reads at
@@ -276,6 +283,146 @@ confirmed or refuted by observation.
 push-pull and this is non-destructive. Test corrupt-filesystem handling against
 **host mocks**, not by corrupting the owner's card.
 
+### S13 — Active-background restoration — **an acceptance requirement**
+
+**Added by owner direction. This is a pass/fail acceptance requirement for
+M1-B, not an investigation that may report inconclusively.**
+
+#### The requirement
+
+> **Dirty-region restoration must have access to clean background pixels with a
+> bounded, frame-compatible latency, for every region updated in every frame.**
+
+The staged renderer composes each dirty region **complete** — background, then
+smoke, then depth-sorted characters — because background-then-sprites is what
+made characters blink in M0-F. So every frame in which anything moves needs
+clean background pixels underneath it, at random positions, inside the frame.
+
+**An active background held only on microSD cannot satisfy this** (§4, risk
+R29). `STORAGE_ARCHITECTURE.md` §9a works the conflict through and ranks five
+approaches; the leading one is that **the active environment is always
+flash-resident**, which also happens to fit — all sixteen principal variants
+occupy 43.9% of flash at candidate B's resolution and 5.5% at A's.
+
+#### What S13 must establish
+
+| # | Must show | Method |
+|---|---|---|
+| 1 | Restoration from a **flash-resident** background holds the existing performance, with the full character count | `visual bench` with real artwork. Baseline exists: worst exposed write 668 µs, mean update 21,389 µs |
+| 2 | Worst-case restore latency per region is **bounded and measured** | Instrument `compose_region()` separately from the commit |
+| 3 | No SD read occurs on any restore path | **By construction and by audit**, not by measurement — a code-level invariant, so assert it in review |
+| 4 | An environment can be made active **only after** it is flash-resident | Design review of the promotion path |
+| 5 | The approach ranking in §9a is confirmed or corrected **by measurement** | The arithmetic is calculated, not measured |
+
+#### Acceptance
+
+| | |
+|---|---|
+| **PASS** | Restoration is flash-backed, bounded, and measured at the full character count with no visible artefact |
+| **FAIL** | Any restore path can reach the card, or restore latency is unbounded |
+
+**A FAIL is not a storage problem; it is an architecture problem**, and the
+response is to re-scope the variant library, never to relax §4.
+
+> **The honest expectation going in:** S13 passes trivially *if* the active
+> environment stays in flash, because that is what the M1-A build already does
+> and what the owner already validated. The work is in proving the invariant
+> holds as the library grows — not in making restoration work.
+
+### S14 — Runtime flash programming — **evaluation only, conditional**
+
+**Only investigated if the variant library is shown to outgrow flash.** §9a.1
+says the principal sixteen do not, so this task may be skipped entirely — and
+skipping it is the preferred outcome, because its failure modes are a dead panel
+and a corrupted environment.
+
+If it is investigated, the owner named five evaluations:
+
+| # | Evaluate | Known going in |
+|---|---|---|
+| 1 | **Flash endurance** | 113 sectors per background, ~1,460 transitions/year, 100,000-cycle rating **[vendor-typical, confirm against the W25Q128JV datasheet]** → decades. **Not the problem** |
+| 2 | **Execution restrictions** | Nothing may be fetched over XIP during erase or program |
+| 3 | **XIP availability** | Unavailable per operation. The main loop stalls, which is **lateness, not instability** — acceptable |
+| 4 | **Scanout continuity** | **THE HAZARD.** See below |
+| 5 | **Power-loss recovery** | Needs A/B banks, a validity marker and a checksum, so the old background stays authoritative until the new one verifies. 921,600 B of flash |
+
+**Why scanout continuity is the hazard, established by reading the code rather
+than assumed:**
+
+`firmware/hal/rgb_scanout.cpp` does **not** self-chain the framebuffer DMA — the
+completion ISR re-arms it every frame. **If interrupts are masked for longer
+than one frame period (17.3 ms at 57.726 Hz), the DMA is never re-armed and the
+panel stops.** A 4 KiB sector erase is ~45 ms typical and up to ~400 ms worst
+case **[vendor-typical; confirm against the datasheet]** — 2.6 and 23 frame
+periods.
+
+The handler is already `__no_inline_not_in_flash_func` and touches only SRAM
+globals and DMA registers, so this is not hopeless. The requirement is precise:
+
+> **Every ISR that can fire during a flash write, and everything it touches,
+> must be RAM-resident — and interrupts must stay enabled throughout.**
+
+Two audit items, both **from the map file, not by inspection**:
+
+| Hazard | |
+|---|---|
+| `g_vblank_cb` | The ISR calls a function pointer. A flash-resident target means a ~45 ms stall **inside an interrupt handler** |
+| `time_us_32()`, SDK DMA inlines | Confirm RAM-resident or fully inlined |
+
+**Exit for S14:** a written feasibility verdict with the map-file audit behind
+it. **No implementation.** Building a runtime flash writer that is not needed is
+how a dead panel gets shipped.
+
+### S15 — Transition quality — no objectionable redraw artefact
+
+A variant change writes all 40 bands. **Band order is the whole question.**
+
+| Order | Cost | Expected artefact |
+|---|---|---|
+| Sequential, top to bottom | 40 commits | **A visible wipe. Objectionable** |
+| **Scattered** — bit-reversed or interleaved | 40 commits, **identical** | Reads as a **dissolve** |
+| Spread over N frames, 4 bands per frame | 10 frames ≈ 333 ms | Gentler either way |
+
+**Try scattered order first; it costs nothing.** Reordering a loop may convert a
+wipe into a dissolve outright, in which case no blending and no second image
+source is needed.
+
+Each band commit is already individually atomic and beam-aware, so spreading a
+transition across frames is safe by construction — the property the M0
+architecture guarantees and the owner validated.
+
+| Measure | |
+|---|---|
+| Visible artefact, each band order | **Owner's observation.** The deciding evidence |
+| Transition wall-clock time | |
+| Worst exposed framebuffer write during a transition | against 986 µs |
+| `fbhash` stable once the transition completes | must be |
+
+### S16 — Bounded RGB565 alpha blending — feasibility and cost
+
+For fog, rain veils, lighting washes and a cross-fade. The renderer currently
+*skips* transparent pixels with no blending, so a translucent veil cannot be
+drawn at all.
+
+**Blending happens inside the existing 11,520-byte staging band**, after the
+background is composed into it and before the band is committed. **No
+full-screen blending buffer and no second framebuffer** — not a restriction
+accepted reluctantly, but a consequence of the band already being the working
+surface.
+
+| Measure | Calculated estimate to replace |
+|---|---|
+| Cycles per blended pixel on the M33 | assumed ~10, **unmeasured** |
+| A 160×120 localised patch | ≈ 1.3 ms |
+| Whole panel | ≈ 15.4 ms — **46% of a 30 FPS budget** |
+
+The per-pixel cost is the figure to measure first: everything else scales from
+it. Implementation belongs in `draw_asset_region()`, in the engine, where it is
+host-testable — a blend is pure arithmetic and exactly the kind of thing the
+two-tier rule exists for.
+
+**Not implemented during M1-A.**
+
 ---
 
 ## 4. Order, and why
@@ -290,7 +437,22 @@ S1 ─ S2 ─ S3 ─ S4        does it work at all?            fail here and sto
                       │
                       ├─ S10 ─ S11   the real operation
                       └─ S12         does it fail safely?
+
+S13  ACTIVE-BACKGROUND RESTORATION - an acceptance requirement, runs regardless
+S14  runtime flash programming - ONLY IF the library outgrows flash. Prefer to skip
+S15  transition quality - scattered band order first, it costs nothing
+S16  bounded RGB565 blending - measure cycles per pixel before designing anything
 ```
+
+**S13 is independent of S1–S12 and must pass either way.** It is about where the
+*active* background lives, not about whether the card works — and its leading
+answer (flash-resident, `STORAGE_ARCHITECTURE.md` §9a) is what the M1-A build
+already does. A card that fails every other task does not excuse a restore path
+that can reach it.
+
+**S14 should ideally never run.** The principal sixteen variants fit in flash,
+so runtime flash programming is an optimisation for a library that does not yet
+exist, with a dead panel as its failure mode.
 
 **S9 is a gate, not a step.** If sustained SD reads disturb the panel, S10 and
 S11 are measuring something that cannot be shipped in that form, and the right
@@ -318,6 +480,11 @@ that before writing a PIO SDIO driver saves the driver.
 | A background streamed from card to panel through bounded buffers, no visible artefact | **Yes** |
 | All four failure cases degrade silently to the flash fallback | **Yes** |
 | Card not formatted, contents not modified | **Yes** |
+| **Active-background restoration is flash-backed, bounded and measured at the full character count** | **Yes — S13, an acceptance requirement** |
+| No SD read reachable from any restore path, by audit | **Yes — S13** |
+| Transition band order produces no objectionable artefact | **Yes — S15** |
+| Per-pixel blend cost measured, if blending is pursued | S16, if pursued |
+| Runtime flash programming verdict written, if the library outgrows flash | S14, conditional |
 
 **Exit:** a recommendation on whether, and how, the microSD card is used for
 expanded artwork — with measurements behind it, and the owner's physical
@@ -342,6 +509,11 @@ smaller ambition rather than a broken feature.
 | Implement full-screen continuous redraw or video playback | Explicitly rejected; §5 of the architecture document |
 | Make the device depend on a card | It must work without one, silently |
 | Run during M1-A | The artistic comparison is not interrupted |
+| Allow the **active** background to live on the card | `STORAGE_ARCHITECTURE.md` §9a; S13 is an acceptance requirement |
+| Build a runtime flash writer | S14 is an **evaluation**. No implementation |
+| Introduce a full-screen blending buffer or a second framebuffer | §9c. Blending happens in the existing staging band |
+| Author the sixteen principal backgrounds | **A planning target, not an authorised art-production task** |
+| Select the final artistic resolution | The owner's. Candidate B is a **preliminary** preference |
 
 ---
 
@@ -357,3 +529,7 @@ smaller ambition rather than a broken feature.
 | 6 | Whether PIO SDIO is needed at all | S5 on SPI may make it unnecessary |
 | 7 | Whether a fitted card perturbs the panel **electrically**, with no code touching it | Cheap to check: re-run the static comparison with the card in |
 | 8 | Core 1's suitability for SD work | Risk R11; core 1 has never run |
+| 9 | Whether any ISR reachable during a flash write touches flash — `g_vblank_cb` above all | Decides whether runtime flash programming is possible at all (S14, risk R33) |
+| 10 | Real cycles per blended RGB565 pixel on the M33 | Estimated at ~10; everything in S16 scales from it |
+| 11 | Whether scattered band order alone makes a transition acceptable | If yes, blending is not needed for transitions (S15) |
+| 12 | Whether the art agent can hold geometry identical across 16 variants | A drifting pond is a seasonal-only artefact — the hardest kind to reproduce (R34) |

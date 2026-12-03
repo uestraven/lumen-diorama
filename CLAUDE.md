@@ -246,6 +246,10 @@ alternatives rejected. The existing ones:
 | **No SD read on any path that must complete within a frame** | `STORAGE_ARCHITECTURE.md` §4, risk R29 |
 | **Variant changes are swept transitions, never continuous full-screen redraw or video playback** | `STORAGE_ARCHITECTURE.md` §5 |
 | **World state stays in flash even though a card is installed** | `docs/PROJECT_PLAN.md` M5 |
+| **THE ACTIVE ENVIRONMENT IS ALWAYS FLASH-RESIDENT** — the card holds the library, flash holds what is on screen | `STORAGE_ARCHITECTURE.md` §9a, risk R32 |
+| **Weather is independently animated effects, not a background per condition** | `STORAGE_ARCHITECTURE.md` §9c |
+| **Blending, when it comes, happens in the existing staging band** — no full-screen blend buffer, no second framebuffer | `STORAGE_ARCHITECTURE.md` §9c |
+| **One `regions` block per environment, shared by all sixteen variants** | `STORAGE_ARCHITECTURE.md` §9b, risk R34 |
 | Heartbeat and `status` share one workload description | `firmware/diagnostics/console.cpp` |
 | **Production baseline: 15 MHz / divider 5 / staged updates / 30 FPS, selected at boot** | `firmware/hal/display_timing.h`, `firmware/main.cpp` |
 | **Power: USB primary; battery evaluated in M7** | `docs/architecture/POWER_AND_TIME.md` §2 |
@@ -310,6 +314,17 @@ When you make a new one, add a row and write the rationale next to the code.
 - **SD read latency has no upper bound** the host can rely on: the card's own
   controller does garbage collection on its own schedule. Design against the
   worst case and the p99.9 tail, never the mean (risk R29).
+- **Every frame in which anything moves needs clean background pixels for the
+  region underneath it**, because dirty regions are composed complete. So the
+  active background can never live on the card — the restore path would become a
+  frame-critical SD read (risk R32). All sixteen planned variants fit in flash
+  anyway: 43.9% of it at candidate B's resolution.
+- **The framebuffer DMA does not self-chain.** `dma_vblank_handler` re-arms it
+  every frame, which is why it is `__no_inline_not_in_flash_func`. **Masking
+  interrupts for longer than one frame period (17.3 ms) stops the panel** — so a
+  45 ms flash sector erase with interrupts off would kill the scanout. Anything
+  that runs during a flash write must be RAM-resident with interrupts enabled,
+  and `g_vblank_cb`'s target is the first thing to check (risk R33).
 - **The panel has no tearing-effect output.** The only vsync signal is the
   scanout DMA completion interrupt.
 - **PIO has no TX-underrun status bit.** An underrun shows as a visible smear

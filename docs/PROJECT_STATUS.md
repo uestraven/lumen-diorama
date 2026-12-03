@@ -122,6 +122,25 @@ Test plan: `docs/milestones/M1B_STORAGE_FEASIBILITY.md`. **The card is never
 formatted or written without explicit owner authorisation**, and read-only
 mounting comes first.
 
+### Review addendum, 2026-12-03 — approved, with four additions
+
+The owner approved the architecture and the feasibility plan, and added four
+considerations. All are **documentation only**; none is implemented.
+
+| | |
+|---|---|
+| **Active-background restoration** | The owner identified a real conflict: dirty regions are composed **complete**, so every frame in which anything moves needs clean background pixels underneath it — a frame-critical read. **An SD-resident active background is therefore incompatible with the no-frame-critical-reads rule** (R32), and now an explicit **M1-B acceptance requirement** (S13) |
+| **What dissolves it** | **All sixteen planned variants fit in flash** — 43.9% at candidate B's resolution, 5.5% at A's. The card is headroom beyond the principal set, not a prerequisite for it. Adopted rule: the active environment is always flash-resident |
+| **Environmental artwork** | **Sixteen principal backgrounds** — 4 seasons × dawn/day/dusk/night. **A planning target, not authorised production.** One `regions` block serves all sixteen, so geometry, perspective, animation coordinates and routes must be identical across variants (R34) |
+| **Weather** | **Independently animated effects, not a background per condition** — 48 whole backgrounds would be 22.1 MB and exceed flash. Needs bounded RGB565 blending **inside the existing staging band**; no full-screen blend buffer, no second framebuffer |
+| **Runtime flash programming** | Evaluated and **deferred, not rejected**. The hazard is specific: the framebuffer DMA is re-armed by an ISR, so masking interrupts across a ~45 ms sector erase (2.6 frame periods) kills the panel. Endurance is fine; scanout continuity is not (R33) |
+| **SD evidence** | **Presence is not capability.** A card is installed; initialisation, filesystem access and concurrent SD/scanout operation have **no evidence behind any of them**. Ladder in `STORAGE_ARCHITECTURE.md` §9d. **All SD feasibility tests remain pending** |
+
+One open question for the owner: **was the card fitted during the 2026-12-03
+static comparison?** If it was, the owner-reported stability already establishes
+that a fitted card does not perturb the panel electrically, and no re-test is
+needed.
+
 ---
 
 ## M1-A — artistic resolution study

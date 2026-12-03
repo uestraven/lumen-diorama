@@ -38,9 +38,23 @@ behaviour, because no code path touches it.
 
 That is an argument from the source, and it leaves one residual: **a fitted card
 holds those six pins at different potentials than an empty socket does.** The
-argument covers software, not electrical coupling. Cheap to settle — re-run the
-static candidate comparison once with the card installed and confirm it is still
-stable — and recorded as a check in M1-B rather than assumed away.
+argument covers software, not electrical coupling.
+
+**This may already be answered by evidence the owner has given.** If the card
+was fitted during the 2026-12-03 static comparison — when A, B and C were all
+reported *perfectly stable* — then a fitted card demonstrably does not perturb
+the panel, and no further comparison is required. **One word from the owner
+settles it**, and the owner has directed that such evidence be recorded rather
+than a re-test automatically demanded.
+
+| If the card was… | Then |
+|---|---|
+| **fitted** during the static comparison | Electrical coupling is **answered** by owner-reported evidence. Nothing to re-run |
+| **not fitted**, or unknown | Re-run the static comparison once with it installed. Cheap, and it is not a blocker |
+
+Recorded as evidence level 0 in §9d, which is deliberately separated from
+initialisation, filesystem access and concurrent operation — all three of which
+remain **pending** either way.
 
 ---
 
@@ -259,7 +273,7 @@ limit.** Worth stating plainly, because it changes which questions matter.
 | Capability | Flash alone, 16 MB | With the card |
 |---|---|---|
 | Seasonal backgrounds, 4 | 1.8 MB — fits | Trivial |
-| × times of day, 4 | 7.4 MB — tight with firmware and characters | Trivial |
+| × times of day, 4 | 7.4 MB — **fits**, 47% of flash with firmware, characters and overlays (§9a.1) | Trivial |
 | × weather variants, 3 | **22.1 MB — exceeds flash** | Trivial |
 | Additional environments | A few | Effectively unlimited |
 | Expanded character animation, seasonal costumes | Constrained | Effectively unlimited |
@@ -384,6 +398,390 @@ sustained SD reads, with the panel live.
 
 ---
 
+## 9a. Active-background restoration — the conflict the owner identified
+
+**This is the sharpest problem in the whole storage design, and §4's rule does
+not by itself solve it.**
+
+### The conflict
+
+The staged renderer composes each dirty region **complete** — background first,
+then smoke, then depth-sorted characters — because composing
+background-then-sprites is what made characters blink in M0-F. That design is
+locked, and it has a consequence:
+
+> **Every frame in which anything moves requires clean background pixels for the
+> region underneath it.**
+
+Those reads are *random-access* (wherever the characters are), *small*
+(a character footprint), *numerous* (up to 24 merged regions), and
+**unavoidably inside the frame**. If the active background lives only on the
+microSD card, the restore path becomes an SD read path — and §4 forbids exactly
+that.
+
+So §4's rule and "the active background is on SD" are **incompatible**. One of
+them has to give, and it is not §4.
+
+### Why flash and SD are not interchangeable here
+
+| | Flash | microSD |
+|---|---|---|
+| Access | Memory-mapped, random, byte-addressable | Block transfers, 512 B minimum |
+| A 40×56 region of a 480-wide image | 56 strided reads from a pointer | 56 strided reads **through a block device** |
+| Cost | XIP cache miss, sub-microsecond | Command + block + whatever the card is doing |
+| Determinism | Bounded | **Unbounded** (R29) |
+
+The strided access pattern is the problem. A region 40 px wide out of a 480 px
+row touches 56 non-contiguous 80-byte spans. Flash serves that from a pointer.
+A block device must fetch a 512-byte block per span — **56 block reads for one
+character's background**, times up to ten characters, every frame.
+
+### The five approaches, evaluated
+
+The owner asked for all five to be investigated and **not assumed feasible**.
+The arithmetic below is **calculated, not measured**, and ranks them as a
+hypothesis for M1-B to confirm or refute.
+
+#### 1. Flash-resident active environment assets — **the leading candidate**
+
+Keep whichever environment is currently displayed in flash, where the restore
+path already works, costs zero SRAM, and is deterministic. This is what the
+M1-A build does today.
+
+**The decisive finding: the whole principal set fits in flash anyway.**
+
+| | Per background | × 16 principal variants | Share of 16 MB |
+|---|---|---|---|
+| Candidate B or C, 480×480 raw RGB565 | 460,800 B | **7,372,800 B** | **43.9%** |
+| Candidate A, 240×240 indexed 8bpp | 57,600 B | **921,600 B** | **5.5%** |
+
+Add firmware (≈123 KB), ten characters (≈246 KB at B's size), water and smoke
+overlays (≈150 KB): **under 48% of flash for the entire sixteen-variant
+principal set at B's resolution, and under 9% at A's.**
+
+> **The owner's sixteen-background target does not need the microSD card.** It
+> fits in onboard flash with more than half the flash still free. That makes the
+> card *headroom for growth beyond the principal set* — weather effects,
+> calendar artwork, costumes, additional environments, expanded animation —
+> rather than a prerequisite for the thing being planned.
+
+That reframing dissolves the conflict rather than managing it, which is why it
+leads. It also means the restore path never changes: it reads flash, exactly as
+it does now and as the owner has already validated.
+
+**The pending candidate selection moves this by 8×** — 7.4 MB against 0.9 MB —
+so it is worth knowing before the choice, not after.
+
+#### 2. Dedicated flash storage written during transitions — **possible, with real hazards**
+
+Reserve a flash region and copy a background from SD into it when the
+environment changes. Only needed if the variant library outgrows flash, which
+§9a.1 says the principal set does not.
+
+The owner asked for five specific evaluations. All five raise problems:
+
+| | Finding |
+|---|---|
+| **Endurance** | A 460,800 B background spans **113 4 KiB sectors**. Four lighting changes a day is ~1,460 transitions a year; at a 100,000-cycle-per-sector rating **[vendor-typical for the W25Q128JV family — confirm against the datasheet]** that is ~68 years, halved again by A/B banking. **Endurance is not the problem** |
+| **Execution restrictions** | Code and data must not be fetched over XIP while the flash is erasing or programming. Anything that runs during the write must be RAM-resident |
+| **XIP availability** | Unavailable for the duration of each erase or program operation. The main loop runs from flash and will simply stall — which is **lateness, not instability**, and acceptable |
+| **Scanout continuity** | **The hazard. See below** |
+| **Power-loss recovery** | A power cut mid-erase leaves the region garbage. Needs **A/B banks plus a validity marker and a checksum**, so the old background stays authoritative until the new one is complete and verified. Costs 2 × 460,800 = 921,600 B of flash, which is affordable |
+
+**Scanout continuity is the hazard, and the code says why.**
+
+`firmware/hal/rgb_scanout.cpp` does **not** self-chain the framebuffer DMA. The
+completion interrupt handler re-arms it every frame:
+
+```cpp
+// Re-arm for the next frame.
+dma_channel_set_read_addr(static_cast<uint>(chan), g_framebuffer, true);
+```
+
+So **if interrupts are masked for longer than one frame period — 17.3 ms at
+57.726 Hz — the DMA is never re-armed and the panel stops being fed.** A single
+4 KiB sector erase is **~45 ms typical and up to ~400 ms worst case**
+**[vendor-typical figures; confirm against the datasheet]** — 2.6 and 23 frame
+periods. Masking interrupts across a flash erase would kill the scanout
+outright.
+
+The design is nonetheless **not** obviously impossible, because the handler was
+already written for this:
+
+```cpp
+void __no_inline_not_in_flash_func(dma_vblank_handler)() {
+```
+
+It is RAM-resident by construction, and its body touches only SRAM globals and
+DMA registers. So the requirement is precise and checkable:
+
+> **Every interrupt that can fire during a flash write, and everything it
+> touches, must be RAM-resident — and interrupts must stay enabled.**
+
+Two specific audit items, found by reading the handler rather than assuming:
+
+| Hazard | Why |
+|---|---|
+| `g_vblank_cb` | The handler calls a function pointer. **If its target is flash-resident, the ISR stalls inside the callback with XIP down** — and that is a 45 ms stall inside an interrupt handler |
+| `time_us_32()` and the SDK DMA inlines | Must be confirmed RAM-resident or fully inlined. From the **map file**, not by inspection |
+
+Writing a whole background is ~113 erases plus ~1,800 page programs:
+**roughly 5–6 seconds** of intermittent XIP unavailability
+**[calculated from the same vendor-typical timings]**. Chunking it one sector at
+a time, with XIP restored between, keeps each window to one erase.
+
+**Verdict: deferred, not rejected.** It is the right mechanism *if* the library
+ever outgrows flash. It should not be built before then, because its failure
+mode is a dead panel or a corrupted environment, and §9a.1 means it is not
+currently needed.
+
+#### 3. Bounded background caches in SRAM — **does not fit**
+
+Cache the background under each character in SRAM, refreshed as characters move.
+
+| | Bytes |
+|---|---|
+| One character's restore footprint, candidate B, 40×56 px with movement margin | 2,240 px → **4,480 B** at RGB565 |
+| **Ten characters** | **44,800 B** |
+| Uncommitted SRAM | **19,852 B** |
+
+**It is 2.3× over budget.** Indexed 8bpp halves it to 22,400 B, which is *still*
+over. Working backwards from what is available:
+
+| Characters cacheable | SRAM |
+|---|---|
+| 4 | 17,920 B — fits, 1,932 B left |
+| 5 | 22,400 B — **does not fit** |
+| 10 | 44,800 B — **does not fit** |
+
+> **An SRAM background cache supports about four characters, not ten.** Since
+> ten inhabitants is a product requirement and four is not, this approach cannot
+> carry the restore path on its own.
+
+It remains useful as an *optimisation* over a working flash path — never as the
+mechanism that makes an SD-resident background viable.
+
+#### 4. Predictive region prefetching — **fragile, and bounded by the same SRAM**
+
+Prefetch the background where a character is *about* to be.
+
+**Latency is not the obstacle.** Characters move 5–10 px/second, so there are
+seconds of lead time — far more than any SD read needs. Two other things are:
+
+| Problem | |
+|---|---|
+| **The prefetched tiles still live in SRAM** | So §9a.3's arithmetic applies unchanged. Prefetching does not create memory |
+| **A wrong prediction is a frame-critical read** | The moment the simulation mispredicts — a character stops, turns, or is rerouted — the renderer needs background it does not have, inside the frame. That is precisely what §4 forbids, reintroduced as a *rare* event, which is the worst kind: it would present as an occasional unexplained artefact |
+
+Coupling the renderer's correctness to the simulation's prediction accuracy
+trades a deterministic path for a usually-right one. **Rejected as a primary
+mechanism.**
+
+#### 5. Memory requirements and latency guarantees — the summary table
+
+| Approach | Extra SRAM | Latency guarantee | Verdict |
+|---|---|---|---|
+| **1. Flash-resident active environment** | **0** | **Bounded** — XIP cache miss | **Leading.** And the principal set fits |
+| 2. Flash region written at transitions | 0 steady-state | Bounded once written | Deferred. Hazards in §9a.2; not needed yet |
+| 3. SRAM background cache | 44,800 B for ten | Bounded if resident | **Does not fit.** ~4 characters, not 10 |
+| 4. Predictive prefetch | Same as 3 | **Not guaranteed** on a misprediction | Rejected as primary |
+| 5. Active background on SD, read per frame | 0 | **None** (R29) | **Incompatible with §4** |
+
+**Nothing above is assumed feasible.** The ranking is arithmetic, and the
+arithmetic is calculated from documented sizes and vendor-typical timings, not
+measured on this board. M1-B validates it.
+
+### Consequence: a hard architectural rule
+
+> **The active environment is always flash-resident.** The microSD card holds
+> the *library*; flash holds what is *on screen*. An environment is promoted
+> into flash before it becomes active, never streamed while it is active.
+
+This preserves §4 without weakening it, keeps the validated restore path
+untouched, and costs zero SRAM. **It is an explicit M1-B acceptance
+requirement** — `M1B_STORAGE_FEASIBILITY.md` task S13.
+
+---
+
+## 9b. Environmental artwork strategy — sixteen principal backgrounds
+
+**A planning target, not an authorised art-production task.** No artwork is
+commissioned by this document, and the three-candidate comparison is unaffected.
+
+| | |
+|---|---|
+| Seasons | spring, summer, autumn, winter |
+| Principal lighting conditions | **dawn, day, dusk, night** |
+| **Principal backgrounds** | **4 × 4 = 16** |
+
+Flash cost: **7,372,800 B (43.9%)** at candidate B or C's resolution, **921,600 B
+(5.5%)** at candidate A's. Both fit, so the principal set is a flash-resident
+set and §9a's conflict does not arise for it.
+
+### Variant consistency is a hard requirement, not a style note
+
+All sixteen variants are the **same place** at different times of year and day.
+That is an engineering requirement, because **one set of metadata serves all
+sixteen**:
+
+| Must be identical across all variants | Why |
+|---|---|
+| Scene geometry — where the cottage, bridge, stream and path are | Characters walk routes defined once |
+| Perspective and horizon | A shifted horizon makes depth sorting wrong for some variants |
+| **Animation coordinates** — water rectangles, chimney origin | The `regions` block is shared. A pond that moves 3 px in winter is an artefact in winter only |
+| **Navigation routes** — walkable polylines and widths | A route that works in summer and clips a snowdrift in winter is a bug reported as an art problem |
+| Occlusion boundaries | Same |
+| Canvas dimensions | Enforced by the importer already |
+
+> **One `regions` block per environment, shared by every variant of it.** Not
+> one per variant. If the geometry drifts, the metadata is wrong for some
+> variants and right for others, and the symptom appears only at certain times
+> of year — the hardest class of bug to reproduce.
+
+**Recommended authoring method, for the art agent to confirm:** author the
+geometry once and re-light it, rather than painting sixteen independent
+pictures. Lighting, foliage, snow, sky and water colour change; **nothing moves.**
+A deliberate exception — a tree in leaf versus bare — must not move the trunk or
+the occlusion boundary.
+
+The importer can enforce part of this, and should: variants declared as a set
+must share dimensions, `logical_scale` and the `regions` block. That is a small
+amount of validation standing between the art agent and a whole class of
+seasonal-only bugs. **Not implemented** — M1-B.
+
+### Gradual transitions without visible redraw artefacts
+
+A transition writes all 40 bands of the panel. Doing it in band order is a
+**visible wipe down the screen**, which is exactly the "objectionable visible
+redraw artifact" to avoid.
+
+Three approaches, none implemented:
+
+| Approach | Cost | Artefact |
+|---|---|---|
+| **Sequential bands**, top to bottom | 40 commits | A wipe. **Objectionable** |
+| **Scattered band order** — bit-reversed or interleaved | 40 commits, **identical cost** | Reads as a **dissolve** rather than a wipe |
+| **Alpha cross-fade** between old and new | Needs blending (§9c) and both images available | The best-looking; the most expensive |
+
+**The scattered-order trick costs nothing and is the first thing to try.**
+Committing bands in a scattered sequence rather than 0,1,2…39 turns a wipe into
+a dissolve for the price of reordering a loop. If that is good enough, no
+blending and no second image source is needed at all.
+
+Spreading the 40 commits over several frames is also already safe: each band
+commit is individually atomic and beam-aware, which is the property the M0
+architecture guarantees and the owner validated. **Four bands per frame is ten
+frames — about 333 ms**, a deliberate, gentle change.
+
+A genuinely gradual dawn is a sequence of *small* changes rather than one big
+one: the sky warming over minutes, as a series of localised region updates. That
+is the diorama working as designed, not a transition at all — and it is where
+§9c's blending becomes interesting.
+
+---
+
+## 9c. Weather architecture — effects, not a background per condition
+
+**Owner's direction, adopted: prefer independently animated environmental
+effects over authoring a complete background for every weather condition.**
+
+The arithmetic agrees emphatically:
+
+| | Backgrounds | Flash at B's resolution |
+|---|---|---|
+| 16 principal variants | 16 | 7.4 MB — **fits** |
+| × 3 weather conditions as whole backgrounds | **48** | **22.1 MB — exceeds 16 MB flash** |
+| × 3 weather conditions as **effects** | **16** | 7.4 MB + a few effect assets |
+
+So weather-as-variants is the one thing on the roadmap that **forces** the card
+onto the active-background path and collides with §9a. Weather-as-effects keeps
+the principal set flash-resident. **The storage architecture and the artistic
+preference point the same way**, which is worth stating because they could
+easily have conflicted.
+
+It is also better art. Three authored rain-variants of sixteen backgrounds is
+forty-eight paintings whose rain cannot move. One animated rain effect works
+over all sixteen, falls, and responds to wind.
+
+### Bounded RGB565 alpha blending
+
+Fog, rain veils, lighting washes and a cross-fade all need one thing LUMEN does
+not have: **blending**. The renderer currently composites by *skipping*
+transparent pixels, with no alpha blend at all, so a translucent veil is
+inexpressible.
+
+**The constraint is already satisfied by the existing architecture**, which is
+the pleasant part. Blending happens **inside the 11,520-byte staging band**,
+after the background is composed into it and before the band is committed:
+
+```
+background ──► staging band ──► blend effect over the band ──► commit
+               (11,520 B, exists)        in place, no new buffer
+```
+
+**No full-screen blending buffer. No second framebuffer.** Not as a restriction
+accepted reluctantly — band-local blending genuinely needs neither, because the
+band *is* the working surface and it is already there.
+
+The standard packed-RGB565 blend, two multiplies instead of three:
+
+```c
+// a in 0..32.  rb holds R and B; g holds G.  Fields cannot collide:
+// after the <<5 implied by the multiply, B occupies bits 5-9 and R bits 16-20.
+uint32_t s_rb = src & 0xF81Fu, s_g = src & 0x07E0u;
+uint32_t d_rb = dst & 0xF81Fu, d_g = dst & 0x07E0u;
+uint16_t out = (uint16_t)((((s_rb * a + d_rb * (32 - a)) >> 5) & 0xF81Fu)
+                        | (((s_g  * a + d_g  * (32 - a)) >> 5) & 0x07E0u));
+```
+
+Worst intermediate is `0xF81F * 32 = 2,032,608`, well inside 32 bits, so there
+is no overflow to guard. **32 alpha levels is ample** for fog and lighting; even
+8 would do.
+
+Cost, **calculated at an assumed ~10 cycles per pixel on the M33 — not
+measured**:
+
+| Blended area | Pixels | At 150 MHz |
+|---|---|---|
+| A localised fog patch, 160×120 | 19,200 | **≈ 1.3 ms** |
+| A quarter of the panel | 57,600 | ≈ 3.8 ms |
+| The whole panel | 230,400 | ≈ 15.4 ms — **46% of a 30 FPS frame budget** |
+
+**This is why localised is preferred, and it is a stronger reason than memory.**
+Full-screen blending needs no buffer, but it costs half the frame budget;
+localised fog costs 4% of it. The cycle estimate is the figure to replace with a
+measurement first.
+
+**Not implemented, and not during M1-A.** Recorded so that the effect
+architecture is designed against the staging band from the start rather than
+retrofitted — and because `draw_asset_region()` is the natural place for it,
+which keeps it in the engine where it is host-testable.
+
+---
+
+## 9d. Evidence ladder — presence is not capability
+
+**Owner's direction: distinguish physical card presence from successful
+initialisation, filesystem access and concurrent operation.** They are four
+different claims and only the first has any evidence behind it.
+
+| Level | Claim | Evidence | Status |
+|---|---|---|---|
+| **0** | A 32 GB card is **physically installed** | **Owner report, 2026-12-03** | **ESTABLISHED** |
+| **0a** | A fitted card does not perturb the panel electrically | Owner-reported stability **if** the card was fitted during the static comparison — §1 | **CONDITIONAL on one word from the owner** |
+| **1** | The card **initialises**: type, capacity from CSD, block addressing | None. No firmware has read it | **PENDING** — S1 |
+| **2** | The **filesystem** is readable, and reads are CRC-verified | None | **PENDING** — S3, S4 |
+| **3** | **Concurrent SD access and live scanout** are safe | None | **PENDING — THE GATE** (S9, risk R28) |
+
+**Level 0 establishes nothing about levels 1–3.** A card can be present and
+unreadable; readable and slow; fast and still fatal to the scanout. Presence is
+a hardware fact that makes the investigation worth doing — it is not a result.
+
+**All SD feasibility tests remain pending.** Nothing in this document reports a
+measurement from the card, and nothing should be read as one.
+
+---
+
 ## 10. Decisions recorded here
 
 | Decision | Rationale |
@@ -396,6 +794,17 @@ sustained SD reads, with the panel live.
 | **Double-buffering a full staging band does not fit in the uncommitted SRAM** | §6. 23,040 B against 19,852 B |
 | **World state stays in flash** | §7. The card is not assumed to exist |
 | **Read-only mounting first; the owner's card is never written without authorisation** | §1, M1-B |
+| **THE ACTIVE ENVIRONMENT IS ALWAYS FLASH-RESIDENT.** The card holds the library; flash holds what is on screen | §9a. An M1-B acceptance requirement |
+| **An environment is promoted into flash before it becomes active, never streamed while active** | §9a |
+| **The sixteen-variant principal set fits in flash — 43.9% at B's resolution, 5.5% at A's — so the card is headroom, not a prerequisite** | §9a.1, §9b |
+| **An SRAM background cache supports ~4 characters, not 10 — it cannot carry the restore path** | §9a.3 |
+| **Predictive prefetch rejected as a primary mechanism**: a misprediction is a frame-critical read | §9a.4 |
+| **Runtime flash programming deferred, not rejected.** Its hazard is the scanout: the framebuffer DMA is re-armed by an ISR, so masking interrupts across a 45 ms erase kills the panel | §9a.2 |
+| **One `regions` block per environment, shared by every variant** — geometry, perspective, animation coordinates and routes identical across all sixteen | §9b |
+| **Scattered band order for transitions** — a dissolve instead of a wipe, at identical cost | §9b |
+| **Weather is independently animated effects, not a background per condition** | §9c. 48 whole backgrounds would be 22.1 MB and exceed flash |
+| **Blending happens in the existing 11,520-byte staging band** — no full-screen blending buffer, no second framebuffer | §9c |
+| **Card presence establishes nothing about initialisation, filesystem access or concurrent operation** | §9d |
 
 ---
 
@@ -411,3 +820,26 @@ no resolution strategy is selected.
 | Architecture direction | **Recorded** — the hybrid tier model above |
 | Physical microSD feasibility testing | **M1-B.** `docs/milestones/M1B_STORAGE_FEASIBILITY.md` |
 | Current phase | **M1-A, at the character-art handoff.** Unaffected |
+
+### Review, 2026-12-03
+
+**Approved by the owner, with four additions**, all incorporated above and all
+documentation only:
+
+| Addition | Where |
+|---|---|
+| Active-background restoration — the conflict, five approaches, and an **M1-B acceptance requirement** | §9a, risk R32, task S13 |
+| Sixteen principal backgrounds as a **planning target, not authorised production** | §9b, risk R34 |
+| Weather as **independently animated effects**, with bounded blending in the existing staging band | §9c |
+| **Presence is not capability** — a four-level evidence ladder | §9d |
+
+| Still true | |
+|---|---|
+| The M1-A comparison plan | **Preserved and uninterrupted** |
+| Candidate B | The owner's **preliminary** preference, **not** the final selection |
+| M1-B | **Not begun** |
+| All SD feasibility tests | **Pending** |
+
+**One question outstanding for the owner:** was the microSD card fitted during
+the 2026-12-03 static comparison? If so, the owner-reported stability already
+settles evidence level 0a and no re-test is needed.

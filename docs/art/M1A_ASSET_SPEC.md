@@ -254,6 +254,65 @@ screen redrawn and would undo it.
 
 Pick animation **regions**, not animated textures. Tell us the rectangles.
 
+### Looking ahead: sixteen variants of one place — a planning target
+
+**Not an authorised art-production task.** No variant artwork is commissioned
+here, and nothing in this section affects the three-candidate comparison. It is
+recorded now because it changes how the *first* background should be authored,
+and that is cheaper to know before than after.
+
+The eventual environmental plan is **four seasons × four principal lighting
+conditions — dawn, day, dusk, night — so sixteen principal backgrounds.** They
+all fit in onboard flash: 43.9% of it at candidate B's resolution, 5.5% at
+candidate A's.
+
+They are **the same place**, and that is an engineering requirement rather than
+a stylistic preference, because **one `regions` block serves all sixteen**:
+
+| Must be identical in every variant | What breaks otherwise |
+|---|---|
+| Scene geometry — cottage, bridge, stream, path | Characters walk routes defined once |
+| Perspective and horizon | Depth sorting is wrong for some variants |
+| **Water rectangles and chimney origin** | The water overlay lands off its pond in one season only |
+| **Walkable routes and widths** | A character clips scenery at one time of day only |
+| Occlusion boundaries | Same |
+
+> A pond three pixels to the left in winter produces an artefact that appears in
+> **one of sixteen** configurations. That is the hardest class of bug to
+> reproduce, and it will be reported as an art problem and investigated as a
+> renderer problem. Risk R34.
+
+**Recommended method: author the geometry once, then re-light it.** Lighting,
+sky, foliage, snow and water colour change; **nothing moves.** A deliberate
+seasonal difference — a tree bare rather than in leaf — must not move the trunk
+or the occlusion boundary.
+
+**Practical consequence for the work in hand:** whichever candidate the owner
+selects, keep the layered source for its background. Re-lighting a layered
+painting is a fraction of the work of re-deriving the same geometry fifteen more
+times, and if the source is flattened that option is gone.
+
+### Weather is effects, not variants
+
+**Owner's direction:** prefer independently animated environmental effects over
+authoring a complete background per weather condition.
+
+| | Backgrounds | Flash at B's resolution |
+|---|---|---|
+| 16 principal variants | 16 | 7.4 MB — **fits** |
+| × 3 weather conditions as whole backgrounds | **48** | **22.1 MB — exceeds flash** |
+| × 3 weather conditions as **effects** | **16** | 7.4 MB plus a few small effect assets |
+
+So **do not plan rain, snow and fog variants of each background.** One animated
+effect works over all sixteen, falls, and can respond to wind — which is both
+cheaper and better than forty-eight paintings whose rain cannot move.
+
+Translucent effects need alpha blending, which the renderer does **not** have
+today: it composites by skipping transparent pixels, with no blend. That work is
+scoped in `docs/architecture/STORAGE_ARCHITECTURE.md` §9c and is **not** being
+implemented now, so **do not deliver assets that depend on translucency yet**.
+Ask first.
+
 ---
 
 ## 7. Optional: occlusion masks

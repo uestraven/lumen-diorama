@@ -35,6 +35,8 @@ production can start without a format change invalidating finished work.
 | Whether the backgrounds need revision first | **The owner** |
 | How many characters, and who they are | M3. For M1-A, animation exists to make the comparison honest |
 | Walk speed in pixels per second | Engineering, from the simulation; the art does not fix it |
+| Seasonal and time-of-day variants, and seasonal costumes | A **planning target** only — sixteen principal backgrounds, `M1A_ASSET_SPEC.md` §6. Not authorised, and not to be produced now |
+| Translucent weather effects — rain veils, fog | Need alpha blending, which the renderer does not have. `STORAGE_ARCHITECTURE.md` §9c. **Do not deliver assets that depend on translucency** |
 
 **If the owner selects a candidate other than B, or asks for background
 revisions, the formats in this document do not change.** That is the point of
