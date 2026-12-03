@@ -1,6 +1,6 @@
 # Project Status
 
-**Updated: 2026-12-03 — M0 CLOSED; M1-A E01 accepted; E02 IMPLEMENTED, awaiting physical validation**
+**Updated: 2026-12-03 — M0 CLOSED; M1-A E01 accepted; E02 implemented and awaiting validation; E03 at the art-agent handoff**
 
 | | |
 |---|---|
@@ -224,6 +224,10 @@ physical results: `M1A_PHYSICAL_VALIDATION.md`.
 | E02 approved assets | **E02-A tailrace** `[86,269,61,51]`, 8 frames, 120 ms, 960 ms loop, 49,776 B. **E02-B downstream wake** `[104,320,85,16]`, 10 frames, 160 ms, 1,600 ms loop, 27,200 B. Combined animation payload with E01: **289,520 B** |
 | E02 verification, reproduced by the project importer | 72/72 package checksums; background **and the E01 atlas** byte-identical to our committed copies; 8/8 and 10/10 unique frames; **zero stationary-pixel violations across all 34 frames**; three rectangles disjoint (asserted at compile time); max unmerged dirty area **11,113 px = 4.823%** |
 | E02 timing | Three **independent** clocks, combined pattern repeating only at **4,800 ms** = LCM(2400, 960, 1600). Measured: two or more elements change on 14.3% of redraws, all three on 1.5% |
+| **E03 calm river motion** | **SCOPE NARROWED by owner decision; contract and art prompt written.** APPROVED: E03-A directional currents, E03-B bridge channel. OPTIONAL: E03-C pool reflections, reviewable not locked. NOT REQUIRED: eddies. **Not implemented** - `docs/art/M1A_E03_CONTRACT.md`, `docs/art/M1A_E03_ART_PROMPT.md` |
+| E03 regions, measured and verified disjoint | E03-A1 `[20,150,58,185]` 41.5% water, E03-A2 `[140,336,110,56]` 30.8%, E03-B `[289,384,95,40]` 43.1%; optional E03-C `[300,424,180,56]` 55.6%. All disjoint from the locked E01/E02 rectangles and from each other |
+| E03 resource estimates | **Currents + bridge:** E03 flash 165,520 B, total 9.35%, expected dirty 2.24%, **worst 13.80%**. **Plus optional pool:** +80,640 B, total 9.83%, expected 2.61%, **worst 18.18%** - the pool alone is 4.4% of the panel, which is why optional is the right call |
+| E03 timing finding | A 280 ms current phase introduces a factor of 7 absent from the existing loops, stretching the whole scene's combined pattern from **4.8 s to 33.6 s**. Free, and the cheapest defence against visible repetition |
 | Flash and SRAM after E02 | **1,403,860 B flash (8.37%)**, static SRAM 488,220 B, 36,068 free, reserve **preserved**, **zero SRAM** for animation assets |
 | E02 headline finding | **This background has no waterfall.** It has a millrace, a downstream pool, two small eddies, and one turbulent foam patch at the wheel's foot (`[94,260,58,50]`, 697 foam px) - the only cascade-like feature |
 | E02 wheel interaction, measured | 385 water-like px inside the wheel tile; **368 of them outside the permitted-change mask**, so stationary in all 16 frames. 124 above the hub (headrace, behind), 314 below (tailrace, in front) |

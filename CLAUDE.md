@@ -270,6 +270,10 @@ alternatives rejected. The existing ones:
 | **Each element has its OWN clock; the combined pattern repeats only at 4,800 ms** - a shared clock would make the water pulse in time with the wheel | `firmware/renderer/environment.h` |
 | **Skipped phases are counted, modulo-aware** - a phase passed over without being drawn is a stutter the average rate hides | `engine/include/lumen/anim_phase.h` |
 | **The heap report prints base and limit, not only the free total** | `firmware/diagnostics/console.cpp`, risk R26 |
+| **E03 is CALM river motion, not turbulence** - E02's tailrace is the only agitated water Willowbrook gets. Eddies are NOT REQUIRED, not deferred | `docs/art/M1A_E03_CONTRACT.md` §1 |
+| **Pool reflections are an OPTIONAL reviewable test, separable from the locked E03 scope** - rejecting them must need no change to the other three | `M1A_E03_CONTRACT.md` §8 |
+| **Period choice is a design lever: 280 ms adds a factor of 7 and stretches the combined pattern from 4.8 s to 33.6 s** | `M1A_E03_CONTRACT.md` §5 |
+| **"No flashing, no sparkle, no brightness variation" is made MEASURABLE** - per-frame luminance spread, changed fraction between consecutive frames, and amplitude of those changes, calibrated against the approved E02-A tailrace | `M1A_E03_CONTRACT.md` §7 |
 | **Drawing an opaque tile restricted to its permitted-change mask is bit-identical to drawing it whole** - every pixel outside the mask already equals the background, so this frees pixels for a layer BEHIND the tile without touching a locked frame | `M1A_E02_CONTRACT.md` §4 |
 | **Water overlapping the wheel tile is not necessarily drawn OVER the wheel** - behind, in front and independent are three cases with three orders | `M1A_E02_CONTRACT.md` §4 |
 | **Environmental phase changes have no deadline, so a per-update area budget may refuse a spike** | `M1A_ENVIRONMENT_CONTRACT.md` §7, risk R39 |
@@ -397,6 +401,12 @@ When you make a new one, add a row and write the rationale next to the code.
   With the approved 40 px stride, `steps/min = 120 x speed / 40`: 33.33 px/s is
   100 steps/min and 10 px/s is 30, which is not a walk. Below ~23 px/s the
   approved stride stops reading as walking.
+- **The river does not decompose into axis-aligned rectangles that clear the
+  locked regions without deliberate effort.** Four of the first E03 rectangles
+  overlapped something: E03-A1 clipped E01's left edge, a wider version also hit
+  E02-A, the middle reach cut 656 px out of E02-B, and the pool overlapped two
+  siblings. A coordinate table did not show it; the annotated picture did
+  (`assets/e03_prep/`).
 - **Candidate B's background has no waterfall.** It has a millrace, a downstream
   pool, two small eddies and one turbulent foam patch at the wheel's foot
   (`[94,260,58,50]`, 697 foam px). "E02 waterfall" does not describe this

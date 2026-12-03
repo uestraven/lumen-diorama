@@ -50,6 +50,7 @@ environment must feel alive independently of its inhabitants.*
 | 5 | Candidate B Traveler toward / left / away | **DELIVERED, approval pending** |
 | **6** | **Environmental animation contract** | **DONE — `docs/art/M1A_ENVIRONMENT_CONTRACT.md`** |
 | **7** | **E01 waterwheel** | **PHYSICALLY ACCEPTED** — *"it looks very good."* Two physical checks remain open: background-restoration hash and formal soak. `M1A_E01_ACCEPTANCE.md` |
+| **9** | **E03 calm river motion** | **SCOPE NARROWED, contract and art prompt written, NOT implemented.** Currents + bridge channel approved; pool reflections optional; eddies not required. `docs/art/M1A_E03_CONTRACT.md` |
 | **8** | **E02 water animation** | **APPROVED, IMPLEMENTED AND PACKAGED.** E02-A tailrace and E02-B downstream wake, 18 frames, alongside E01. **Physical validation pending** — `M1A_E02_PHYSICAL_VALIDATION.md`. E03–E05 **not commissioned** |
 | 8 | The three specified code changes, plus environmental ones | Specified, **not written** |
 | 9 | Physical environmental comparison | Procedure written: `M1A_ENVIRONMENT_COMPARISON.md` |
