@@ -102,8 +102,31 @@ int main() {
     diag::bench_init();
     diag::runner_init();
     diag::visual_init();
+
+    // THE PRODUCTION BASELINE IS SELECTED HERE, AT BOOT.
+    //
+    // M0 closure requires the board to come up in the configuration the owner
+    // validated without anyone typing a serial command: the 15 MHz
+    // integer-divider pixel clock (chosen in rgb_scanout.cpp, before the first
+    // frame) and the staged update path driving the living landscape at 30 FPS.
+    //
+    // The diagnostics are not removed, only displaced: `visual off` restores the
+    // D01..D07 sequencer, `visual path legacy` the superseded update path,
+    // `pclk 16` the superseded timing. None of them is the default any more.
+    diag::visual_select_production();
+
     diag::console_init();
     diag::console_banner();
+
+    // Stated on the console at boot so the owner can confirm the baseline
+    // without issuing a command - which is itself one of the acceptance items.
+    std::printf("production baseline: pixel clock %lu MHz, refresh %lu.%02lu Hz, "
+                "staged updates at %d FPS\n",
+                static_cast<unsigned long>(hal::scanout_timing().pixel_clock_hz() / 1000000u),
+                static_cast<unsigned long>(hal::scanout_timing().refresh_milli_hz() / 1000u),
+                static_cast<unsigned long>((hal::scanout_timing().refresh_milli_hz() % 1000u) /
+                                           10u),
+                diag::visual_production_fps());
 
     if (g_scanout_result != hal::ScanoutError::kOk) {
         std::printf("FATAL display scanout failed to start: %s\n",

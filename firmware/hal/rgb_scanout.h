@@ -55,6 +55,10 @@ enum class PixelClock {
     k12MHz,      // divider 6, 48.11 Hz. Integer, but below the flicker floor.
 };
 
+// The configuration selected at boot: the one the owner validated. The others
+// remain available as diagnostics.
+constexpr PixelClock kProductionPixelClock = PixelClock::k15MHz;
+
 const char* pixel_clock_name(PixelClock p);
 
 // Switch the pixel clock. Returns false if scanout is not running.

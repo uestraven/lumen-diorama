@@ -74,6 +74,18 @@ const char* visual_iso_description(int n);
 
 void visual_init();
 
+// Select the validated production baseline: the staged update path, the
+// multi-object living landscape, and the frame rate the owner tested.
+//
+// Called at boot so the board comes up in the configuration that was physically
+// validated, with no serial command required. Everything else - the D01..D07
+// sequencer, the legacy path, the isolation workloads, the static patterns -
+// remains reachable, but none of it is the default any more.
+void visual_select_production();
+
+// The frame rate the production baseline requests.
+int visual_production_fps();
+
 // Select a mode. Recomposes as needed. Returns false for an unknown id.
 // `id` is 0 for off, 1..7 for V01..V07.
 bool visual_select(int id);
@@ -148,6 +160,17 @@ struct VisualStats {
     std::uint32_t scanout_rate_centi_hz = 0;
     std::uint32_t vblank_waits = 0;
     std::uint32_t beam_waits = 0;
+
+    // Time spent waiting for the scanout to leave a band before copying into
+    // it. Counted but never TOTALLED until now, which left a hole in the
+    // breakdown: the owner's 60-second run reported a 12,534 us mean total
+    // against 3,630 us of vblank wait and 2,748 us of composition, and the
+    // 6,156 us residual had nowhere to be attributed. With twelve bands per
+    // update and 600 beam waits across 1,827 updates, this is the most likely
+    // place most of it went - and now the arithmetic can close instead of being
+    // argued about.
+    std::uint32_t beam_wait_us = 0;
+    std::uint32_t max_beam_wait_us = 0;
     bool writes_are_vblank_synced = false;
 };
 

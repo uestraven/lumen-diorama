@@ -53,8 +53,11 @@ ScanoutResources g_resources;
 
 // The active scanout timing. Every derived figure is read from here, so a
 // report cannot quote the baseline while the board runs the experiment.
-PixelClock g_pixel_clock = PixelClock::k16MHz;
-ScanoutTiming g_timing = timing::kBaselineTiming;
+// Initialised to the PRODUCTION configuration, not the baseline, so the first
+// frame the panel ever shows is the validated one. init_hsync() reads the
+// divider from here, so this is the only place the boot-time choice is made.
+PixelClock g_pixel_clock = kProductionPixelClock;
+ScanoutTiming g_timing = timing::kProductionTiming;
 
 // Shared DMA IRQ index. DMA_IRQ_1 is used so that DMA_IRQ_0, which the SDK's
 // own helpers default to, stays available for a future SD driver.

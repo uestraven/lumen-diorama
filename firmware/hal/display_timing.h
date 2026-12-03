@@ -218,6 +218,31 @@ static_assert(kInteger12MHzTiming.divider_is_integer(), "divider 6 must be integ
 static_assert(kInteger12MHzTiming.refresh_milli_hz() < 50000u,
               "divider 6 is expected to fall below 50 Hz; it is a diagnostic, not a candidate");
 
+// --- THE PRODUCTION BASELINE (M0 closure candidate) ---------------------
+//
+// The owner physically validated the 15 MHz integer-divider configuration and
+// reported that it eliminated the visible shimmering. It is therefore the
+// configuration the firmware selects at boot, with no serial command required.
+//
+// What that claim does and does not cover, stated here because this is where
+// someone will come looking:
+//
+//   * It is an owner-reported physical observation that the artefact is gone.
+//   * It is NOT proof of the electrical mechanism. The setup-window arithmetic
+//     below is arithmetic; nothing was measured with an oscilloscope.
+//   * It is NOT a claim of panel timing compliance. The ST7701S data sheet is
+//     not available to this project, so no figure here can be checked against a
+//     manufacturer specification.
+//
+// The measured refresh rate on hardware was 57.72 Hz against 57.726 Hz
+// predicted - which confirms the arithmetic describes the hardware, and says
+// nothing about why the artefact went away.
+constexpr ScanoutTiming kProductionTiming = kInteger15MHzTiming;
+
+// The application frame rate the owner validated. Provisional: 30 FPS was
+// tested and worked, which is not the same as 30 FPS being required.
+constexpr int kProductionTargetFps = 30;
+
 // The latency, in system clocks, from the real PCLK falling edge to the pixel
 // data being valid on the pads: the GPIO input synchroniser, the cycle the
 // `wait` resolves in, the cycle `out pins` executes in, and the pad delay.

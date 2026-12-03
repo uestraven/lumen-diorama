@@ -252,11 +252,39 @@ void report_rtc() {
     if (st.state == hal::RtcState::kOscillatorStopped) {
         std::printf("  WARNING: the oscillator-stop flag is set. The reported time is NOT\n"
                     "  trustworthy. Set it with: rtc set YYYY-MM-DDTHH:MM:SSZ\n");
+        if (!st.set_this_session) {
+            // The common case, and the one the owner hit. Say what it means
+            // here rather than leaving it to a document: the chip sets this flag
+            // when its oscillator has been interrupted and never clears it
+            // itself, so seeing it after a power cycle on a board with nothing
+            // on BAT1 is the EXPECTED result, not a fault.
+            std::printf("\n"
+                        "  This is expected if no backup cell is fitted. The PCF85063A has a\n"
+                        "  single supply pin: it keeps time only while it is powered. This\n"
+                        "  board brings a backup in on the BAT1 connector (SH1.0, 2-pin,\n"
+                        "  through a 1N5819 diode and a 100K resistor). With nothing\n"
+                        "  connected there, the clock stops whenever USB power is removed and\n"
+                        "  this flag is set on every power-up.\n"
+                        "\n"
+                        "  It is NOT a firmware fault: boot writes only Control_1, never the\n"
+                        "  seconds register, so it cannot clear this flag or disturb a clock\n"
+                        "  that is still running. `rtc set` clears it and verifies that it\n"
+                        "  cleared.\n"
+                        "\n"
+                        "  To test retention:  rtc set <now>  ->  unplug 30 s  ->  rtc get\n"
+                        "  VALID and advanced  = retention works, a cell is fitted.\n"
+                        "  OSCILLATOR_STOPPED  = no retention. Expected without a cell.\n");
+        }
     }
     std::printf("%-28s 0x%02X\n", "control_1", static_cast<unsigned>(st.control1));
+    print_kv_str("  bit 5 STOP", (st.control1 & 0x20u) ? "SET - counter halted" : "clear");
+    print_kv_str("  bit 1 12/24h", (st.control1 & 0x02u) ? "12-hour (UNEXPECTED)" : "24-hour");
     print_kv_str("set this session", st.set_this_session ? "yes" : "no");
+    print_kv_str("backup connector", "BAT1, SH1.0 2-pin, via 1N5819 + 100K (schematic)");
     print_kv_str("backup cell fitted",
-                 "UNVERIFIED (no detection possible; retention needs a physical test)");
+                 "UNVERIFIED - not electrically detectable; needs a physical test");
+    print_kv_str("retention requirement",
+                 "a cell on BAT1; the RTC has no separate backup supply pin");
 }
 
 void report_storage() {
@@ -368,6 +396,11 @@ void report_visual() {
     }
     print_kv_u32("vblank waits", v.vblank_waits, "");
     print_kv_u32("beam waits", v.beam_waits, "");
+    print_kv_u32("  beam wait total", v.beam_wait_us, "us");
+    print_kv_u32("  beam wait, worst update", v.max_beam_wait_us, "us");
+    if (v.frames > 0) {
+        print_kv_u32("  beam wait, mean per update", v.beam_wait_us / v.frames, "us");
+    }
     print_kv_u32("dma errors", hal::scanout_dma_errors(), "");
     print_kv_u32("stall recoveries", hal::scanout_stall_recoveries(), "");
     std::printf("  %-34s %s\n", "note",

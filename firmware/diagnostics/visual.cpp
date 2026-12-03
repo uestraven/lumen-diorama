@@ -6,6 +6,7 @@
 #include "lumen/dirty.h"
 #include "lumen/geometry.h"
 #include "lumen/raster.h"
+#include "lumen/patterns.h"
 #include "lumen/stats.h"
 #include "lumen/still_patterns.h"
 #include "lumen/still_scene.h"
@@ -85,6 +86,8 @@ bool g_region_overflow = false;
 std::uint32_t g_scanout_at_start = 0;
 std::uint32_t g_vblank_waits = 0;
 std::uint32_t g_beam_waits = 0;
+std::uint32_t g_beam_wait_us = 0;
+std::uint32_t g_max_beam_wait_us = 0;
 
 std::uint64_t g_next_due_us = 0;
 std::uint32_t g_anim_ms = 0;
@@ -144,6 +147,8 @@ void reset_counters(std::uint64_t now_us) {
     g_scanout_at_start = hal::scanout_frame_count();
     g_vblank_waits = 0;
     g_beam_waits = 0;
+    g_beam_wait_us = 0;
+    g_max_beam_wait_us = 0;
     g_next_due_us = now_us;
     g_anim_ms = 0;
     g_last_anim_us = 0;
@@ -533,6 +538,10 @@ void visual_tick(std::uint64_t now_us) {
                 regions = cs.regions;
                 bands = cs.bands;
                 g_beam_waits += cs.beam_waits;
+                g_beam_wait_us += cs.beam_wait_us;
+                if (cs.beam_wait_us > g_max_beam_wait_us) {
+                    g_max_beam_wait_us = cs.beam_wait_us;
+                }
             }
             break;
         }
@@ -586,9 +595,26 @@ VisualStats visual_stats() {
     s.scanout_rate_centi_hz = rate_centi_hz(s.scanout_frames, s.elapsed_us);
     s.vblank_waits = g_vblank_waits;
     s.beam_waits = g_beam_waits;
+    s.beam_wait_us = g_beam_wait_us;
+    s.max_beam_wait_us = g_max_beam_wait_us;
     s.writes_are_vblank_synced = g_vsync;
     return s;
 }
+
+void visual_select_production() {
+    // The staged path and the full environmental workload, at the validated
+    // rate. Brightness is the documented operating level rather than the
+    // diagnostic 100%: the owner judged brightness acceptable in round 1 and
+    // 80% is what the vendor's own demo ships.
+    g_path = VisualPath::kStaged;
+    g_beam_aware = true;
+    g_brightness = patterns::kOperatingBrightnessPercent;
+    visual_select(static_cast<int>(VisualMode::kV07Environment));
+    visual_set_fps(timing::kProductionTargetFps);
+    visual_reset_stats();
+}
+
+int visual_production_fps() { return timing::kProductionTargetFps; }
 
 void visual_reset_stats() { reset_counters(time_us_64()); }
 
