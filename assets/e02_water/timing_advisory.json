@@ -1,0 +1,10 @@
+{
+  "tailrace": {
+    "phase_ms": 120,
+    "loop_ms": 960
+  },
+  "wake": {
+    "phase_ms": 160,
+    "loop_ms": 1600
+  }
+}

@@ -87,6 +87,13 @@ class PhaseTracker {
     bool paused() const { return paused_; }
     std::uint32_t changes() const { return changes_; }
 
+    // Phases the clock passed through without being drawn, because advance()
+    // was not called in time. Counted because it is the one symptom of the
+    // renderer falling behind that is otherwise invisible: the wheel still
+    // turns at the right average rate, it just skips poses, and a skipped pose
+    // reads as a stutter rather than as a slow frame rate.
+    std::uint32_t skips() const { return skips_; }
+
     // Hold the current frame. The clock keeps running; resume() picks up
     // wherever it has reached, which is what makes pause a diagnostic rather
     // than a second time base.
@@ -130,10 +137,15 @@ class PhaseTracker {
         }
         force_ = false;
         const bool moved = next != frame_;
-        frame_ = next;
         if (moved) {
+            // Modulo-aware: 15 -> 0 is one step, not fifteen skipped.
+            const int step = (next - frame_ + anim_.frames) % anim_.frames;
+            if (step > 1) {
+                skips_ += static_cast<std::uint32_t>(step - 1);
+            }
             ++changes_;
         }
+        frame_ = next;
         return true;
     }
 
@@ -150,6 +162,7 @@ class PhaseTracker {
     bool paused_ = false;
     bool force_ = false;
     std::uint32_t changes_ = 0;
+    std::uint32_t skips_ = 0;
 };
 
 }  // namespace lumen

@@ -25,6 +25,42 @@
       "permitted_change_mask": "e01_waterwheel/permitted_change_mask.png",
       "background": "m1a_review/assets/candidate_b/background.png",
       "logical_scale": 1
+    },
+    {
+      "name": "e02_tailrace",
+      "kind": "animation_overlay",
+      "file": "e02_water/e02_tailrace.png",
+      "frame_width": 61,
+      "frame_height": 51,
+      "frames": 8,
+      "origin": [
+        86,
+        269
+      ],
+      "opaque": true,
+      "format": "rgb565",
+      "period_ms": 120,
+      "permitted_change_mask": "e02_water/e02_tailrace_mask.png",
+      "background": "m1a_review/assets/candidate_b/background.png",
+      "logical_scale": 1
+    },
+    {
+      "name": "e02_wake",
+      "kind": "animation_overlay",
+      "file": "e02_water/e02_wake.png",
+      "frame_width": 85,
+      "frame_height": 16,
+      "frames": 10,
+      "origin": [
+        104,
+        320
+      ],
+      "opaque": true,
+      "format": "rgb565",
+      "period_ms": 160,
+      "permitted_change_mask": "e02_water/e02_wake_mask.png",
+      "background": "m1a_review/assets/candidate_b/background.png",
+      "logical_scale": 1
     }
   ],
   "regions": {
@@ -36,6 +72,24 @@
           188,
           82,
           81
+        ]
+      },
+      {
+        "name": "e02_tailrace",
+        "rect": [
+          86,
+          269,
+          61,
+          51
+        ]
+      },
+      {
+        "name": "e02_wake",
+        "rect": [
+          104,
+          320,
+          85,
+          16
         ]
       }
     ]

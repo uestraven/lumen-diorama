@@ -1,0 +1,26 @@
+# LUMEN — E02 Candidate B: millrace and tailrace artistic review
+
+**Status: artwork review draft; E02-specific contract and importer validation pending.** Candidate B only. E01 is owner-approved at 16 phases × 150 ms. The original source background and E01 atlas are included byte-for-byte, verified against the E01 package SHA-256 records. No character, smoke, vegetation, broad river or E03 assets are produced.
+
+## Artistic decisions
+- Water appears to descend from the visible crest beside the wheel down and left into a compact foam pool, then fan out and drift downstream toward the bridge (generally right/down in the local pool). The hidden millrace feed cannot be determined conclusively from the painting. This is a visual inference, not a hydraulic reconstruction.
+- Prioritize the existing short cascade and foam below the wheel. No new waterfall, no additional architecture, no changes to the original background file. The upstream headrace (approximately 124 pixels per commission, not independently measured) is too small/partly occluded to justify another loop initially. Leave it static. No behind-wheel water layer: the opaque E01 tile remains exactly as approved, including the water crest inside it. No splashes over the wood. Visible tailrace begins on row 269 immediately beneath the E01 tile; its surface and local downstream wake are independent opaque overlays.
+- The foam uses source-derived directional texture transport and phase crossfading, with subtle traveling contrast in the cascade. This is not individually painted foam particles or a fluid simulation. The overlapping samples move existing bright patterns; foam creation/dissipation is suggested by transport and contrast rather than separately modeled bubbles. The wake is softer than the cascade. Leave the larger pool, rock eddies, under-bridge channel and lower river static; broader stream effects may overlap the proposed E03 scope and should be decided before commissioning E03. No separate E03 work.
+- Masks are manually defined polygon boundaries with a secondary blue/cyan source-pixel qualifier. They are authoritative for this review package's permitted changes, not independently approved artistic masks. Exact source preservation outside those masks is tested. The visual correctness of the water/scenery boundary remains subject to owner review.
+
+## Assets and clocks
+All coordinates in physical native pixels; right and bottom are exclusive. Two vertically stacked, fully opaque, RGB8 non-interlaced PNG overlays. No indexed palette reduction in production. Frames are full opaque tiles, including byte-equivalent source RGB outside permitted mask. E01 tile [78,188,82,81] and both E02 rectangles are disjoint. No separate foreground/background layer needed with this nonoverlapping layout. E01 protected crest stays static to avoid changing approved tiles.
+
+| Asset | Rectangle x,y,w,h | Frames | Phase | Loop | Atlas |
+|---|---|---:|---:|---:|---|
+| e02_tailrace | 86,269,61,51 | 8 | 120 ms | 960 ms | 61×408 |
+| e02_wake | 104,320,85,16 | 10 | 160 ms | 1600 ms | 85×160 |
+| E01 unchanged | 78,188,82,81 | 16 | 150 ms | 2400 ms | 82×1296 |
+
+Combined common period 4800 ms, 84 event-driven frames with exact durations, not a new production atlas or forced shared clock. Raw RGB565 storage estimate for E02: 76,976 bytes, excluding metadata. The alternative slower cascade uses the same 8 frames at 160 ms each. GIFs are review-only shared-palette approximations; APNG previews preserve source RGB exactly. No claim about physical panel stability.
+
+## Contract blocker
+M1A_E02_CONTRACT.md and assets/e02_prep/ were not accessible in the current conversation files or Library. The four exact contract questions could not be inspected, so the above decisions answer the visible commission only, not the unseen document. Manifest entries use the available M1A_ANIMATION_SPEC.md §4 field structure, with timing advisory kept separate. The older specification proposes four water phases; this commission expressly permits independently chosen frame counts, so 8 and 10 are proposed, pending E02-specific schema/limits review. Do not integrate as certified contract-compatible until the coding agent reviews the missing contract and runs its importer. No importer or firmware executed.
+
+## Reproduction and validation
+Run `python build_e02.py` in this folder with Python 3, Pillow, NumPy, SciPy. Script regenerates native tiles, atlases, per-frame editable OpenRaster files (original patch plus water-edits layer), masks, manifest proposal, timing metadata, GIFs and lossless APNGs. `checks.json` records measured dimensions, unique frames, source hashes, mask counts, RGB565 transparency-key checks, wrap transition, exact composition verification and other tests. The 4.8 s lossless previews were decoded and compared with exact source compositions. No pixels outside E02 masks change in source RGB; decoded GIF stationary pixels remain stable relative to each other, although GIF colors differ from original RGB. The period endpoint is reproduced exactly; visual loop naturalness is not independently certified by numerical checks. Real-time playback and RP2350 rendering remain pending owner review.

@@ -22,7 +22,7 @@
 #include "firmware/diagnostics/visual.h"
 #include "firmware/hal/signal_tuning.h"
 #include "firmware/renderer/candidates.h"
-#include "firmware/renderer/waterwheel.h"
+#include "firmware/renderer/environment.h"
 #include "firmware/renderer/staging.h"
 #include "firmware/hal/backlight.h"
 #include "firmware/hal/board_pins.h"
@@ -219,6 +219,16 @@ void report_memory() {
     // in scripts/check_memory.py includes. See docs/architecture/MEMORY_BUDGET.md.
     print_kv_u32("static below heap", static_cast<std::uint32_t>(hal::static_used_bytes()),
                  "bytes (to __end__, excl. reserved heap)");
+    // Base and limit alongside the free figure, per the owner's direction for
+    // R26. Two unexplained discrepancies have now been recorded between a
+    // change in static size and the change in the free figure - 116 bytes in
+    // M1-A, 8 bytes with E01 - and neither could be attributed because the
+    // report gave a free total and nothing to subtract it from. With the
+    // addresses printed, the next one can be.
+    std::printf("%-28s 0x%08lx\n", "heap base (__end__)",
+                static_cast<unsigned long>(hal::bss_end()));
+    std::printf("%-28s 0x%08lx\n", "heap limit (__HeapLimit)",
+                static_cast<unsigned long>(hal::heap_limit()));
     print_kv_u32("heap region", static_cast<std::uint32_t>(hal::heap_total_bytes()),
                  "bytes (__end__ to __HeapLimit)");
     print_kv_u32("heap used", static_cast<std::uint32_t>(hal::heap_used_bytes()), "bytes");
@@ -362,13 +372,23 @@ void describe_active_workload(char* out, std::size_t cap) {
             std::snprintf(out, cap, "mode=cand%c held",
                           'A' + static_cast<char>(visual_current_candidate() - 1));
             return;
-        case VisualMode::kWheelE01:
-            std::snprintf(out, cap, "mode=wheel frame=%d/%d %s%s",
-                          fb::waterwheel_frame(),
-                          static_cast<int>(fb::waterwheel_frames()),
-                          fb::wheel_speed_name(fb::waterwheel_speed()),
-                          fb::waterwheel_paused() ? " paused" : "");
+        case VisualMode::kEnvironment: {
+            // One line naming which elements are live and where each is, so a
+            // heartbeat in the log is enough to reconstruct what was on screen.
+            int on = 0;
+            for (int i = 0; i < fb::kEnvElementCount; ++i) {
+                if (fb::env_enabled(static_cast<fb::EnvElement>(i))) {
+                    ++on;
+                }
+            }
+            std::snprintf(out, cap, "mode=env on=%d e01=%d e02a=%d e02b=%d %s%s",
+                          on, fb::env_frame(fb::EnvElement::kE01Wheel),
+                          fb::env_frame(fb::EnvElement::kE02Tailrace),
+                          fb::env_frame(fb::EnvElement::kE02Wake),
+                          fb::wheel_speed_name(fb::env_wheel_speed()),
+                          fb::env_paused(fb::EnvElement::kE01Wheel) ? " paused" : "");
             return;
+        }
         case VisualMode::kBench10:
             std::snprintf(out, cap, "mode=bench10 path=%s fps=%d",
                           visual_path() == VisualPath::kStaged ? "staged" : "legacy",
@@ -496,52 +516,101 @@ void report_visual() {
 //
 // Every metric the M1-A brief asks for, in one block, so the owner can paste it
 // back as a single artefact. Deliberately explicit about what it is NOT.
-// The E01 waterwheel report. Serial only, like every other report here: the
-// diagnostic controls must not put a menu or a label on the panel, because the
-// owner is looking at a diorama.
-void report_wheel() {
-    print_rule();
-    std::printf("E01 WATERWHEEL - candidate B\n");
-    print_rule();
-    if (!fb::waterwheel_available()) {
-        std::printf("  E01 artwork is NOT LINKED into this build\n");
-        print_rule();
-        return;
+// Per-element environmental report. Serial only, like every other report
+// here: diagnostic controls must not put a menu or a label on the panel,
+// because the owner is looking at a diorama.
+void report_env_element(fb::EnvElement e) {
+    const Rect r = fb::env_rect(e);
+    const std::uint32_t pm = fb::env_period_ms(e);
+    std::printf("  %-22s %s%s\n", fb::env_element_name(e),
+                fb::env_enabled(e) ? "animating" : "disabled",
+                fb::env_paused(e) ? ", PAUSED" : "");
+    std::printf("      frame %d of %d   rect [%d,%d,%d,%d] = %d px\n",
+                fb::env_frame(e), static_cast<int>(fb::env_frames(e)),
+                r.x, r.y, r.w, r.h, r.w * r.h);
+    std::printf("      phase %lums  loop %lums  changes %lu  skipped %lu\n",
+                static_cast<unsigned long>(pm),
+                static_cast<unsigned long>(fb::env_loop_ms(e)),
+                static_cast<unsigned long>(fb::env_phase_changes(e)),
+                static_cast<unsigned long>(fb::env_phase_skips(e)));
+    if (e == fb::EnvElement::kE01Wheel) {
+        const std::uint32_t mrpm = fb::wheel_milli_rpm(pm);
+        std::printf("      %s, %lu.%03lu RPM%s\n",
+                    fb::wheel_speed_name(fb::env_wheel_speed()),
+                    static_cast<unsigned long>(mrpm / 1000u),
+                    static_cast<unsigned long>(mrpm % 1000u),
+                    fb::env_wheel_speed() == fb::WheelSpeed::kModerate
+                        ? " (owner-approved)" : "");
     }
-    const Rect r = fb::waterwheel_rect();
-    const std::uint32_t pm = fb::wheel_speed_period_ms(fb::waterwheel_speed());
-    const std::uint32_t loop = pm * fb::waterwheel_frames();
-    const std::uint32_t mrpm = fb::wheel_milli_rpm(pm);
+    std::printf("      atlas %lu B flash, raw RGB565 opaque tiles, 0 B SRAM\n",
+                static_cast<unsigned long>(fb::env_flash_bytes(e)));
+    if (pm != fb::env_approved_period_ms(e)) {
+        std::printf("      NOTE timing differs from the approved %lums\n",
+                    static_cast<unsigned long>(fb::env_approved_period_ms(e)));
+    }
+}
 
-    std::printf("  state           %s%s\n",
-                fb::waterwheel_enabled() ? "animating" : "disabled",
-                fb::waterwheel_paused() ? ", PAUSED" : "");
-    std::printf("  frame           %d of %d\n", fb::waterwheel_frame(),
-                static_cast<int>(fb::waterwheel_frames()));
-    print_kv_u32("phase changes", fb::waterwheel_phase_changes(), "");
-    std::printf("  speed           %s%s\n",
-                fb::wheel_speed_name(fb::waterwheel_speed()),
-                fb::waterwheel_speed() == fb::WheelSpeed::kModerate
-                    ? " (owner-approved)" : "");
-    print_kv_u32("phase duration", pm, "ms");
-    print_kv_u32("loop duration", loop, "ms");
-    // One revolution is eight loops: the wheel has eightfold symmetry, so 45
-    // degrees returns it to an identical pose.
-    print_kv_u32("revolution", loop * 8u, "ms");
-    std::printf("  rotation        %lu.%03lu RPM\n",
-                static_cast<unsigned long>(mrpm / 1000u),
-                static_cast<unsigned long>(mrpm % 1000u));
+// The combined environmental report: every metric the brief asks for, in one
+// block, so the owner can paste it back as a single artefact.
+void report_environment() {
     print_rule();
-    std::printf("  rectangle       [%d,%d,%d,%d]  %d px\n", r.x, r.y, r.w, r.h,
-                r.w * r.h);
-    print_kv_u32("atlas flash", fb::waterwheel_flash_bytes(), "bytes");
-    std::printf("  storage         raw RGB565, opaque complete tiles\n");
-    std::printf("  SRAM for assets 0 bytes - read from flash in place\n");
+    std::printf("ENVIRONMENTAL ANIMATION - candidate B\n");
     print_rule();
-    std::printf("  Stationary scenery inside the tile is byte-identical to the\n");
-    std::printf("  approved background, proven at BUILD time against an explicit\n");
-    std::printf("  permitted-change mask. The waterfall and river beside the\n");
-    std::printf("  wheel are STILL - no waterfall animation exists.\n");
+    std::uint32_t flash = 0;
+    std::uint32_t area = 0;
+    for (int i = 0; i < fb::kEnvElementCount; ++i) {
+        const fb::EnvElement e = static_cast<fb::EnvElement>(i);
+        if (!fb::env_available(e)) {
+            std::printf("  %-22s NOT LINKED\n", fb::env_element_name(e));
+            continue;
+        }
+        report_env_element(e);
+        flash += fb::env_flash_bytes(e);
+        const Rect r = fb::env_rect(e);
+        area += static_cast<std::uint32_t>(r.w) * static_cast<std::uint32_t>(r.h);
+    }
+    print_rule();
+    const fb::EnvStats& st = fb::env_stats();
+    print_kv_u32("env updates", st.updates, "");
+    print_kv_u32("  with a redraw", st.updates_drawn, "");
+    print_kv_u32("  two or more changed", st.multi_change, "");
+    print_kv_u32("  all three changed", st.all_change, "");
+    print_kv_u32("dirty px, last", st.last_dirty_px, "");
+    print_kv_u32("dirty px, worst", st.max_dirty_px, "");
+    print_centi("  worst share of panel",
+                static_cast<std::uint32_t>((static_cast<std::uint64_t>(st.max_dirty_px) *
+                                            10000ull) / 230400ull), "%");
+    print_kv_u32("regions, last", st.last_regions, "");
+    print_kv_u32("bands, last", st.last_bands, "");
+    print_rule();
+    print_kv_u32("compose, last", st.last_compose_us, "us");
+    print_kv_u32("compose, worst", st.max_compose_us, "us");
+    print_kv_u32("fb write, last", st.last_commit_us, "us");
+    print_kv_u32("fb write, worst", st.max_commit_us, "us");
+    print_kv_u32("total update, last", st.last_total_us, "us");
+    print_kv_u32("total update, worst", st.max_total_us, "us");
+    print_kv_u32("blanking interval", hal::scanout_timing().vblank_micros(), "us");
+    std::printf("  worst write fits in blanking   %s\n",
+                st.max_commit_us < hal::scanout_timing().vblank_micros() ? "yes" : "NO");
+    print_kv_u32("beam waits", st.beam_waits, "");
+    print_kv_u32("beam wait, worst", st.max_beam_wait_us, "us");
+    print_rule();
+    print_kv_u32("dma errors", hal::scanout_dma_errors(), "");
+    print_kv_u32("stall recoveries", hal::scanout_stall_recoveries(), "");
+    print_rule();
+    print_kv_u32("animation flash", flash, "bytes");
+    print_kv_u32("max unmerged dirty area", area, "px");
+    print_centi("  share of panel",
+                static_cast<std::uint32_t>((static_cast<std::uint64_t>(area) *
+                                            10000ull) / 230400ull), "%");
+    std::printf("  combined pattern repeats every 4,800 ms: LCM of the\n");
+    std::printf("  2,400 / 960 / 1,600 ms loops. The clocks are independent.\n");
+    std::printf("  SRAM for animation assets: 0 bytes - read from flash in place\n");
+    print_rule();
+    std::printf("  Stationary scenery inside every tile is byte-identical to\n");
+    std::printf("  the approved background, proven at BUILD time against a\n");
+    std::printf("  per-element permitted-change mask. The three rectangles are\n");
+    std::printf("  disjoint, asserted at compile time.\n");
     print_rule();
 }
 
@@ -909,10 +978,14 @@ void print_help() {
     std::printf("M1-A ARTISTIC COMPARISON\n");
     std::printf("  cand a | b | c              show one candidate background, held\n");
     std::printf("  cand status                 all three, with flash and format detail\n");
-    std::printf("  wheel on | off              E01 waterwheel on candidate B\n");
-    std::printf("  wheel pause [n] | resume    hold the current or frame n, 0..15\n");
-    std::printf("  wheel slow|moderate|fast    1.875 | 3.125 | 4.6875 RPM\n");
-    std::printf("  wheel status                phase, timing, rectangle, flash\n");
+    std::printf("  env on | off                all three environmental elements\n");
+    std::printf("  env e02 on | off            both E02 water elements\n");
+    std::printf("  env status                  combined performance report\n");
+    std::printf("  env defaults                restore every approved timing\n");
+    std::printf("  e01 | e02a | e02b <cmd>     one element: on, off, pause [n],\n");
+    std::printf("                              resume, status\n");
+    std::printf("  wheel ...                   retained E01 alias, as before\n");
+    std::printf("  e01 slow|moderate|fast      1.875 | 3.125 | 4.6875 RPM\n");
     std::printf("  visual path legacy | staged how a localized update reaches the panel\n");
     std::printf("  visual beam on | off        staged commits wait for the scanout\n");
     print_rule();
@@ -1196,79 +1269,171 @@ bool dispatch(const Tokens& t) {
         return true;
     }
 
-    if (iequals(c0, "wheel") || iequals(c0, "e01")) {
-        const char* c1 = t.arg(1);
-        if (c1 == nullptr || iequals(c1, "status")) {
-            report_wheel();
-            return true;
-        }
-        if (!fb::waterwheel_available()) {
-            std::printf("wheel ERROR E01 artwork is not linked into this build\n");
-            return true;
-        }
-        if (iequals(c1, "on") || iequals(c1, "start")) {
-            if (!visual_select_wheel()) {
-                std::printf("wheel ERROR could not select E01\n");
-                return true;
-            }
-            std::printf("wheel ON candidate B background + E01, %s\n",
-                        fb::wheel_speed_name(fb::waterwheel_speed()));
-            return true;
-        }
-        if (iequals(c1, "off") || iequals(c1, "stop")) {
-            // Restores the original background over the wheel's rectangle, so
-            // the panel shows the approved still scene rather than a frozen
-            // rotation phase.
-            fb::waterwheel_disable();
-            std::printf("wheel OFF original background restored over [%d,%d,%d,%d]\n",
-                        fb::waterwheel_rect().x, fb::waterwheel_rect().y,
-                        fb::waterwheel_rect().w, fb::waterwheel_rect().h);
-            return true;
-        }
-        if (iequals(c1, "pause") || iequals(c1, "hold")) {
-            const char* c2 = t.arg(2);
-            if (c2 != nullptr) {
-                int frame = 0;
-                if (!parse_uint(c2, fb::waterwheel_frames() - 1, &frame)) {
-                    std::printf("wheel ERROR expected a frame 0..%d\n",
-                                static_cast<int>(fb::waterwheel_frames()) - 1);
+    // `env` drives all three elements; `wheel` is retained as the E01 facade
+    // the owner's earlier procedure uses, so every existing E01 command still
+    // works exactly as it did.
+    if (iequals(c0, "env") || iequals(c0, "wheel") || iequals(c0, "e01") ||
+        iequals(c0, "e02a") || iequals(c0, "e02b")) {
+        const bool scoped = !iequals(c0, "env");
+        int argi = 1;
+        fb::EnvElement el = fb::EnvElement::kE01Wheel;
+        bool all = !scoped;
+
+        if (scoped) {
+            el = iequals(c0, "e02a") ? fb::EnvElement::kE02Tailrace
+               : iequals(c0, "e02b") ? fb::EnvElement::kE02Wake
+                                     : fb::EnvElement::kE01Wheel;
+        } else {
+            const char* a1 = t.arg(1);
+            if (a1 != nullptr) {
+                if (iequals(a1, "e01") || iequals(a1, "wheel")) {
+                    el = fb::EnvElement::kE01Wheel; all = false; argi = 2;
+                } else if (iequals(a1, "e02a") || iequals(a1, "tailrace")) {
+                    el = fb::EnvElement::kE02Tailrace; all = false; argi = 2;
+                } else if (iequals(a1, "e02b") || iequals(a1, "wake")) {
+                    el = fb::EnvElement::kE02Wake; all = false; argi = 2;
+                } else if (iequals(a1, "e02")) {
+                    // Both E02 elements, nothing else.
+                    const char* a2 = t.arg(2);
+                    const bool on = (a2 == nullptr) || iequals(a2, "on");
+                    if (on) {
+                        fb::env_enable(fb::EnvElement::kE02Tailrace);
+                        fb::env_enable(fb::EnvElement::kE02Wake);
+                    } else {
+                        fb::env_disable(fb::EnvElement::kE02Tailrace);
+                        fb::env_disable(fb::EnvElement::kE02Wake);
+                    }
+                    std::printf("env e02 %s tailrace + wake\n", on ? "ON" : "OFF");
                     return true;
                 }
-                fb::waterwheel_hold(frame);
-            } else {
-                fb::waterwheel_pause();
             }
-            fb::CommitStats cs;
-            fb::waterwheel_redraw(cs);
-            std::printf("wheel PAUSED frame=%d/%d\n", fb::waterwheel_frame(),
-                        static_cast<int>(fb::waterwheel_frames()));
+        }
+
+        const char* cmd = t.arg(argi);
+
+        if (cmd == nullptr || iequals(cmd, "status")) {
+            if (all) {
+                report_environment();
+            } else {
+                report_env_element(el);
+            }
             return true;
         }
-        if (iequals(c1, "resume") || iequals(c1, "play")) {
-            fb::waterwheel_resume();
-            std::printf("wheel RESUMED %s\n",
-                        fb::wheel_speed_name(fb::waterwheel_speed()));
+        if (!fb::env_available(el)) {
+            std::printf("%s ERROR artwork is not linked into this build\n", c0);
             return true;
         }
-        if (iequals(c1, "slow") || iequals(c1, "moderate") || iequals(c1, "normal") ||
-            iequals(c1, "fast")) {
-            const fb::WheelSpeed sp = iequals(c1, "slow") ? fb::WheelSpeed::kSlow
-                                    : iequals(c1, "fast") ? fb::WheelSpeed::kFast
-                                                          : fb::WheelSpeed::kModerate;
-            fb::waterwheel_set_speed(sp);
+        if (iequals(cmd, "on") || iequals(cmd, "start")) {
+            // Lay down the approved still background first if we are not
+            // already showing it, so an element never animates over whatever
+            // diagnostic happened to be on screen.
+            if (visual_current() != VisualMode::kEnvironment) {
+                if (!visual_select_environment()) {
+                    std::printf("%s ERROR could not select the environment mode\n", c0);
+                    return true;
+                }
+            }
+            if (all) {
+                fb::env_enable_all();
+                std::printf("env ON all three elements\n");
+            } else {
+                fb::env_enable(el);
+                std::printf("%s ON %s\n", fb::env_element_id(el),
+                            fb::env_element_name(el));
+            }
+            return true;
+        }
+        if (iequals(cmd, "off") || iequals(cmd, "stop")) {
+            // Restores the approved background over each rectangle, so the
+            // panel shows the still scene rather than a frozen phase.
+            if (all) {
+                fb::env_disable_all();
+                std::printf("env OFF all elements; original candidate B "
+                            "background restored\n");
+            } else {
+                fb::env_disable(el);
+                const Rect r = fb::env_rect(el);
+                std::printf("%s OFF background restored over [%d,%d,%d,%d]\n",
+                            fb::env_element_id(el), r.x, r.y, r.w, r.h);
+            }
+            return true;
+        }
+        if (iequals(cmd, "pause") || iequals(cmd, "hold")) {
+            const char* n = t.arg(argi + 1);
+            if (n != nullptr && !all) {
+                int frame = 0;
+                if (!parse_uint(n, fb::env_frames(el) - 1, &frame)) {
+                    std::printf("%s ERROR expected a frame 0..%d\n",
+                                fb::env_element_id(el),
+                                static_cast<int>(fb::env_frames(el)) - 1);
+                    return true;
+                }
+                fb::env_hold(el, frame);
+                fb::env_redraw(el);
+                std::printf("%s PAUSED frame=%d/%d\n", fb::env_element_id(el), frame,
+                            static_cast<int>(fb::env_frames(el)));
+                return true;
+            }
+            if (all) {
+                fb::env_pause_all();
+                std::printf("env PAUSED all elements\n");
+            } else {
+                fb::env_pause(el);
+                fb::env_redraw(el);
+                std::printf("%s PAUSED frame=%d/%d\n", fb::env_element_id(el),
+                            fb::env_frame(el),
+                            static_cast<int>(fb::env_frames(el)));
+            }
+            return true;
+        }
+        if (iequals(cmd, "resume") || iequals(cmd, "play")) {
+            if (all) {
+                fb::env_resume_all();
+                std::printf("env RESUMED all elements\n");
+            } else {
+                fb::env_resume(el);
+                std::printf("%s RESUMED\n", fb::env_element_id(el));
+            }
+            return true;
+        }
+        if (iequals(cmd, "defaults") || iequals(cmd, "default")) {
+            fb::env_restore_defaults();
+            std::printf("env DEFAULTS restored: E01 150ms/moderate 3.125 RPM, "
+                        "E02-A 120ms, E02-B 160ms\n");
+            return true;
+        }
+        if (iequals(cmd, "reset")) {
+            fb::env_reset_stats();
+            std::printf("env stats reset\n");
+            return true;
+        }
+        // E01 speed selection, retained from the original E01 command set.
+        if (iequals(cmd, "slow") || iequals(cmd, "moderate") ||
+            iequals(cmd, "normal") || iequals(cmd, "fast")) {
+            if (el != fb::EnvElement::kE01Wheel) {
+                std::printf("%s ERROR speed selection applies to E01 only\n",
+                            fb::env_element_id(el));
+                return true;
+            }
+            const fb::WheelSpeed sp = iequals(cmd, "slow") ? fb::WheelSpeed::kSlow
+                                    : iequals(cmd, "fast") ? fb::WheelSpeed::kFast
+                                                           : fb::WheelSpeed::kModerate;
+            fb::env_set_wheel_speed(sp);
             const std::uint32_t pm = fb::wheel_speed_period_ms(sp);
             const std::uint32_t mrpm = fb::wheel_milli_rpm(pm);
-            std::printf("wheel SPEED %s phase=%lums loop=%lums %lu.%03lu RPM%s\n",
+            std::printf("e01 SPEED %s phase=%lums loop=%lums %lu.%03lu RPM%s\n",
                         fb::wheel_speed_name(sp),
                         static_cast<unsigned long>(pm),
-                        static_cast<unsigned long>(pm * fb::waterwheel_frames()),
+                        static_cast<unsigned long>(pm * 16u),
                         static_cast<unsigned long>(mrpm / 1000u),
                         static_cast<unsigned long>(mrpm % 1000u),
                         sp == fb::WheelSpeed::kModerate ? " (approved)" : "");
             return true;
         }
-        std::printf("wheel ERROR expected on|off|pause [n]|resume|slow|moderate|"
-                    "fast|status\n");
+        std::printf("%s ERROR expected on|off|pause [n]|resume|status|defaults|"
+                    "reset%s\n", c0,
+                    (all || el == fb::EnvElement::kE01Wheel)
+                        ? "|slow|moderate|fast" : "");
         return true;
     }
 

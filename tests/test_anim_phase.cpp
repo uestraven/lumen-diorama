@@ -261,3 +261,121 @@ LUMEN_TEST(anim_phase, the_change_counter_counts_frames_not_calls) {
     // One loop: fifteen transitions after the initial frame 0.
     CHECK_EQ(static_cast<int>(t.changes()), 15);
 }
+
+// --- skipped phases, and the three-element combined cycle ----------------
+
+LUMEN_TEST(anim_phase, a_skipped_phase_is_counted_and_rollover_is_not) {
+    PhaseTracker t(wheel());
+    t.advance(0);
+    CHECK_EQ(static_cast<int>(t.skips()), 0);
+
+    // One step: no skip.
+    t.advance(150);
+    CHECK_EQ(t.frame(), 1);
+    CHECK_EQ(static_cast<int>(t.skips()), 0);
+
+    // Three frames in one call: two phases were never drawn.
+    t.advance(600);
+    CHECK_EQ(t.frame(), 4);
+    CHECK_EQ(static_cast<int>(t.skips()), 2);
+
+    // Rollover 15 -> 0 is ONE step, not fifteen skips. This is the assertion
+    // that a naive `next - frame_` would fail on every loop. Stepped one phase
+    // at a time, so the only transition under test is the wrap itself.
+    PhaseTracker r(wheel());
+    for (int f = 0; f <= 15; ++f) {
+        r.advance(static_cast<std::uint64_t>(f) * 150);
+    }
+    CHECK_EQ(r.frame(), 15);
+    CHECK_EQ(static_cast<int>(r.skips()), 0);
+    r.advance(16 * 150);
+    CHECK_EQ(r.frame(), 0);
+    CHECK_EQ(static_cast<int>(r.skips()), 0);
+}
+
+LUMEN_TEST(anim_phase, stepping_every_33ms_never_skips_any_of_the_three_elements) {
+    // The property that matters at 30 FPS: the shortest phase is the wake's
+    // 160 ms and the tailrace's 120 ms, both comfortably longer than a 33 ms
+    // update, so no phase should ever go undrawn.
+    const AnimPhase els[] = {{150, 16}, {120, 8}, {160, 10}};
+    for (const AnimPhase& a : els) {
+        PhaseTracker t(a);
+        for (std::uint64_t ms = 0; ms < 20000; ms += 33) {
+            t.advance(ms);
+        }
+        CHECK_EQ(static_cast<int>(t.skips()), 0);
+    }
+}
+
+LUMEN_TEST(anim_phase, the_three_approved_elements_realign_every_4800ms) {
+    // E01 2,400 ms, E02-A 960 ms, E02-B 1,600 ms. LCM = 4,800, so the combined
+    // pattern repeats twice a E01 loop - which is why the elements must NOT be
+    // artificially synchronised: a shared clock would make them repeat as one.
+    const AnimPhase e01{150, 16};
+    const AnimPhase e02a{120, 8};
+    const AnimPhase e02b{160, 10};
+    CHECK_EQ(static_cast<int>(e01.loop_ms()), 2400);
+    CHECK_EQ(static_cast<int>(e02a.loop_ms()), 960);
+    CHECK_EQ(static_cast<int>(e02b.loop_ms()), 1600);
+
+    // The right property is that the PHASE TRIPLE repeats with period 4,800 -
+    // not that all three read phase 0 at some instant, which is true for the
+    // whole of [0, 120) and so says nothing.
+    for (std::uint64_t t = 0; t < 4800 * 3; t += 7) {
+        CHECK_EQ(phase_at(e01, t), phase_at(e01, t + 4800));
+        CHECK_EQ(phase_at(e02a, t), phase_at(e02a, t + 4800));
+        CHECK_EQ(phase_at(e02b, t), phase_at(e02b, t + 4800));
+    }
+
+    // 2,400 ms realigns E01 ALONE. 960 does not divide 2,400 (2,400/960 = 2.5),
+    // so the two shorter loops do not fit inside the long one - which is the
+    // intuitive and wrong model of how these line up.
+    CHECK_EQ(phase_at(e01, 2400), 0);
+    CHECK_EQ(phase_at(e02a, 2400), 4);
+    CHECK_EQ(phase_at(e02b, 2400), 5);
+
+    // And 4,800 is the SMALLEST period of the combined pattern: every shorter
+    // candidate must fail for at least one instant.
+    for (std::uint64_t p = 1; p < 4800; ++p) {
+        bool repeats = true;
+        for (std::uint64_t t = 0; t < 4800 && repeats; ++t) {
+            if (phase_at(e01, t) != phase_at(e01, t + p) ||
+                phase_at(e02a, t) != phase_at(e02a, t + p) ||
+                phase_at(e02b, t) != phase_at(e02b, t + p)) {
+                repeats = false;
+            }
+        }
+        CHECK_FALSE(repeats);
+    }
+}
+
+LUMEN_TEST(anim_phase, simultaneous_phase_changes_are_as_rare_as_the_timing_implies) {
+    // How often do two or three change in the same 33 ms update? This is the
+    // figure the per-update cost spikes with, and the unequal periods are
+    // chosen to keep it low.
+    PhaseTracker a(AnimPhase{150, 16});
+    PhaseTracker b(AnimPhase{120, 8});
+    PhaseTracker c(AnimPhase{160, 10});
+    int updates = 0, two_or_more = 0, all_three = 0;
+    for (std::uint64_t ms = 0; ms < 4800 * 5; ms += 33) {
+        ++updates;
+        const int n = (a.advance(ms) ? 1 : 0) + (b.advance(ms) ? 1 : 0) +
+                      (c.advance(ms) ? 1 : 0);
+        if (n >= 2) {
+            ++two_or_more;
+        }
+        if (n == 3) {
+            ++all_three;
+        }
+    }
+    CHECK_EQ(updates, 728);
+    // MEASURED, not guessed: over five combined cycles at a 33 ms update,
+    // two or more elements change on 104 updates of 728 (14.3%) and all three
+    // on 11 (1.5%). So the 11,113-pixel worst case - 4.82% of the panel - is
+    // reached about one update in 66, and the typical update redraws one
+    // element. These are the numbers the firmware's own instrumentation should
+    // agree with on hardware.
+    CHECK_EQ(two_or_more, 104);
+    CHECK_EQ(all_three, 11);
+    CHECK_LT(all_three, updates / 50);
+}

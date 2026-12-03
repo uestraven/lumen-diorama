@@ -1,0 +1,85 @@
+{
+  "status": "Artistic review draft; E02 contract and prep diagrams unavailable; importer not run",
+  "source_background_sha256": "3ec4cc3ad187f227c6a9bcf515cfe7995ee6155c92bc05b91fcc6c577f9709c1",
+  "approved_E01_atlas_sha256": "ed5f86406b64166b09e5ac1072177d3ec92cab3e15d34e842d1683a0270ba5d9",
+  "regions": {
+    "tailrace": {
+      "rect": [
+        86,
+        269,
+        61,
+        51
+      ],
+      "frames": 8,
+      "duration_ms": 120,
+      "loop_ms": 960,
+      "permitted_pixels": 1535,
+      "ever_changed_pixels": 1530,
+      "unique_frames": 8,
+      "atlas_dimensions": [
+        61,
+        408
+      ],
+      "rgb565_key_collisions": 0,
+      "outside_mask_changes": 0,
+      "wrap_adjacent_mean_abs_rgb": 9.095,
+      "adjacent_mean_abs_rgb": [
+        9.689,
+        7.334,
+        8.236,
+        8.566,
+        7.18,
+        10.738,
+        10.119,
+        9.095
+      ],
+      "raw_rgb565_bytes": 49776
+    },
+    "wake": {
+      "rect": [
+        104,
+        320,
+        85,
+        16
+      ],
+      "frames": 10,
+      "duration_ms": 160,
+      "loop_ms": 1600,
+      "permitted_pixels": 638,
+      "ever_changed_pixels": 637,
+      "unique_frames": 10,
+      "atlas_dimensions": [
+        85,
+        160
+      ],
+      "rgb565_key_collisions": 0,
+      "outside_mask_changes": 0,
+      "wrap_adjacent_mean_abs_rgb": 3.078,
+      "adjacent_mean_abs_rgb": [
+        2.967,
+        4.85,
+        2.841,
+        2.707,
+        2.799,
+        5.372,
+        3.062,
+        4.021,
+        5.073,
+        3.078
+      ],
+      "raw_rgb565_bytes": 27200
+    }
+  },
+  "total_permitted_pixels": 2173,
+  "E01_tile_overlap_pixels": 0,
+  "opaque_overlay_rectangles_disjoint": true,
+  "all_composite_tiles_exact": true,
+  "combined_loop_ms": 4800,
+  "combined_event_frames": 84,
+  "lossless_preview_decoding_verified": true,
+  "stationary_GIF_pixel_changes": 0,
+  "E01_all_composites_equal_original_tiles": true,
+  "no_RGB565_key_collisions": true,
+  "layer_composite_validation": true,
+  "png_rgb8_noninterlaced": true
+}

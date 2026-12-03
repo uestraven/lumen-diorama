@@ -624,3 +624,227 @@ LUMEN_TEST(asset_image, an_invalid_frame_request_draws_nothing) {
         CHECK_EQ(static_cast<int>(v), static_cast<int>(kSentinel));
     }
 }
+
+// --- E02: multiple elements, restoration, determinism -------------------
+//
+// The approved geometry, which these tests encode so a change to it fails here
+// rather than on the panel:
+//
+//   E01  [78,188,82,81]  16 frames
+//   E02A [86,269,61,51]   8 frames
+//   E02B [104,320,85,16] 10 frames
+//
+// All three disjoint. Fixtures are synthetic - the real atlases are
+// flash-resident and firmware-side - but the geometry is the real geometry.
+
+namespace {
+
+struct Element {
+    int x, y, w, h, frames;
+};
+
+constexpr Element kE01{78, 188, 82, 81, 16};
+constexpr Element kE02A{86, 269, 61, 51, 8};
+constexpr Element kE02B{104, 320, 85, 16, 10};
+
+bool overlaps(const Element& a, const Element& b) {
+    return !(a.x + a.w <= b.x || b.x + b.w <= a.x ||
+             a.y + a.h <= b.y || b.y + b.h <= a.y);
+}
+
+// A stand-in background whose every pixel encodes its own coordinates, so a
+// restoration that puts the right value in the wrong place is visible.
+struct BgFixture {
+    std::vector<std::uint8_t> bytes;
+    AssetImage img;
+    BgFixture() : bytes(static_cast<std::size_t>(kPhysicalWidth) * kPhysicalHeight * 2) {
+        for (int y = 0; y < kPhysicalHeight; ++y) {
+            for (int x = 0; x < kPhysicalWidth; ++x) {
+                const Rgb565 v = expected(x, y);
+                const std::size_t i =
+                    (static_cast<std::size_t>(y) * kPhysicalWidth + x) * 2;
+                bytes[i] = static_cast<std::uint8_t>(v & 0xFF);
+                bytes[i + 1] = static_cast<std::uint8_t>(v >> 8);
+            }
+        }
+        img.data = bytes.data();
+        img.width = kPhysicalWidth;
+        img.height = kPhysicalHeight;
+        img.format = AssetFormat::kRgb565;
+        img.scale = 1;
+    }
+    static Rgb565 expected(int x, int y) {
+        return static_cast<Rgb565>(((x * 7 + y * 13) & 0xFFFF) | 1);
+    }
+};
+
+}  // namespace
+
+LUMEN_TEST(asset_image, the_three_approved_environmental_rectangles_are_disjoint) {
+    // The property the renderer's simplicity rests on: no two elements can ever
+    // contend for a pixel, so each commits independently with no ordering
+    // question and no merged region.
+    CHECK_FALSE(overlaps(kE01, kE02A));
+    CHECK_FALSE(overlaps(kE01, kE02B));
+    CHECK_FALSE(overlaps(kE02A, kE02B));
+    // They are also adjacent rather than merely separate: E01 ends at row 268
+    // and E02A begins at 269, E02A ends at 319 and E02B begins at 320. One row
+    // of slack in either direction and they would touch.
+    CHECK_EQ(kE01.y + kE01.h, kE02A.y);
+    CHECK_EQ(kE02A.y + kE02A.h, kE02B.y);
+    // Total unmerged dirty area when all three change.
+    CHECK_EQ(kE01.w * kE01.h + kE02A.w * kE02A.h + kE02B.w * kE02B.h, 11113);
+}
+
+LUMEN_TEST(asset_image, an_eight_frame_and_a_ten_frame_atlas_address_correctly) {
+    // Frame counts that are neither equal nor powers of two, because an atlas
+    // stride computed from the wrong one lands on a neighbouring frame.
+    for (const Element& e : {kE02A, kE02B}) {
+        Fb fb(kSentinel);
+        Rgb565Fixture f(e.w, e.h * e.frames, 1);
+        for (int frame = 0; frame < e.frames; ++frame) {
+            const Rect drawn = draw_asset_frame(fb.s, f.img,
+                                                Rect{0, frame * e.h, e.w, e.h},
+                                                e.x, e.y);
+            CHECK(drawn == (Rect{e.x, e.y, e.w, e.h}));
+            CHECK_EQ(static_cast<int>(fb.at(e.x, e.y)),
+                     static_cast<int>(Rgb565Fixture::expected(0, frame * e.h)));
+            CHECK_EQ(static_cast<int>(fb.at(e.x + e.w - 1, e.y + e.h - 1)),
+                     static_cast<int>(Rgb565Fixture::expected(e.w - 1,
+                                                              frame * e.h + e.h - 1)));
+        }
+        // A frame one past the end does not exist and must draw nothing.
+        CHECK(draw_asset_frame(fb.s, f.img, Rect{0, e.frames * e.h, e.w, e.h},
+                               e.x, e.y).empty());
+    }
+}
+
+LUMEN_TEST(asset_image, disabling_an_element_restores_the_background_bit_exactly) {
+    // THE property the owner asks to be verified: with every element disabled,
+    // the framebuffer must be identical to the static candidate.
+    Fb fb(kSentinel);
+    BgFixture bg;
+    draw_asset(fb.s, bg.img);
+    const std::vector<Rgb565> reference = fb.storage;
+
+    const Element els[] = {kE01, kE02A, kE02B};
+    Rgb565Fixture a01(kE01.w, kE01.h * kE01.frames, 1);
+    Rgb565Fixture a02a(kE02A.w, kE02A.h * kE02A.frames, 1);
+    Rgb565Fixture a02b(kE02B.w, kE02B.h * kE02B.frames, 1);
+    const AssetImage* atlases[] = {&a01.img, &a02a.img, &a02b.img};
+
+    // Animate all three through several phases, so the framebuffer is well away
+    // from the reference.
+    for (int step = 0; step < 7; ++step) {
+        for (int i = 0; i < 3; ++i) {
+            const Element& e = els[i];
+            const int frame = (step * (i + 2)) % e.frames;
+            draw_asset_frame(fb.s, *atlases[i], Rect{0, frame * e.h, e.w, e.h},
+                             e.x, e.y);
+        }
+    }
+    bool differs = false;
+    for (std::size_t i = 0; i < reference.size(); ++i) {
+        if (fb.storage[i] != reference[i]) {
+            differs = true;
+            break;
+        }
+    }
+    CHECK(differs);  // the test would be vacuous otherwise
+
+    // Now restore: redraw the background over each element's rectangle only.
+    for (const Element& e : els) {
+        draw_asset_region(fb.s, bg.img, Rect{e.x, e.y, e.w, e.h});
+    }
+    for (std::size_t i = 0; i < reference.size(); ++i) {
+        CHECK_EQ(static_cast<int>(fb.storage[i]), static_cast<int>(reference[i]));
+    }
+}
+
+LUMEN_TEST(asset_image, restoring_one_element_leaves_the_others_untouched) {
+    // Per-element disable must not disturb a neighbour, which is only safe
+    // because the rectangles are disjoint.
+    Fb fb(kSentinel);
+    BgFixture bg;
+    draw_asset(fb.s, bg.img);
+    Rgb565Fixture a02a(kE02A.w, kE02A.h * kE02A.frames, 1);
+    Rgb565Fixture a02b(kE02B.w, kE02B.h * kE02B.frames, 1);
+
+    draw_asset_frame(fb.s, a02a.img, Rect{0, 3 * kE02A.h, kE02A.w, kE02A.h},
+                     kE02A.x, kE02A.y);
+    draw_asset_frame(fb.s, a02b.img, Rect{0, 5 * kE02B.h, kE02B.w, kE02B.h},
+                     kE02B.x, kE02B.y);
+    const std::vector<Rgb565> with_both = fb.storage;
+
+    // Disable E02A only.
+    draw_asset_region(fb.s, bg.img, Rect{kE02A.x, kE02A.y, kE02A.w, kE02A.h});
+
+    for (int y = 0; y < kPhysicalHeight; ++y) {
+        for (int x = 0; x < kPhysicalWidth; ++x) {
+            const std::size_t i = static_cast<std::size_t>(y) * kPhysicalWidth + x;
+            const bool in_a = x >= kE02A.x && x < kE02A.x + kE02A.w &&
+                              y >= kE02A.y && y < kE02A.y + kE02A.h;
+            if (in_a) {
+                CHECK_EQ(static_cast<int>(fb.storage[i]),
+                         static_cast<int>(BgFixture::expected(x, y)));
+            } else {
+                CHECK_EQ(static_cast<int>(fb.storage[i]),
+                         static_cast<int>(with_both[i]));
+            }
+        }
+    }
+}
+
+LUMEN_TEST(asset_image, a_fixed_phase_renders_identically_every_time) {
+    // Deterministic fixed-phase rendering, which is what makes an fbhash
+    // comparison between two sessions meaningful.
+    BgFixture bg;
+    Rgb565Fixture atlas(kE01.w, kE01.h * kE01.frames, 1);
+    std::vector<Rgb565> first;
+    for (int pass = 0; pass < 3; ++pass) {
+        Fb fb(static_cast<Rgb565>(0x1234 + pass));  // different starting content
+        draw_asset(fb.s, bg.img);
+        draw_asset_frame(fb.s, atlas.img, Rect{0, 9 * kE01.h, kE01.w, kE01.h},
+                         kE01.x, kE01.y);
+        if (pass == 0) {
+            first = fb.storage;
+        } else {
+            for (std::size_t i = 0; i < first.size(); ++i) {
+                CHECK_EQ(static_cast<int>(fb.storage[i]), static_cast<int>(first[i]));
+            }
+        }
+    }
+}
+
+LUMEN_TEST(asset_image, composing_an_element_band_by_band_equals_composing_it_whole) {
+    // The staged path commits a region in 12-row bands. Band-by-band
+    // composition must be bit-identical to one pass, or a seam appears at a
+    // band boundary - which on the panel looks like a horizontal line through
+    // the water.
+    BgFixture bg;
+    Rgb565Fixture atlas(kE02A.w, kE02A.h * kE02A.frames, 1);
+    const int frame = 5;
+
+    Fb whole(kSentinel);
+    draw_asset(whole.s, bg.img);
+    draw_asset_frame(whole.s, atlas.img, Rect{0, frame * kE02A.h, kE02A.w, kE02A.h},
+                     kE02A.x, kE02A.y);
+
+    Fb banded(kSentinel);
+    draw_asset(banded.s, bg.img);
+    for (int y = kE02A.y; y < kE02A.y + kE02A.h; ) {
+        const int next = ((y / 12) + 1) * 12;
+        const int bottom = next < kE02A.y + kE02A.h ? next : kE02A.y + kE02A.h;
+        banded.s.clip_rect = Rect{kE02A.x, y, kE02A.w, bottom - y};
+        draw_asset_region(banded.s, bg.img, banded.s.clip_rect);
+        draw_asset_frame(banded.s, atlas.img,
+                         Rect{0, frame * kE02A.h, kE02A.w, kE02A.h},
+                         kE02A.x, kE02A.y);
+        y = bottom;
+    }
+    banded.s.clip_rect = Rect{};
+
+    for (std::size_t i = 0; i < whole.storage.size(); ++i) {
+        CHECK_EQ(static_cast<int>(banded.storage[i]), static_cast<int>(whole.storage[i]));
+    }
+}
