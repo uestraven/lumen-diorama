@@ -99,9 +99,15 @@ ARTIFACT
   lumen-m0.uf2  243,712 bytes
   sha256        605913cb5873e3ddd201fcf446dc83e6c6ba3f00b69828a65e42911cd4299fca
 
-Built from 6ecf1b388cb8, the parent of this tag, verified by reading that commit
-string back out of the ELF, and confirmed byte-identical across two independent
-clean builds.
+Built from 6ecf1b388cb8 - an ancestor of this tag - verified by reading that
+commit string back out of the ELF, and confirmed byte-identical across two
+independent clean builds.
+
+The tag is two commits later than the build: one carries the dist/ metadata
+describing the artifact, which cannot contain its own commit hash, and one
+carries the power and date/time architecture decisions. The latter is
+documentation only - no firmware changed, so the artifact and this checksum are
+unaffected.
 
 BUILD
 
@@ -121,5 +127,30 @@ STATUS
 No acceptance item is marked passed. No electrical measurement was ever made: no
 oscilloscope, no logic analyser, no photometer. Owner observations are
 distinguished from automated verification throughout.
+
+POWER AND DATE/TIME DECISIONS, 2026-12-03
+
+Recorded in docs/architecture/POWER_AND_TIME.md. Documentation only; nothing
+implemented during M0.
+
+Continuous USB power remains the primary development configuration, and
+rechargeable battery operation is evaluated in a new milestone M7 after the
+enclosure. RTC backup hardware is OPTIONAL provided a reliable date/time
+configuration mechanism exists, and RTC RETENTION IS DEFERRED - tested, failed,
+deferred by owner decision, not passed.
+
+From M1 onwards the firmware decides at startup whether the RTC holds
+trustworthy time. If it does, normal synchronised operation. If it does not, a
+fallback daytime village with no real-world synchronisation, adopting a valid
+time the moment one is supplied. A flash-persisted timestamp is NEVER presented
+as trustworthy current time after an unknown interruption - it is a lower bound
+and may be used only as one. Time is stored internally in UTC; the time-zone
+configuration and owner preferences persist, the current time does not.
+
+USB serial configuration is retained for development; a desktop utility and
+physical enclosure controls are to be evaluated for production; no touch
+capability is assumed. Normal diorama operation stays free of menus, overlays
+and prompts - the configuration mechanism is available beside the diorama, never
+presented in it.
 
 Target hardware: Waveshare RP2350-LCD-4, non-touch variant.
