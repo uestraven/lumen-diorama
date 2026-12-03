@@ -32,8 +32,9 @@
 //
 // Through the machinery M0 already validated, unchanged: compose the complete
 // region into the bounded 11,520-byte staging band, wait for the scanout beam
-// to leave the band, copy the band in one pass. The wheel is 82 x 81, which is
-// seven bands.
+// to leave the band, copy the band in one pass. The wheel is 82 x 81 at y=188,
+// which straddles the 12-row band grid and so commits as EIGHT bands - 4 rows,
+// six full bands, then 5 - rather than the seven a band-aligned region would.
 //
 // The phase is derived from elapsed time rather than counted in updates
 // (lumen/anim_phase.h), so the rotation rate is the clock's and not the render
