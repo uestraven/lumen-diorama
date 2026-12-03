@@ -72,10 +72,10 @@ static_assert(assets::candidate_b::kEntries[0].width == kPhysicalWidth &&
 static_assert(assets::candidate_c::kEntries[0].width == kPhysicalWidth &&
                   assets::candidate_c::kEntries[0].height == kPhysicalHeight,
               "candidate C must be 480x480 at 1x");
-// Candidate B now carries three approved environmental animations after its
-// background: E01 the waterwheel, E02-A the tailrace and E02-B the downstream
-// wake. A and C are still background-only: no environmental artwork has been
-// commissioned for them, and none is fabricated here.
+// Candidate B now carries eight approved environmental animations after its
+// background: E01 the waterwheel, E02-A/B the tailrace and wake, and the five
+// E03 water elements. A and C are still background-only: no environmental
+// artwork has been commissioned for them, and none is fabricated here.
 //
 // kEntries[0] must remain the background in every candidate, because
 // candidate_image() indexes it directly - an entry order that changed would
@@ -84,8 +84,9 @@ static_assert(assets::candidate_a::kEntryCount == 1 &&
                   assets::candidate_c::kEntryCount == 1,
               "candidates A and C are background-only; no environmental artwork "
               "has been supplied for them");
-static_assert(assets::candidate_b::kEntryCount == 4,
-              "candidate B carries its background, E01, E02-A and E02-B");
+static_assert(assets::candidate_b::kEntryCount == 9,
+              "candidate B carries its background, E01, E02-A/B and the five "
+              "E03 water elements");
 static_assert(assets::candidate_b::kEntries[0].frames == 1,
               "candidate B's first entry must still be the single-frame background");
 

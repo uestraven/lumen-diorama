@@ -1,0 +1,27 @@
+{
+  "a_approach": {
+    "phase_ms": 200,
+    "loop_ms": 1600,
+    "group": "required"
+  },
+  "a_middle": {
+    "phase_ms": 200,
+    "loop_ms": 1600,
+    "group": "required"
+  },
+  "b_bridge": {
+    "phase_ms": 300,
+    "loop_ms": 2400,
+    "group": "required"
+  },
+  "a_outflow": {
+    "phase_ms": 200,
+    "loop_ms": 1600,
+    "group": "required"
+  },
+  "c_pool": {
+    "phase_ms": 600,
+    "loop_ms": 4800,
+    "group": "exploratory"
+  }
+}

@@ -1,0 +1,232 @@
+{
+  "status": "Art review; revised E03 contract and engineering masks unavailable; importer and hardware not run",
+  "background_sha256": "3ec4cc3ad187f227c6a9bcf515cfe7995ee6155c92bc05b91fcc6c577f9709c1",
+  "locked_prior_frame_count": 34,
+  "verified_prior_png_hashes": {
+    "e01/frames/frame_09.png": "1ef12ebcf65ff81f1418d1b21eb2d0c99c66ab610882ee44c5ced1a1f11aed85",
+    "e01/frames/frame_01.png": "8a2e8d4766f22b772d90f244fe882d69f7d2dbb94c3bab35a747868b348c8d38",
+    "e01/frames/frame_06.png": "5d0f78e33de341485731a4c7a3d1d1119a664559fe7c3bac4be4b5771d1c8574",
+    "e01/frames/frame_12.png": "46e6198fb0d8084c27367a9b723d78474852f76085ab2a898378c150f3827045",
+    "e01/frames/frame_02.png": "f4b6a490c99ed4aa7795933e44e8e85a9029aebd019c9b02b2957242307ba68f",
+    "e01/frames/frame_07.png": "cd5aec97bef6ecb78e7320581f542bea56e120ce2df79addfe7e0814e105abf7",
+    "e01/frames/frame_10.png": "9aab4d0819b4af6d70b0053dbc06380e3b333a40b1fc9f85fcac4ed79488fee0",
+    "e01/frames/frame_08.png": "572d308223647124ea6f79b4ec40297c5cb2e8dd1ca55cb479a3acd18e402813",
+    "e01/frames/frame_03.png": "19339a555e3ec69df14413833a44245c5ed289af269e66d9a4b53fe140bd4a67",
+    "e01/frames/frame_13.png": "2ff22635c68243760452db1fd32c1be71962b52b9f98b36ba826b89e52e2cb0b",
+    "e01/frames/frame_14.png": "c5644ff3179cfbdb09f092a302ba25729dace6562918aaaf663334b152e48c7d",
+    "e01/frames/frame_15.png": "7b7f20cfa6112a316567d8c305e0e19c195fde5fc5ad346f2e4a6c80d6072382",
+    "e01/frames/frame_04.png": "ba005bad1d265b0a88239e548196956d8d40125b139fa451d083fa3f050c76fb",
+    "e01/frames/frame_11.png": "abc44fb7244b119b033d325432c1872cedc928945d4a146447cebcbbe6825833",
+    "e01/frames/frame_05.png": "7b413467cad6b708c493bf4bd535bda4b4450d40277f209809cb9ac03d589911",
+    "e01/frames/frame_00.png": "43242c25d1bfc1640ac5d30492bb6d31b3e3af44f15e5ace64b86f2a92018cd3",
+    "e01/assets/candidate_b/e01_waterwheel.png": "ed5f86406b64166b09e5ac1072177d3ec92cab3e15d34e842d1683a0270ba5d9",
+    "e02/assets/candidate_b/e02_wake.png": "885adfa838673461b8a32c044170c0fec9117350230ea042db4049ee96e40f96",
+    "e02/assets/candidate_b/e02_tailrace.png": "9a57b6f61c9818fe11070185c42825a411501ebdc829b838a1f0e6835755b870",
+    "e02/frames/wake/frame_09.png": "f012517ba480f4b2544ea5c62b301ba4faf57a309b0337da3e89e44b136ab843",
+    "e02/frames/wake/frame_01.png": "96532b4be69ac8a43753836071ef5d2c76061c64ed1ffa3e9c852f4a0f16c76e",
+    "e02/frames/wake/frame_06.png": "17a0419b67bfef7ba4ab17da8f14fde0a1680d4c31569b50d801665aed1bf64a",
+    "e02/frames/wake/frame_02.png": "ff2a01baf1e1d76740d8ea2eb062135b1cd474229907188d8a054fa0669a18a9",
+    "e02/frames/wake/frame_07.png": "67f61ea3f05eaa3a56b7272d68aa59cf26064b8921bada3888f4b7dfaa16e593",
+    "e02/frames/wake/frame_08.png": "52be51b2c916bc2eb8844be310d2260ce4bfe1be0ee301f74afc885d14c180d8",
+    "e02/frames/wake/frame_03.png": "623fdd8e604d82b3120395e7ed2a6029b6babfffc9634170459f1d1938dd386c",
+    "e02/frames/wake/frame_04.png": "a66611f6f37e967d6d193872a3c5e683973025b8a3b0933b51aaa78fb0510673",
+    "e02/frames/wake/frame_05.png": "5358a87eb93226d3ae61d9270b88d5c6abb520da22ebebcc70d0c2546f46b7e4",
+    "e02/frames/wake/frame_00.png": "7c2b991d1a7f22bac17b4d808fa4105bc3ce40c507108aace5d9616106408484",
+    "e02/frames/tailrace/frame_01.png": "c03b4da0c860a3862d8e80973df7c0258826b815e7615147139b97493076c893",
+    "e02/frames/tailrace/frame_06.png": "a41614d685eb315c5cdab32d1e353efda9cdab6176426219edcc26e3598389bb",
+    "e02/frames/tailrace/frame_02.png": "fddba2283ad449938f52cc5e6f61ff82229d2a5c2a6bf9c8767e2c3843034b16",
+    "e02/frames/tailrace/frame_07.png": "f23e871568a1d5f59e204a7f243d08ac324dcb94c31aae522eb1b08e4869c817",
+    "e02/frames/tailrace/frame_03.png": "b4665f8a72f02ed04e04bfeaeb90ef42e204ef90a0272ff5893032b5045394c3",
+    "e02/frames/tailrace/frame_04.png": "e2d65862cdc2c526c185a15a691bf3587aac485380b1409426dde161238c29d5",
+    "e02/frames/tailrace/frame_05.png": "c91f4d0ae8ef600041e15f892b0562df894fcff8fd929d84b516b7c3cb098e04",
+    "e02/frames/tailrace/frame_00.png": "58a2a62d9aa8d59ed0d75b90fa850547c9dd0b5da856765143a4bdf357040b0d"
+  },
+  "regions": {
+    "a_approach": {
+      "group": "required",
+      "rect": [
+        45,
+        302,
+        41,
+        28
+      ],
+      "area": 1148,
+      "frame_count": 8,
+      "phase_ms": 200,
+      "loop_ms": 1600,
+      "permitted_pixels": 598,
+      "ever_differs_from_background_rgb565": 592,
+      "moving_pixels_rgb565": 583,
+      "unique_rgb565_frames": 8,
+      "unique_rgb_frames": 8,
+      "raw_rgb565_bytes": 18368,
+      "overlap_E01_E02_rect_pixels": 0,
+      "outside_mask_rgb565_changes": 0,
+      "adjacent_mean_abs_rgb": [
+        2.747,
+        1.99,
+        1.857,
+        2.2,
+        1.863,
+        2.896,
+        3.301,
+        3.45
+      ]
+    },
+    "a_middle": {
+      "group": "required",
+      "rect": [
+        64,
+        338,
+        114,
+        28
+      ],
+      "area": 3192,
+      "frame_count": 8,
+      "phase_ms": 200,
+      "loop_ms": 1600,
+      "permitted_pixels": 1580,
+      "ever_differs_from_background_rgb565": 1572,
+      "moving_pixels_rgb565": 1555,
+      "unique_rgb565_frames": 8,
+      "unique_rgb_frames": 8,
+      "raw_rgb565_bytes": 51072,
+      "overlap_E01_E02_rect_pixels": 0,
+      "outside_mask_rgb565_changes": 0,
+      "adjacent_mean_abs_rgb": [
+        3.321,
+        3.087,
+        4.905,
+        3.079,
+        3.945,
+        5.327,
+        3.604,
+        5.861
+      ]
+    },
+    "b_bridge": {
+      "group": "required",
+      "rect": [
+        291,
+        380,
+        100,
+        55
+      ],
+      "area": 5500,
+      "frame_count": 8,
+      "phase_ms": 300,
+      "loop_ms": 2400,
+      "permitted_pixels": 2101,
+      "ever_differs_from_background_rgb565": 2057,
+      "moving_pixels_rgb565": 2009,
+      "unique_rgb565_frames": 8,
+      "unique_rgb_frames": 8,
+      "raw_rgb565_bytes": 88000,
+      "overlap_E01_E02_rect_pixels": 0,
+      "outside_mask_rgb565_changes": 0,
+      "adjacent_mean_abs_rgb": [
+        1.35,
+        2.204,
+        1.263,
+        2.605,
+        2.587,
+        0.586,
+        2.47,
+        1.239
+      ]
+    },
+    "a_outflow": {
+      "group": "required",
+      "rect": [
+        348,
+        437,
+        131,
+        42
+      ],
+      "area": 5502,
+      "frame_count": 8,
+      "phase_ms": 200,
+      "loop_ms": 1600,
+      "permitted_pixels": 3220,
+      "ever_differs_from_background_rgb565": 3206,
+      "moving_pixels_rgb565": 3188,
+      "unique_rgb565_frames": 8,
+      "unique_rgb_frames": 8,
+      "raw_rgb565_bytes": 88032,
+      "overlap_E01_E02_rect_pixels": 0,
+      "outside_mask_rgb565_changes": 0,
+      "adjacent_mean_abs_rgb": [
+        4.235,
+        6.81,
+        6.798,
+        6.158,
+        6.93,
+        3.817,
+        5.125,
+        4.731
+      ]
+    },
+    "c_pool": {
+      "group": "exploratory",
+      "rect": [
+        83,
+        368,
+        88,
+        22
+      ],
+      "area": 1936,
+      "frame_count": 8,
+      "phase_ms": 600,
+      "loop_ms": 4800,
+      "permitted_pixels": 1045,
+      "ever_differs_from_background_rgb565": 1018,
+      "moving_pixels_rgb565": 1016,
+      "unique_rgb565_frames": 8,
+      "unique_rgb_frames": 8,
+      "raw_rgb565_bytes": 30976,
+      "overlap_E01_E02_rect_pixels": 0,
+      "outside_mask_rgb565_changes": 0,
+      "adjacent_mean_abs_rgb": [
+        1.692,
+        1.96,
+        1.749,
+        2.682,
+        2.014,
+        2.111,
+        1.862,
+        2.541
+      ]
+    }
+  },
+  "preview_verification": {
+    "e01_e02_only": {
+      "event_frames": 84,
+      "duration_ms": 4800,
+      "lossless_verified": true,
+      "stationary_gif_pixel_changes": 0
+    },
+    "e03_required_only": {
+      "event_frames": 32,
+      "duration_ms": 4800,
+      "lossless_verified": true,
+      "stationary_gif_pixel_changes": 0
+    },
+    "combined_required": {
+      "event_frames": 96,
+      "duration_ms": 4800,
+      "lossless_verified": true,
+      "stationary_gif_pixel_changes": 0
+    },
+    "combined_with_pool": {
+      "event_frames": 96,
+      "duration_ms": 4800,
+      "lossless_verified": true,
+      "stationary_gif_pixel_changes": 0
+    }
+  },
+  "all_rectangles_disjoint": true,
+  "source_frames_unchanged": true,
+  "no_outside_mask_rgb565_changes": true,
+  "required_raw_rgb565_bytes": 245472,
+  "exploratory_raw_rgb565_bytes": 30976
+}

@@ -848,3 +848,174 @@ LUMEN_TEST(asset_image, composing_an_element_band_by_band_equals_composing_it_wh
         CHECK_EQ(static_cast<int>(banded.storage[i]), static_cast<int>(whole.storage[i]));
     }
 }
+
+// --- E03: all eight elements ---------------------------------------------
+
+namespace {
+
+// The eight approved rectangles, in renderer order.
+constexpr Element kEight[] = {
+    {78, 188, 82, 81, 16},    // E01    waterwheel
+    {86, 269, 61, 51, 8},     // E02-A  tailrace
+    {104, 320, 85, 16, 10},   // E02-B  downstream wake
+    {45, 302, 41, 28, 8},     // E03-A1 approach current
+    {64, 338, 114, 28, 8},    // E03-A2 middle current
+    {348, 437, 131, 42, 8},   // E03-A3 lower outflow
+    {291, 380, 100, 55, 8},   // E03-B  bridge channel
+    {83, 368, 88, 22, 8},     // E03-C  pool reflections
+};
+constexpr int kEightCount = 8;
+
+}  // namespace
+
+LUMEN_TEST(asset_image, all_twenty_eight_rectangle_pairs_are_disjoint) {
+    // Eight elements is where a hand-checked list of pairs stops being
+    // reviewable. The E03 contract records four rectangles that overlapped
+    // something before delivery, so this is not theoretical.
+    int pairs = 0;
+    for (int i = 0; i < kEightCount; ++i) {
+        for (int j = i + 1; j < kEightCount; ++j) {
+            ++pairs;
+            CHECK_FALSE(overlaps(kEight[i], kEight[j]));
+        }
+    }
+    CHECK_EQ(pairs, 28);
+}
+
+LUMEN_TEST(asset_image, the_eight_rectangles_fit_the_panel_and_total_the_approved_area) {
+    int area = 0;
+    int frames = 0;
+    int payload = 0;
+    for (const Element& e : kEight) {
+        CHECK_LE(0, e.x);
+        CHECK_LE(0, e.y);
+        CHECK_LE(e.x + e.w, kPhysicalWidth);
+        CHECK_LE(e.y + e.h, kPhysicalHeight);
+        area += e.w * e.h;
+        frames += e.frames;
+        payload += e.w * e.h * 2 * e.frames;
+    }
+    // The approved combined baseline.
+    CHECK_EQ(area, 28391);
+    CHECK_EQ(frames, 74);
+    CHECK_EQ(payload, 565968);
+    // 12.32% of the panel.
+    CHECK_EQ(area * 10000 / (kPhysicalWidth * kPhysicalHeight), 1232);
+}
+
+LUMEN_TEST(asset_image, disabling_all_eight_elements_restores_the_background_bit_exactly) {
+    // The complete-restoration property, now across all eight. This is what
+    // `env off` must achieve and what an fbhash comparison against static
+    // Candidate B proves on the panel.
+    Fb fb(kSentinel);
+    BgFixture bg;
+    draw_asset(fb.s, bg.img);
+    const std::vector<Rgb565> reference = fb.storage;
+
+    // One atlas per element, sized to it.
+    std::vector<Rgb565Fixture> atlases;
+    atlases.reserve(kEightCount);
+    for (const Element& e : kEight) {
+        atlases.emplace_back(e.w, e.h * e.frames, 1);
+    }
+
+    for (int step = 0; step < 11; ++step) {
+        for (int i = 0; i < kEightCount; ++i) {
+            const Element& e = kEight[i];
+            const int frame = (step * (i + 3)) % e.frames;
+            draw_asset_frame(fb.s, atlases[static_cast<std::size_t>(i)].img,
+                             Rect{0, frame * e.h, e.w, e.h}, e.x, e.y);
+        }
+    }
+    bool differs = false;
+    for (std::size_t i = 0; i < reference.size(); ++i) {
+        if (fb.storage[i] != reference[i]) {
+            differs = true;
+            break;
+        }
+    }
+    CHECK(differs);
+
+    for (const Element& e : kEight) {
+        draw_asset_region(fb.s, bg.img, Rect{e.x, e.y, e.w, e.h});
+    }
+    for (std::size_t i = 0; i < reference.size(); ++i) {
+        CHECK_EQ(static_cast<int>(fb.storage[i]), static_cast<int>(reference[i]));
+    }
+}
+
+LUMEN_TEST(asset_image, toggling_one_of_eight_elements_leaves_the_other_seven_untouched) {
+    Fb fb(kSentinel);
+    BgFixture bg;
+    draw_asset(fb.s, bg.img);
+    std::vector<Rgb565Fixture> atlases;
+    atlases.reserve(kEightCount);
+    for (const Element& e : kEight) {
+        atlases.emplace_back(e.w, e.h * e.frames, 1);
+    }
+    for (int i = 0; i < kEightCount; ++i) {
+        const Element& e = kEight[i];
+        draw_asset_frame(fb.s, atlases[static_cast<std::size_t>(i)].img,
+                         Rect{0, (i % e.frames) * e.h, e.w, e.h}, e.x, e.y);
+    }
+    const std::vector<Rgb565> all_on = fb.storage;
+
+    // Disable E03-C, the pool - the element the owner promoted to production,
+    // and the one most likely to be toggled for comparison.
+    const Element& pool = kEight[7];
+    draw_asset_region(fb.s, bg.img, Rect{pool.x, pool.y, pool.w, pool.h});
+
+    for (int y = 0; y < kPhysicalHeight; ++y) {
+        for (int x = 0; x < kPhysicalWidth; ++x) {
+            const std::size_t i = static_cast<std::size_t>(y) * kPhysicalWidth + x;
+            const bool in_pool = x >= pool.x && x < pool.x + pool.w &&
+                                 y >= pool.y && y < pool.y + pool.h;
+            if (in_pool) {
+                CHECK_EQ(static_cast<int>(fb.storage[i]),
+                         static_cast<int>(BgFixture::expected(x, y)));
+            } else {
+                CHECK_EQ(static_cast<int>(fb.storage[i]), static_cast<int>(all_on[i]));
+            }
+        }
+    }
+}
+
+LUMEN_TEST(asset_image, every_e03_element_addresses_all_eight_of_its_frames) {
+    for (int i = 3; i < kEightCount; ++i) {
+        const Element& e = kEight[i];
+        CHECK_EQ(e.frames, 8);
+        Fb fb(kSentinel);
+        Rgb565Fixture f(e.w, e.h * e.frames, 1);
+        for (int frame = 0; frame < e.frames; ++frame) {
+            const Rect drawn = draw_asset_frame(fb.s, f.img,
+                                                Rect{0, frame * e.h, e.w, e.h},
+                                                e.x, e.y);
+            CHECK(drawn == (Rect{e.x, e.y, e.w, e.h}));
+            CHECK_EQ(static_cast<int>(fb.at(e.x, e.y)),
+                     static_cast<int>(Rgb565Fixture::expected(0, frame * e.h)));
+            CHECK_EQ(static_cast<int>(fb.at(e.x + e.w - 1, e.y + e.h - 1)),
+                     static_cast<int>(Rgb565Fixture::expected(
+                         e.w - 1, frame * e.h + e.h - 1)));
+        }
+        CHECK(draw_asset_frame(fb.s, f.img, Rect{0, e.frames * e.h, e.w, e.h},
+                               e.x, e.y).empty());
+    }
+}
+
+LUMEN_TEST(asset_image, the_lower_outflow_reaches_the_panel_edge_without_running_off) {
+    // E03-A3 is [348,437,131,42]: it ends at x=478, y=478, two pixels from the
+    // bottom-right corner. The tightest fit of any element, so it is the one
+    // where an off-by-one in placement would read past the framebuffer.
+    const Element& e = kEight[5];
+    CHECK_EQ(e.x + e.w, 479);
+    CHECK_EQ(e.y + e.h, 479);
+    Fb fb(kSentinel);
+    Rgb565Fixture f(e.w, e.h * e.frames, 1);
+    const Rect drawn = draw_asset_frame(fb.s, f.img, Rect{0, 0, e.w, e.h}, e.x, e.y);
+    CHECK(drawn == (Rect{e.x, e.y, e.w, e.h}));
+    CHECK_EQ(static_cast<int>(fb.at(478, 478)),
+             static_cast<int>(Rgb565Fixture::expected(e.w - 1, e.h - 1)));
+    // The last row and column of the panel are NOT touched.
+    CHECK_EQ(static_cast<int>(fb.at(479, 478)), static_cast<int>(kSentinel));
+    CHECK_EQ(static_cast<int>(fb.at(478, 479)), static_cast<int>(kSentinel));
+}

@@ -1,15 +1,26 @@
 // SPDX-License-Identifier: MIT
 // Project LUMEN - the Candidate B environmental animations.
 //
-// THREE ELEMENTS, THREE CLOCKS, THREE DISJOINT RECTANGLES
+// EIGHT ELEMENTS, EIGHT CLOCKS, EIGHT DISJOINT RECTANGLES
 //
-//   E01  waterwheel        [78,188,82,81]  16 frames  150 ms  2,400 ms loop
-//   E02A tailrace          [86,269,61,51]   8 frames  120 ms    960 ms loop
-//   E02B downstream wake  [104,320,85,16]  10 frames  160 ms  1,600 ms loop
+//   E01    waterwheel        [78,188,82,81]  16 fr  150 ms  2,400 ms loop
+//   E02-A  tailrace          [86,269,61,51]   8 fr  120 ms    960 ms loop
+//   E02-B  downstream wake  [104,320,85,16]  10 fr  160 ms  1,600 ms loop
+//   E03-A1 approach current  [45,302,41,28]   8 fr  200 ms  1,600 ms loop
+//   E03-A2 middle current    [64,338,114,28]  8 fr  200 ms  1,600 ms loop
+//   E03-A3 lower outflow    [348,437,131,42]  8 fr  200 ms  1,600 ms loop
+//   E03-B  bridge channel   [291,380,100,55]  8 fr  300 ms  2,400 ms loop
+//   E03-C  pool reflections  [83,368,88,22]   8 fr  600 ms  4,800 ms loop
 //
-// The rectangles are disjoint - asserted, not assumed - so no two elements can
-// ever contend for a pixel and each commits its own region independently. That
-// is why this module needs no scheduler: there is nothing to arbitrate.
+// All TWENTY-EIGHT rectangle pairs are disjoint - asserted at compile time, not
+// assumed - so no two elements can ever contend for a pixel and each commits
+// its own region independently.
+//
+// DISJOINTNESS RESOLVES PIXEL OWNERSHIP AND NOTHING ELSE. It does not bound
+// per-update cost: eight elements can still change phase in the same update and
+// together touch 28,391 pixels, 12.32% of the panel. Whether that is affordable
+// is a MEASUREMENT, not an inference from the geometry - see env_stats() and
+// docs/milestones/M1A_E03_PHYSICAL_VALIDATION.md.
 //
 // WHY THE CLOCKS MUST STAY SEPARATE
 //
@@ -55,9 +66,20 @@ enum class EnvElement : int {
     kE01Wheel = 0,
     kE02Tailrace,
     kE02Wake,
+    kE03Approach,
+    kE03Middle,
+    kE03Outflow,
+    kE03Bridge,
+    kE03Pool,
 };
 
-constexpr int kEnvElementCount = 3;
+constexpr int kEnvElementCount = 8;
+
+// The three directional currents, which the alternative timing below retimes
+// together. Grouped because they are one artistic gesture in three rectangles.
+constexpr int kE03CurrentCount = 3;
+constexpr EnvElement kE03Currents[kE03CurrentCount] = {
+    EnvElement::kE03Approach, EnvElement::kE03Middle, EnvElement::kE03Outflow};
 
 // E01's three approved rotation speeds. Each is the same sixteen frames at a
 // different phase duration; one revolution is eight loops, because the wheel
@@ -109,8 +131,41 @@ void env_disable_all();           // restores static Candidate B over every rect
 void env_pause_all();
 void env_resume_all();
 
+// Group controls. `kGroupE01`, `kGroupE02`, `kGroupE03` select by milestone, so
+// the existing E01 and E02 commands keep working and E03 can be switched
+// independently of them.
+enum class EnvGroup : int { kE01 = 0, kE02, kE03, kAll };
+void env_group_enable(EnvGroup g);
+void env_group_disable(EnvGroup g);
+bool env_in_group(EnvElement e, EnvGroup g);
+const char* env_group_name(EnvGroup g);
+
 // Restore every approved default timing, and E01's approved moderate speed.
 void env_restore_defaults();
+
+// The directional-current timing experiment.
+//
+// Default is the DELIVERED AND APPROVED 200 ms, giving a 1,600 ms loop and a
+// combined pattern of 4,800 ms. The alternative retimes only the three
+// currents to 280 ms: their loop becomes 2,240 ms, which introduces a factor of
+// 7 that no other loop has, and the combined pattern stretches to 33,600 ms.
+//
+// THE ALTERNATIVE IS AN EXPERIMENT, NOT AN APPROVED REPLACEMENT. The default is
+// what the owner approved and what `env defaults` returns to.
+enum class CurrentTiming : int { kApproved200 = 0, kExperimental280 };
+
+constexpr std::uint32_t kCurrentApprovedMs = 200;
+constexpr std::uint32_t kCurrentExperimentalMs = 280;
+
+void env_set_current_timing(CurrentTiming t);
+CurrentTiming env_current_timing();
+const char* env_current_timing_name(CurrentTiming t);
+
+// The combined phase pattern's period: the least common multiple of every
+// element's loop. 4,800 ms at the approved timings, 33,600 ms with the
+// experiment. Computed rather than written down, so it cannot drift from the
+// timings it describes.
+std::uint32_t env_combined_period_ms();
 
 void env_set_wheel_speed(WheelSpeed s);
 WheelSpeed env_wheel_speed();
@@ -120,7 +175,8 @@ struct EnvStats {
     std::uint32_t updates = 0;          // env_tick() calls
     std::uint32_t updates_drawn = 0;    // calls where at least one element drew
     std::uint32_t multi_change = 0;     // calls where two or more changed
-    std::uint32_t all_change = 0;       // calls where all three changed
+    std::uint32_t all_change = 0;       // calls where every element changed
+    std::uint32_t max_simultaneous = 0; // most elements drawn in one call
     std::uint32_t last_dirty_px = 0;
     std::uint32_t max_dirty_px = 0;
     std::uint32_t last_regions = 0;

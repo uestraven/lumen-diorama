@@ -21,11 +21,12 @@ using assets::candidate_b::kEntryCount;
 // Entry order in the manifest: background, E01, E02-A, E02-B. Asserted rather
 // than trusted - the header is machine-written, and an order that silently
 // changed would draw one element's atlas in another's rectangle.
-static_assert(kEntryCount == 4,
-              "candidate B holds the background, E01, E02-A and E02-B");
+static_assert(kEntryCount == 9,
+              "candidate B holds the background, E01, E02-A/B and the five E03 "
+              "water elements");
 
 constexpr int kBgIndex = 0;
-constexpr int kIndexOf[kEnvElementCount] = {1, 2, 3};
+constexpr int kIndexOf[kEnvElementCount] = {1, 2, 3, 4, 5, 6, 7, 8};
 
 constexpr int entry_index(EnvElement e) { return kIndexOf[static_cast<int>(e)]; }
 
@@ -49,6 +50,35 @@ static_assert(kEntries[3].frames == 10 && kEntries[3].frame_width == 85 &&
                   kEntries[3].is_rgb565 == 1 && kEntries[3].opaque == 1 &&
                   kEntries[3].bytes == 27200u,
               "E02-B: 10 frames of 85x16 at (104,320), 160 ms, raw RGB565, 27,200 B");
+// The five E03 elements, every approved number checked against the generated
+// header. Delivered and approved rectangles, not the provisional engineering
+// estimates the E03 contract proposed - those were superseded on delivery.
+static_assert(kEntries[4].frames == 8 && kEntries[4].frame_width == 41 &&
+                  kEntries[4].frame_height == 28 && kEntries[4].origin_x == 45 &&
+                  kEntries[4].origin_y == 302 && kEntries[4].period_ms == 200 &&
+                  kEntries[4].is_rgb565 == 1 && kEntries[4].bytes == 18368u,
+              "E03-A1 approach: 8 frames of 41x28 at (45,302), 200 ms, 18,368 B");
+static_assert(kEntries[5].frames == 8 && kEntries[5].frame_width == 114 &&
+                  kEntries[5].frame_height == 28 && kEntries[5].origin_x == 64 &&
+                  kEntries[5].origin_y == 338 && kEntries[5].period_ms == 200 &&
+                  kEntries[5].is_rgb565 == 1 && kEntries[5].bytes == 51072u,
+              "E03-A2 middle: 8 frames of 114x28 at (64,338), 200 ms, 51,072 B");
+static_assert(kEntries[6].frames == 8 && kEntries[6].frame_width == 131 &&
+                  kEntries[6].frame_height == 42 && kEntries[6].origin_x == 348 &&
+                  kEntries[6].origin_y == 437 && kEntries[6].period_ms == 200 &&
+                  kEntries[6].is_rgb565 == 1 && kEntries[6].bytes == 88032u,
+              "E03-A3 outflow: 8 frames of 131x42 at (348,437), 200 ms, 88,032 B");
+static_assert(kEntries[7].frames == 8 && kEntries[7].frame_width == 100 &&
+                  kEntries[7].frame_height == 55 && kEntries[7].origin_x == 291 &&
+                  kEntries[7].origin_y == 380 && kEntries[7].period_ms == 300 &&
+                  kEntries[7].is_rgb565 == 1 && kEntries[7].bytes == 88000u,
+              "E03-B bridge: 8 frames of 100x55 at (291,380), 300 ms, 88,000 B");
+static_assert(kEntries[8].frames == 8 && kEntries[8].frame_width == 88 &&
+                  kEntries[8].frame_height == 22 && kEntries[8].origin_x == 83 &&
+                  kEntries[8].origin_y == 368 && kEntries[8].period_ms == 600 &&
+                  kEntries[8].is_rgb565 == 1 && kEntries[8].bytes == 30976u,
+              "E03-C pool: 8 frames of 88x22 at (83,368), 600 ms, 30,976 B");
+
 static_assert(kEntries[kBgIndex].width == kPhysicalWidth &&
                   kEntries[kBgIndex].height == kPhysicalHeight &&
                   kEntries[kBgIndex].frames == 1,
@@ -63,9 +93,37 @@ constexpr bool disjoint(int a, int b) {
            kEntries[a].origin_y + kEntries[a].frame_height <= kEntries[b].origin_y ||
            kEntries[b].origin_y + kEntries[b].frame_height <= kEntries[a].origin_y;
 }
-static_assert(disjoint(1, 2) && disjoint(1, 3) && disjoint(2, 3),
-              "the three environmental rectangles must be disjoint; overlapping "
-              "ones would need a declared composition order and a merged commit");
+// All 28 pairs, checked at compile time rather than by hand. Eight elements is
+// where a hand-written list of pairs stops being reviewable - and the E03
+// contract records four rectangles that overlapped something before delivery,
+// so this is not a theoretical concern.
+constexpr bool all_pairs_disjoint() {
+    for (int i = 0; i < kEnvElementCount; ++i) {
+        for (int j = i + 1; j < kEnvElementCount; ++j) {
+            if (!disjoint(kIndexOf[i], kIndexOf[j])) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+static_assert(all_pairs_disjoint(),
+              "all eight environmental rectangles must be pairwise disjoint; an "
+              "overlapping pair would need a declared composition order and a "
+              "merged commit, neither of which this renderer implements");
+
+// Total unmerged dirty area if every element changed phase in the same update.
+constexpr std::uint32_t worst_dirty_px() {
+    std::uint32_t t = 0;
+    for (int i = 0; i < kEnvElementCount; ++i) {
+        t += static_cast<std::uint32_t>(kEntries[kIndexOf[i]].frame_width) *
+             static_cast<std::uint32_t>(kEntries[kIndexOf[i]].frame_height);
+    }
+    return t;
+}
+static_assert(worst_dirty_px() == 28391u,
+              "the approved worst-case unmerged dirty area is 28,391 px, 12.32% "
+              "of the panel; if this changes the performance analysis is stale");
 
 constexpr AssetImage make_rgb565(int i) {
     AssetImage img;
@@ -79,7 +137,8 @@ constexpr AssetImage make_rgb565(int i) {
 
 const AssetImage kBackground = make_rgb565(kBgIndex);
 const AssetImage kAtlas[kEnvElementCount] = {
-    make_rgb565(1), make_rgb565(2), make_rgb565(3)};
+    make_rgb565(1), make_rgb565(2), make_rgb565(3), make_rgb565(4),
+    make_rgb565(5), make_rgb565(6), make_rgb565(7), make_rgb565(8)};
 
 struct Element {
     PhaseTracker phase{};
@@ -88,6 +147,7 @@ struct Element {
 
 Element g_el[kEnvElementCount];
 WheelSpeed g_wheel_speed = WheelSpeed::kModerate;
+CurrentTiming g_current_timing = CurrentTiming::kApproved200;
 EnvStats g_stats;
 bool g_init = false;
 
@@ -171,6 +231,11 @@ const char* env_element_name(EnvElement e) {
         case EnvElement::kE01Wheel: return "E01 waterwheel";
         case EnvElement::kE02Tailrace: return "E02-A tailrace";
         case EnvElement::kE02Wake: return "E02-B downstream wake";
+        case EnvElement::kE03Approach: return "E03-A1 approach current";
+        case EnvElement::kE03Middle: return "E03-A2 middle current";
+        case EnvElement::kE03Outflow: return "E03-A3 lower outflow";
+        case EnvElement::kE03Bridge: return "E03-B bridge channel";
+        case EnvElement::kE03Pool: return "E03-C pool reflections";
     }
     return "unknown";
 }
@@ -180,8 +245,105 @@ const char* env_element_id(EnvElement e) {
         case EnvElement::kE01Wheel: return "e01";
         case EnvElement::kE02Tailrace: return "e02a";
         case EnvElement::kE02Wake: return "e02b";
+        case EnvElement::kE03Approach: return "e03a1";
+        case EnvElement::kE03Middle: return "e03a2";
+        case EnvElement::kE03Outflow: return "e03a3";
+        case EnvElement::kE03Bridge: return "e03b";
+        case EnvElement::kE03Pool: return "e03c";
     }
     return "?";
+}
+
+const char* env_group_name(EnvGroup g) {
+    switch (g) {
+        case EnvGroup::kE01: return "E01";
+        case EnvGroup::kE02: return "E02";
+        case EnvGroup::kE03: return "E03";
+        case EnvGroup::kAll: return "all";
+    }
+    return "?";
+}
+
+bool env_in_group(EnvElement e, EnvGroup g) {
+    if (g == EnvGroup::kAll) {
+        return true;
+    }
+    switch (e) {
+        case EnvElement::kE01Wheel:
+            return g == EnvGroup::kE01;
+        case EnvElement::kE02Tailrace:
+        case EnvElement::kE02Wake:
+            return g == EnvGroup::kE02;
+        case EnvElement::kE03Approach:
+        case EnvElement::kE03Middle:
+        case EnvElement::kE03Outflow:
+        case EnvElement::kE03Bridge:
+        case EnvElement::kE03Pool:
+            return g == EnvGroup::kE03;
+    }
+    return false;
+}
+
+void env_group_enable(EnvGroup g) {
+    for (int i = 0; i < kEnvElementCount; ++i) {
+        const EnvElement e = static_cast<EnvElement>(i);
+        if (env_in_group(e, g)) {
+            env_enable(e);
+        }
+    }
+}
+
+void env_group_disable(EnvGroup g) {
+    for (int i = 0; i < kEnvElementCount; ++i) {
+        const EnvElement e = static_cast<EnvElement>(i);
+        if (env_in_group(e, g)) {
+            env_disable(e);
+        }
+    }
+}
+
+const char* env_current_timing_name(CurrentTiming t) {
+    switch (t) {
+        case CurrentTiming::kApproved200: return "200ms approved";
+        case CurrentTiming::kExperimental280: return "280ms experiment";
+    }
+    return "?";
+}
+
+void env_set_current_timing(CurrentTiming t) {
+    ensure_init();
+    g_current_timing = t;
+    const std::uint32_t pm = (t == CurrentTiming::kExperimental280)
+                                 ? kCurrentExperimentalMs
+                                 : kCurrentApprovedMs;
+    for (int i = 0; i < kE03CurrentCount; ++i) {
+        const int ix = static_cast<int>(kE03Currents[i]);
+        // configure() keeps the current frame, so retiming does not restart the
+        // currents in step with each other - or with anything else.
+        g_el[ix].phase.configure(AnimPhase{pm, g_el[ix].phase.anim().frames});
+    }
+}
+
+CurrentTiming env_current_timing() { return g_current_timing; }
+
+std::uint32_t env_combined_period_ms() {
+    ensure_init();
+    // LCM of every element's loop, computed rather than written down.
+    std::uint64_t acc = 1;
+    for (int i = 0; i < kEnvElementCount; ++i) {
+        std::uint64_t b = g_el[i].phase.anim().loop_ms();
+        if (b == 0) {
+            continue;
+        }
+        std::uint64_t a = acc;
+        while (b != 0) {  // gcd
+            const std::uint64_t t = a % b;
+            a = b;
+            b = t;
+        }
+        acc = acc / a * g_el[i].phase.anim().loop_ms();
+    }
+    return static_cast<std::uint32_t>(acc);
 }
 
 bool env_available(EnvElement e) {
@@ -298,6 +460,7 @@ void env_resume_all() {
 void env_restore_defaults() {
     ensure_init();
     g_wheel_speed = WheelSpeed::kModerate;
+    g_current_timing = CurrentTiming::kApproved200;
     for (int i = 0; i < kEnvElementCount; ++i) {
         const int ix = kIndexOf[i];
         g_el[i].phase.configure(AnimPhase{kEntries[ix].period_ms, kEntries[ix].frames});
@@ -355,6 +518,9 @@ int env_tick(std::uint64_t now_ms) {
     ++g_stats.updates_drawn;
     if (drawn >= 2) {
         ++g_stats.multi_change;
+    }
+    if (static_cast<std::uint32_t>(drawn) > g_stats.max_simultaneous) {
+        g_stats.max_simultaneous = static_cast<std::uint32_t>(drawn);
     }
     if (drawn == kEnvElementCount) {
         ++g_stats.all_change;

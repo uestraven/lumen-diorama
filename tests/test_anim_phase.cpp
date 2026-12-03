@@ -379,3 +379,219 @@ LUMEN_TEST(anim_phase, simultaneous_phase_changes_are_as_rare_as_the_timing_impl
     CHECK_EQ(all_three, 11);
     CHECK_LT(all_three, updates / 50);
 }
+
+// --- E03: eight elements, default and experimental combined periods -------
+
+namespace {
+
+struct Spec { const char* id; std::uint32_t period_ms; int frames; };
+
+// The eight approved elements, in renderer order.
+constexpr Spec kEight[] = {
+    {"e01",   150, 16},  {"e02a",  120,  8},  {"e02b",  160, 10},
+    {"e03a1", 200,  8},  {"e03a2", 200,  8},  {"e03a3", 200,  8},
+    {"e03b",  300,  8},  {"e03c",  600,  8},
+};
+constexpr int kEightCount = 8;
+
+std::uint64_t gcd64(std::uint64_t a, std::uint64_t b) {
+    while (b != 0) {
+        const std::uint64_t t = a % b;
+        a = b;
+        b = t;
+    }
+    return a;
+}
+
+std::uint64_t combined_period(std::uint32_t current_ms) {
+    std::uint64_t acc = 1;
+    for (int i = 0; i < kEightCount; ++i) {
+        // The three directional currents are retimed together.
+        const bool is_current = i == 3 || i == 4 || i == 5;
+        const std::uint64_t loop =
+            static_cast<std::uint64_t>(is_current ? current_ms : kEight[i].period_ms) *
+            static_cast<std::uint64_t>(kEight[i].frames);
+        acc = acc / gcd64(acc, loop) * loop;
+    }
+    return acc;
+}
+
+}  // namespace
+
+LUMEN_TEST(anim_phase, the_eight_approved_loops_are_the_approved_lengths) {
+    const std::uint32_t expect[] = {2400, 960, 1600, 1600, 1600, 1600, 2400, 4800};
+    for (int i = 0; i < kEightCount; ++i) {
+        const AnimPhase a{kEight[i].period_ms, kEight[i].frames};
+        CHECK_EQ(static_cast<int>(a.loop_ms()), static_cast<int>(expect[i]));
+    }
+    // 74 frames across the eight elements.
+    int frames = 0;
+    for (int i = 0; i < kEightCount; ++i) {
+        frames += kEight[i].frames;
+    }
+    CHECK_EQ(frames, 74);
+}
+
+LUMEN_TEST(anim_phase, the_default_combined_period_is_4800ms) {
+    CHECK_EQ(static_cast<int>(combined_period(200)), 4800);
+}
+
+LUMEN_TEST(anim_phase, the_experimental_current_timing_extends_the_period_to_33600ms) {
+    // 280 ms gives the currents a 2,240 ms loop, which introduces a factor of 7
+    // that no other loop has. This is the whole point of the experiment: the
+    // scene stops repeating on a rhythm the eye can learn in under five seconds.
+    CHECK_EQ(static_cast<int>(combined_period(280)), 33600);
+    CHECK_EQ(static_cast<int>(combined_period(280) / combined_period(200)), 7);
+}
+
+LUMEN_TEST(anim_phase, the_default_period_is_minimal_and_so_is_the_experimental_one) {
+    // Both must be the SMALLEST period of the combined pattern, not merely one
+    // of its multiples - otherwise the figure quoted to the owner overstates how
+    // long the scene takes to repeat.
+    for (std::uint32_t current : {200u, 280u}) {
+        const std::uint64_t full = combined_period(current);
+        // Any proper divisor of `full` must fail to be a period for at least one
+        // element - which it does iff it is not a multiple of that element's loop.
+        for (std::uint64_t p = 1; p < full; ++p) {
+            if (full % p != 0) {
+                continue;  // only divisors can be candidate periods here
+            }
+            bool all_repeat = true;
+            for (int i = 0; i < kEightCount && all_repeat; ++i) {
+                const bool is_current = i == 3 || i == 4 || i == 5;
+                const std::uint64_t loop =
+                    static_cast<std::uint64_t>(is_current ? current
+                                                          : kEight[i].period_ms) *
+                    static_cast<std::uint64_t>(kEight[i].frames);
+                if (p % loop != 0) {
+                    all_repeat = false;
+                }
+            }
+            CHECK_FALSE(all_repeat);
+        }
+    }
+}
+
+LUMEN_TEST(anim_phase, eight_elements_never_skip_a_phase_at_30_fps) {
+    // The shortest phase is E02-A's 120 ms against a 33 ms update, so no element
+    // should ever have a phase pass undrawn.
+    PhaseTracker t[kEightCount];
+    for (int i = 0; i < kEightCount; ++i) {
+        t[i].configure(AnimPhase{kEight[i].period_ms, kEight[i].frames});
+    }
+    for (std::uint64_t ms = 0; ms < 60000; ms += 33) {
+        for (int i = 0; i < kEightCount; ++i) {
+            t[i].advance(ms);
+        }
+    }
+    for (int i = 0; i < kEightCount; ++i) {
+        CHECK_EQ(static_cast<int>(t[i].skips()), 0);
+        CHECK_LT(0u, t[i].changes());
+    }
+}
+
+LUMEN_TEST(anim_phase, simultaneous_changes_across_eight_elements_are_measured) {
+    PhaseTracker t[kEightCount];
+    for (int i = 0; i < kEightCount; ++i) {
+        t[i].configure(AnimPhase{kEight[i].period_ms, kEight[i].frames});
+    }
+    int updates = 0, drew = 0, multi = 0, most = 0;
+    int hist[kEightCount + 1] = {};
+    for (std::uint64_t ms = 0; ms < 4800 * 10; ms += 33) {
+        ++updates;
+        int n = 0;
+        for (int i = 0; i < kEightCount; ++i) {
+            if (t[i].advance(ms)) {
+                ++n;
+            }
+        }
+        ++hist[n];
+        if (n > 0) {
+            ++drew;
+        }
+        if (n >= 2) {
+            ++multi;
+        }
+        if (n > most) {
+            most = n;
+        }
+    }
+    // MEASURED for the approved timings. These are the figures the firmware's
+    // own instrumentation should agree with on hardware.
+    CHECK_EQ(updates, 1455);
+    CHECK_EQ(drew, 902);
+    CHECK_EQ(multi, 436);
+
+    // THE FINDING THIS TEST EXISTS FOR, and it is not what was expected.
+    //
+    // ALL EIGHT elements change phase in the SAME update, 19 times in ten
+    // combined cycles - about once every 2.4 seconds. So the 28,391-pixel
+    // worst case, 12.32% of the panel, is not a rare pathological alignment:
+    // it is a regular event.
+    //
+    // The cause is arithmetic, not chance. EVERY approved phase duration
+    // divides 2,400 ms - 150, 120, 160, 200, 300 and 600 all do - so every
+    // 2,400 ms all eight cross a phase boundary together. The next test shows
+    // what the 280 ms experiment does to that.
+    CHECK_EQ(most, kEightCount);
+    CHECK_EQ(hist[kEightCount], 19);
+    for (const Spec& sp : kEight) {
+        CHECK_EQ(static_cast<int>(2400u % sp.period_ms), 0);
+    }
+}
+
+LUMEN_TEST(anim_phase, the_280ms_experiment_makes_the_worst_case_nine_times_rarer) {
+    // The 280 ms experiment is presented as an artistic one, but it has a
+    // measurable engineering effect: 280 does NOT divide 2,400, so the
+    // all-eight alignment stops being regular.
+    CHECK_NE(static_cast<int>(2400u % 280u), 0);
+
+    for (std::uint32_t current : {200u, 280u}) {
+        PhaseTracker t[kEightCount];
+        for (int i = 0; i < kEightCount; ++i) {
+            const bool is_current = i == 3 || i == 4 || i == 5;
+            t[i].configure(AnimPhase{is_current ? current : kEight[i].period_ms,
+                                     kEight[i].frames});
+        }
+        int all_eight = 0;
+        for (std::uint64_t ms = 0; ms < 67200; ms += 33) {
+            int n = 0;
+            for (int i = 0; i < kEightCount; ++i) {
+                if (t[i].advance(ms)) {
+                    ++n;
+                }
+            }
+            if (n == kEightCount) {
+                ++all_eight;
+            }
+        }
+        // 27 times in 67.2 s at the approved timings - every ~2.5 s.
+        // 3 times with the experiment - every ~22.4 s. Nine times rarer.
+        CHECK_EQ(all_eight, current == 200u ? 27 : 3);
+    }
+}
+
+LUMEN_TEST(anim_phase, retiming_the_currents_keeps_their_frames_and_does_not_restart_them) {
+    // `env currents 280` must not restart the currents in step with each other,
+    // which would be a visible simultaneous jump in three places.
+    PhaseTracker a, b, c;
+    a.configure(AnimPhase{200, 8});
+    b.configure(AnimPhase{200, 8});
+    c.configure(AnimPhase{200, 8});
+    // Offset them by advancing to different times.
+    a.advance(1000);  // frame 5
+    b.advance(1400);  // frame 7
+    c.advance(600);   // frame 3
+    CHECK_EQ(a.frame(), 5);
+    CHECK_EQ(b.frame(), 7);
+    CHECK_EQ(c.frame(), 3);
+
+    a.configure(AnimPhase{280, 8});
+    b.configure(AnimPhase{280, 8});
+    c.configure(AnimPhase{280, 8});
+    // Frames preserved, so nothing jumps at the moment of retiming.
+    CHECK_EQ(a.frame(), 5);
+    CHECK_EQ(b.frame(), 7);
+    CHECK_EQ(c.frame(), 3);
+    CHECK_EQ(static_cast<int>(a.anim().loop_ms()), 2240);
+}

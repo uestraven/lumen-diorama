@@ -574,7 +574,8 @@ void report_environment() {
     print_kv_u32("env updates", st.updates, "");
     print_kv_u32("  with a redraw", st.updates_drawn, "");
     print_kv_u32("  two or more changed", st.multi_change, "");
-    print_kv_u32("  all three changed", st.all_change, "");
+    print_kv_u32("  every element changed", st.all_change, "");
+    print_kv_u32("  most in one update", st.max_simultaneous, "elements");
     print_kv_u32("dirty px, last", st.last_dirty_px, "");
     print_kv_u32("dirty px, worst", st.max_dirty_px, "");
     print_centi("  worst share of panel",
@@ -603,14 +604,22 @@ void report_environment() {
     print_centi("  share of panel",
                 static_cast<std::uint32_t>((static_cast<std::uint64_t>(area) *
                                             10000ull) / 230400ull), "%");
-    std::printf("  combined pattern repeats every 4,800 ms: LCM of the\n");
-    std::printf("  2,400 / 960 / 1,600 ms loops. The clocks are independent.\n");
+    print_kv_u32("combined pattern", fb::env_combined_period_ms(), "ms");
+    std::printf("  current timing   %s%s\n",
+                fb::env_current_timing_name(fb::env_current_timing()),
+                fb::env_current_timing() == fb::CurrentTiming::kApproved200
+                    ? " (approved default)" : " (EXPERIMENT)");
+    std::printf("  The clocks are independent; the combined period above is the\n");
+    std::printf("  LCM of every element's loop, computed rather than written down.\n");
     std::printf("  SRAM for animation assets: 0 bytes - read from flash in place\n");
     print_rule();
     std::printf("  Stationary scenery inside every tile is byte-identical to\n");
     std::printf("  the approved background, proven at BUILD time against a\n");
     std::printf("  per-element permitted-change mask. The three rectangles are\n");
-    std::printf("  disjoint, asserted at compile time.\n");
+    std::printf("  disjoint - all 28 pairs, asserted at compile time.\n");
+    std::printf("  Disjointness resolves pixel OWNERSHIP only. It does not bound\n");
+    std::printf("  per-update cost: the worst case above is a measurement to make,\n");
+    std::printf("  not a conclusion to draw from the geometry.\n");
     print_rule();
 }
 
@@ -980,6 +989,10 @@ void print_help() {
     std::printf("  cand status                 all three, with flash and format detail\n");
     std::printf("  env on | off                all three environmental elements\n");
     std::printf("  env e02 on | off            both E02 water elements\n");
+    std::printf("  env e03 on | off            all five E03 water elements\n");
+    std::printf("  env currents 200 | 280      approved default | slower experiment\n");
+    std::printf("  e03a1|e03a2|e03a3 <cmd>     approach | middle | outflow current\n");
+    std::printf("  e03b | e03c <cmd>           bridge channel | pool reflections\n");
     std::printf("  env status                  combined performance report\n");
     std::printf("  env defaults                restore every approved timing\n");
     std::printf("  e01 | e02a | e02b <cmd>     one element: on, off, pause [n],\n");
@@ -1273,16 +1286,25 @@ bool dispatch(const Tokens& t) {
     // the owner's earlier procedure uses, so every existing E01 command still
     // works exactly as it did.
     if (iequals(c0, "env") || iequals(c0, "wheel") || iequals(c0, "e01") ||
-        iequals(c0, "e02a") || iequals(c0, "e02b")) {
+        iequals(c0, "e02a") || iequals(c0, "e02b") || iequals(c0, "e03a1") ||
+        iequals(c0, "e03a2") || iequals(c0, "e03a3") || iequals(c0, "e03b") ||
+        iequals(c0, "e03c")) {
         const bool scoped = !iequals(c0, "env");
         int argi = 1;
         fb::EnvElement el = fb::EnvElement::kE01Wheel;
         bool all = !scoped;
+        fb::EnvGroup group = fb::EnvGroup::kAll;
+        bool grouped = false;
 
         if (scoped) {
-            el = iequals(c0, "e02a") ? fb::EnvElement::kE02Tailrace
-               : iequals(c0, "e02b") ? fb::EnvElement::kE02Wake
-                                     : fb::EnvElement::kE01Wheel;
+            el = iequals(c0, "e02a")  ? fb::EnvElement::kE02Tailrace
+               : iequals(c0, "e02b")  ? fb::EnvElement::kE02Wake
+               : iequals(c0, "e03a1") ? fb::EnvElement::kE03Approach
+               : iequals(c0, "e03a2") ? fb::EnvElement::kE03Middle
+               : iequals(c0, "e03a3") ? fb::EnvElement::kE03Outflow
+               : iequals(c0, "e03b")  ? fb::EnvElement::kE03Bridge
+               : iequals(c0, "e03c")  ? fb::EnvElement::kE03Pool
+                                      : fb::EnvElement::kE01Wheel;
         } else {
             const char* a1 = t.arg(1);
             if (a1 != nullptr) {
@@ -1292,18 +1314,45 @@ bool dispatch(const Tokens& t) {
                     el = fb::EnvElement::kE02Tailrace; all = false; argi = 2;
                 } else if (iequals(a1, "e02b") || iequals(a1, "wake")) {
                     el = fb::EnvElement::kE02Wake; all = false; argi = 2;
-                } else if (iequals(a1, "e02")) {
-                    // Both E02 elements, nothing else.
+                } else if (iequals(a1, "e03a1") || iequals(a1, "approach")) {
+                    el = fb::EnvElement::kE03Approach; all = false; argi = 2;
+                } else if (iequals(a1, "e03a2") || iequals(a1, "middle")) {
+                    el = fb::EnvElement::kE03Middle; all = false; argi = 2;
+                } else if (iequals(a1, "e03a3") || iequals(a1, "outflow")) {
+                    el = fb::EnvElement::kE03Outflow; all = false; argi = 2;
+                } else if (iequals(a1, "e03b") || iequals(a1, "bridge")) {
+                    el = fb::EnvElement::kE03Bridge; all = false; argi = 2;
+                } else if (iequals(a1, "e03c") || iequals(a1, "pool")) {
+                    el = fb::EnvElement::kE03Pool; all = false; argi = 2;
+                } else if (iequals(a1, "e02") || iequals(a1, "e03")) {
+                    group = iequals(a1, "e02") ? fb::EnvGroup::kE02
+                                               : fb::EnvGroup::kE03;
+                    grouped = true; all = false; argi = 2;
+                } else if (iequals(a1, "currents") || iequals(a1, "timing")) {
+                    // The 200 ms / 280 ms directional-current experiment.
                     const char* a2 = t.arg(2);
-                    const bool on = (a2 == nullptr) || iequals(a2, "on");
-                    if (on) {
-                        fb::env_enable(fb::EnvElement::kE02Tailrace);
-                        fb::env_enable(fb::EnvElement::kE02Wake);
-                    } else {
-                        fb::env_disable(fb::EnvElement::kE02Tailrace);
-                        fb::env_disable(fb::EnvElement::kE02Wake);
+                    if (a2 == nullptr) {
+                        std::printf("env currents is %s; combined pattern %lums\n",
+                                    fb::env_current_timing_name(fb::env_current_timing()),
+                                    static_cast<unsigned long>(fb::env_combined_period_ms()));
+                        return true;
                     }
-                    std::printf("env e02 %s tailrace + wake\n", on ? "ON" : "OFF");
+                    if (iequals(a2, "200") || iequals(a2, "default") ||
+                        iequals(a2, "approved")) {
+                        fb::env_set_current_timing(fb::CurrentTiming::kApproved200);
+                    } else if (iequals(a2, "280") || iequals(a2, "slow") ||
+                               iequals(a2, "experiment")) {
+                        fb::env_set_current_timing(fb::CurrentTiming::kExperimental280);
+                    } else {
+                        std::printf("env currents ERROR expected 200 or 280\n");
+                        return true;
+                    }
+                    std::printf("env currents %s; combined pattern %lums%s\n",
+                                fb::env_current_timing_name(fb::env_current_timing()),
+                                static_cast<unsigned long>(fb::env_combined_period_ms()),
+                                fb::env_current_timing() == fb::CurrentTiming::kApproved200
+                                    ? " (approved default)"
+                                    : " (EXPERIMENT, not an approved replacement)");
                     return true;
                 }
             }
@@ -1333,9 +1382,14 @@ bool dispatch(const Tokens& t) {
                     return true;
                 }
             }
+            if (grouped) {
+                fb::env_group_enable(group);
+                std::printf("env %s ON\n", fb::env_group_name(group));
+                return true;
+            }
             if (all) {
                 fb::env_enable_all();
-                std::printf("env ON all three elements\n");
+                std::printf("env ON all %d elements\n", fb::kEnvElementCount);
             } else {
                 fb::env_enable(el);
                 std::printf("%s ON %s\n", fb::env_element_id(el),
@@ -1346,6 +1400,12 @@ bool dispatch(const Tokens& t) {
         if (iequals(cmd, "off") || iequals(cmd, "stop")) {
             // Restores the approved background over each rectangle, so the
             // panel shows the still scene rather than a frozen phase.
+            if (grouped) {
+                fb::env_group_disable(group);
+                std::printf("env %s OFF; background restored over its rects\n",
+                            fb::env_group_name(group));
+                return true;
+            }
             if (all) {
                 fb::env_disable_all();
                 std::printf("env OFF all elements; original candidate B "

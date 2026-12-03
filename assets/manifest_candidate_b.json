@@ -61,6 +61,96 @@
       "permitted_change_mask": "e02_water/e02_wake_mask.png",
       "background": "m1a_review/assets/candidate_b/background.png",
       "logical_scale": 1
+    },
+    {
+      "name": "e03_a_approach",
+      "kind": "animation_overlay",
+      "file": "e03_water/e03_a_approach.png",
+      "frame_width": 41,
+      "frame_height": 28,
+      "frames": 8,
+      "origin": [
+        45,
+        302
+      ],
+      "opaque": true,
+      "format": "rgb565",
+      "period_ms": 200,
+      "permitted_change_mask": "e03_water/e03_a_approach_mask.png",
+      "background": "m1a_review/assets/candidate_b/background.png",
+      "logical_scale": 1
+    },
+    {
+      "name": "e03_a_middle",
+      "kind": "animation_overlay",
+      "file": "e03_water/e03_a_middle.png",
+      "frame_width": 114,
+      "frame_height": 28,
+      "frames": 8,
+      "origin": [
+        64,
+        338
+      ],
+      "opaque": true,
+      "format": "rgb565",
+      "period_ms": 200,
+      "permitted_change_mask": "e03_water/e03_a_middle_mask.png",
+      "background": "m1a_review/assets/candidate_b/background.png",
+      "logical_scale": 1
+    },
+    {
+      "name": "e03_a_outflow",
+      "kind": "animation_overlay",
+      "file": "e03_water/e03_a_outflow.png",
+      "frame_width": 131,
+      "frame_height": 42,
+      "frames": 8,
+      "origin": [
+        348,
+        437
+      ],
+      "opaque": true,
+      "format": "rgb565",
+      "period_ms": 200,
+      "permitted_change_mask": "e03_water/e03_a_outflow_mask.png",
+      "background": "m1a_review/assets/candidate_b/background.png",
+      "logical_scale": 1
+    },
+    {
+      "name": "e03_b_bridge",
+      "kind": "animation_overlay",
+      "file": "e03_water/e03_b_bridge.png",
+      "frame_width": 100,
+      "frame_height": 55,
+      "frames": 8,
+      "origin": [
+        291,
+        380
+      ],
+      "opaque": true,
+      "format": "rgb565",
+      "period_ms": 300,
+      "permitted_change_mask": "e03_water/e03_b_bridge_mask.png",
+      "background": "m1a_review/assets/candidate_b/background.png",
+      "logical_scale": 1
+    },
+    {
+      "name": "e03_c_pool",
+      "kind": "animation_overlay",
+      "file": "e03_water/e03_c_pool.png",
+      "frame_width": 88,
+      "frame_height": 22,
+      "frames": 8,
+      "origin": [
+        83,
+        368
+      ],
+      "opaque": true,
+      "format": "rgb565",
+      "period_ms": 600,
+      "permitted_change_mask": "e03_water/e03_c_pool_mask.png",
+      "background": "m1a_review/assets/candidate_b/background.png",
+      "logical_scale": 1
     }
   ],
   "regions": {
@@ -90,6 +180,51 @@
           320,
           85,
           16
+        ]
+      },
+      {
+        "name": "e03_a_approach",
+        "rect": [
+          45,
+          302,
+          41,
+          28
+        ]
+      },
+      {
+        "name": "e03_a_middle",
+        "rect": [
+          64,
+          338,
+          114,
+          28
+        ]
+      },
+      {
+        "name": "e03_a_outflow",
+        "rect": [
+          348,
+          437,
+          131,
+          42
+        ]
+      },
+      {
+        "name": "e03_b_bridge",
+        "rect": [
+          291,
+          380,
+          100,
+          55
+        ]
+      },
+      {
+        "name": "e03_c_pool",
+        "rect": [
+          83,
+          368,
+          88,
+          22
         ]
       }
     ]
