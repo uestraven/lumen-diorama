@@ -18,6 +18,14 @@
 !/dist/RELEASE_NOTES_*.md
 !/dist/TAG_MESSAGE_*.txt
 
+# --- Archived accepted releases ------------------------------------------
+# releases/<tag>/ holds the EXACT artifact an owner physically accepted,
+# committed on purpose. dist/ is build output and is wiped by
+# scripts/package_release.sh; an accepted binary must outlive that, and must be
+# recoverable without trusting that a future rebuild reproduces it.
+!/releases/
+!/releases/**
+
 # --- Toolchain ----------------------------------------------------------
 # Installed by scripts/setup_toolchain.sh outside the repository by default; the
 # entries below catch the case where someone points LUMEN_TOOLCHAIN_DIR here.
@@ -78,3 +86,11 @@ venv/
 # committed wholesale. Remove this rule if evidence should live in-repo.
 /docs/milestones/evidence/*
 !/docs/milestones/evidence/.gitkeep
+
+# --- Archived releases win over the blanket binary patterns above --------
+# The `*.uf2` / `*.elf` / `*.bin` rules further up are about build output.
+# An archived accepted artifact is not build output - it is evidence - so the
+# negation is restated here, after them, where it takes effect.
+!/releases/**/*.uf2
+!/releases/**/*.bin
+!/releases/**/*.elf

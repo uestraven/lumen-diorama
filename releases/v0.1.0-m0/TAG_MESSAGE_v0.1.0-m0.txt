@@ -1,0 +1,101 @@
+M0 complete: hardware validation and repository initialization
+
+M0 IS CLOSED. GATE B IS PASSED. Authorized by the owner on 2026-12-03.
+
+This is the firmware the owner physically accepted as v0.0.5-m0-rc1, re-released
+under its milestone version. THE BINARY WAS NOT REBUILT.
+
+THE RESULT
+
+The board drives a 4-inch 480x480 parallel-RGB panel at 57.726 Hz from a single
+native RGB565 framebuffer resident in SRAM, with 30 application updates per
+second, zero DMA errors, zero scanout stall recoveries, zero heap use after
+start-up, and 19,972 bytes of SRAM uncommitted above the 16 KiB safety reserve.
+
+Acceptance: 16 of the 18 original physical tests passed, 2 deferred, none failed
+and open, plus all twelve owner final-acceptance items. The reconciled matrix
+names the evidence kind for every row - measured, owner-reported, automated,
+inferred, deferred or unverified.
+
+ARTIFACT - UNCHANGED
+
+  lumen-m0.uf2  243,712 bytes
+  sha256        605913cb5873e3ddd201fcf446dc83e6c6ba3f00b69828a65e42911cd4299fca
+  built from    6ecf1b388cb8f889627be673a0eabac92158e5bb
+
+BUILD COMMIT VERSUS CLOSURE COMMIT
+
+This tag points at the documentation closure commit. The binary was built from
+6ecf1b388cb8, several commits earlier, and was deliberately not rebuilt:
+rebuilding would embed a different commit string and produce a different,
+equally valid, but UNACCEPTED binary. The firmware reports 6ecf1b388cb8 over
+serial, and that is the only commit an owner's log can be traced to.
+BUILD_METADATA.txt records it in place.
+
+Reproducible: byte-identical across two independent clean builds. Build clean -
+an incremental build may not reproduce this checksum (R22).
+
+TWO DEFECTS, FOUND ONLY ON GLASS
+
+Character blinking in the multi-object scene. A localized update restored the
+background under each character and redrew the characters in a later pass, so the
+framebuffer held a frame with characters missing while the scanout was reading
+it. Corrected by composing each dirty region COMPLETE into an 11,520-byte
+staging band and copying the finished band in. Owner: "worked flawlessly" at
+30 FPS.
+
+Fine shimmering on detailed imagery. Present on a static framebuffer, unaffected
+by backlight, absent on flat colour. The pattern sweep refuted panel inversion
+on mid-tones and weakened the undriven-input hypothesis, leaving the fractional
+clock divider: 4.6875 is exactly representable but not an integer, so the window
+the panel's data had to settle in alternated between 4 and 5 system cycles.
+Divider 5 - 15 MHz, 57.726 Hz - made it constant. Owner: eliminated the visible
+shimmering.
+
+NOT CLAIMED
+
+The 30 FPS figure is the DIAGNOSTIC workload, not the future ten-villager
+simulation, whose performance remains unverified. The shimmer's electrical cause
+was never instrumentally established - no oscilloscope, no logic analyser - so
+the fix is practical and its mechanism rests on arithmetic that matched the
+outcome. No formal panel timing compliance was demonstrated; the ST7701S data
+sheet is not available to this project. RTC retention failed and is DEFERRED,
+not passed. The thirty-minute soak is the owner's observation and the serial
+excerpt covers only part of the window. The current artwork is diagnostic, not
+production artwork.
+
+LOCKED BASELINE
+
+  150 MHz rated, no overclocking      15 MHz pixel clock, divider 5, integer
+  ~57.726 Hz refresh                  native 480x480 RGB565
+  one 460,800-byte framebuffer        complete-region staged rendering
+  11,520-byte staging buffer          beam-aware commits
+  30 FPS provisional target           >=10 FPS required, >=20 FPS desired
+  16 KiB SRAM reserve minimum         flash-resident assets
+  no external PSRAM                   continuous USB-C power
+
+Selected automatically at boot. Superseded configurations are retained as
+diagnostics only.
+
+LIMITATIONS CARRIED FORWARD
+
+Ten items, none silently dropped, in docs/RISKS.md - now 24 risks. Thin
+production memory headroom, unverified ten-character performance, the
+uninstrumented shimmer mechanism, no panel timing compliance, deferred RTC
+retention, the unresolved battery ADC discrepancy D4, battery integration
+pending specification verification and a constraint-6 decision, the
+incremental-versus-clean build discrepancy, the heartbeat log reporting the
+diagnostic test name rather than the active visual mode (R24, new), and the
+diagnostic artwork not being production artwork.
+
+R24 was found during closure and is deliberately NOT fixed in this binary: the
+accepted artifact is preserved byte-for-byte.
+
+M1
+
+Ready to begin, not started. Phases M1-A artistic resolution and composition
+study, M1-B production asset architecture, M1-C production rendering engine,
+M1-D artistic proof of concept and physical validation. Art and engineering are
+separate responsibilities, and all production art requires the owner's approval.
+
+Target hardware: Waveshare RP2350-LCD-4, non-touch variant.
