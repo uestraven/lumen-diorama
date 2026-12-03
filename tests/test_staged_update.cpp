@@ -953,6 +953,158 @@ LUMEN_TEST(atomicity, the_legacy_path_violates_it_which_is_the_defect) {
     CHECK_EQ(count_differences(staged, reference), 0);
 }
 
+// --- The M1-A ten-character benchmark workload --------------------------
+//
+// The benchmark exists to measure, but it has to be CORRECT to be worth
+// measuring: if ten characters left residue or exposed intermediate states, the
+// numbers would describe a renderer nobody would ship. These are the same two
+// properties the three-character workload is held to, at the workload M1-C will
+// actually be judged against.
+
+namespace {
+
+StillSceneState bench10(std::uint32_t ticks) {
+    return state(ticks, kStillMoverCount, false, true, true);
+}
+
+}  // namespace
+
+LUMEN_TEST(bench10, the_workload_really_has_ten_characters_and_they_overlap) {
+    // Guards the table itself. If someone trims it back to three, the benchmark
+    // silently stops being a ten-character benchmark.
+    CHECK_EQ(kStillMoverCount, 10);
+
+    // Two pairs are meant to share a row so sprites genuinely overlap. Assert
+    // that the table still provides at least one such pair, and that the
+    // characters really do overlap at some point on their shared row.
+    int shared_rows = 0;
+    for (int i = 0; i < kStillMoverCount; ++i) {
+        for (int j = i + 1; j < kStillMoverCount; ++j) {
+            if (kStillMovers[i].logical_y == kStillMovers[j].logical_y) {
+                ++shared_rows;
+            }
+        }
+    }
+    CHECK(shared_rows >= 2);
+
+    bool observed_overlap = false;
+    for (std::uint32_t t = 0; t < 60000 && !observed_overlap; t += 100) {
+        const StillSceneState st = bench10(t);
+        for (int i = 0; i < kStillMoverCount && !observed_overlap; ++i) {
+            for (int j = i + 1; j < kStillMoverCount; ++j) {
+                if (intersects(mover_rect_in(st, i), mover_rect_in(st, j))) {
+                    observed_overlap = true;
+                    break;
+                }
+            }
+        }
+    }
+    CHECK(observed_overlap);
+}
+
+LUMEN_TEST(bench10, speeds_vary_so_dirty_region_sizes_vary) {
+    // A benchmark in which every character moves at the same speed produces
+    // identically sized dirty rectangles every frame, which is not what the
+    // production scene will do.
+    int slowest = kStillMovers[0].speed_8_8;
+    int fastest = slowest;
+    for (int i = 1; i < kStillMoverCount; ++i) {
+        const int sp = kStillMovers[i].speed_8_8;
+        if (sp < slowest) {
+            slowest = sp;
+        }
+        if (sp > fastest) {
+            fastest = sp;
+        }
+    }
+    CHECK(fastest >= slowest * 4);
+
+    // And the merged dirty area actually differs across frames.
+    int distinct_areas = 0;
+    int last_area = -1;
+    for (std::uint32_t t = 0; t < 4000; t += 211) {
+        DirtyList d;
+        collect_dirty(bench10(t), bench10(t + 211), d);
+        if (d.total_area() != last_area) {
+            ++distinct_areas;
+            last_area = d.total_area();
+        }
+    }
+    CHECK(distinct_areas > 4);
+}
+
+LUMEN_TEST(bench10, ten_characters_never_overflow_the_dirty_list) {
+    // Twenty-two rectangles before merging against a capacity of 24. Overflow
+    // is handled by widening a region, which is correct but does more work -
+    // and a benchmark that silently did more work than a well-sized list would
+    // is measuring the wrong thing.
+    for (std::uint32_t t = 0; t < 30000; t += 97) {
+        DirtyList d;
+        collect_dirty(bench10(t), bench10(t + 97), d);
+        CHECK(!d.overflowed());
+        CHECK(d.disjoint());
+    }
+}
+
+LUMEN_TEST(bench10, a_long_run_leaves_no_residue) {
+    Fb fb;
+    Stage stage(240);
+    StillSceneState st = bench10(0);
+    compose_scene(fb.s, st);
+
+    for (int step = 1; step <= 300; ++step) {
+        const StillSceneState next = bench10(static_cast<std::uint32_t>(step) * 211u);
+        staged_update(fb, stage, st, next, 6);
+        st = next;
+        if ((step % 60) == 0) {
+            Fb reference;
+            compose_scene(reference.s, st);
+            CHECK_EQ(count_differences(fb, reference), 0);
+        }
+    }
+    Fb reference;
+    compose_scene(reference.s, st);
+    CHECK_EQ(count_differences(fb, reference), 0);
+}
+
+LUMEN_TEST(atomicity, ten_characters_stay_atomic) {
+    Stage stage(240);
+    StillSceneState st = bench10(0);
+    Fb fb;
+    compose_scene(fb.s, st);
+
+    for (std::uint32_t t = 320; t <= 4000; t += 320) {
+        const StillSceneState next = bench10(t);
+        Fb before;
+        for (std::size_t i = 0; i < fb.storage.size(); ++i) {
+            before.storage[i] = fb.storage[i];
+        }
+        Fb after;
+        compose_scene(after.s, next);
+        int violations = 0;
+        staged_update(fb, stage, st, next, 6, [&] {
+            violations += count_pixels_in_neither(fb, before, after);
+        });
+        CHECK_EQ(violations, 0);
+        st = next;
+    }
+}
+
+LUMEN_TEST(bench10, the_diagnostic_three_are_unchanged_by_the_benchmark_table) {
+    // The M0 diagnostic scene and V07 use the first three entries. Extending
+    // the table for the benchmark must not have moved them, or every M0 visual
+    // result would refer to a scene that no longer exists.
+    CHECK_EQ(kDiagnosticMoverCount, 3);
+    CHECK_EQ(kStillMovers[0].logical_y, 112);
+    CHECK_EQ(kStillMovers[0].min_x, 16);
+    CHECK_EQ(kStillMovers[0].max_x, 200);
+    CHECK_EQ(kStillMovers[0].speed_8_8, 96);
+    CHECK_EQ(kStillMovers[1].logical_y, 136);
+    CHECK_EQ(kStillMovers[1].speed_8_8, 64);
+    CHECK_EQ(kStillMovers[2].logical_y, 160);
+    CHECK_EQ(kStillMovers[2].speed_8_8, 128);
+}
+
 // --- Work done ----------------------------------------------------------
 
 LUMEN_TEST(staged, an_update_writes_far_less_than_a_whole_frame) {

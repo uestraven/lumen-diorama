@@ -54,6 +54,14 @@ constexpr Workload kIso[kIsoCount] = {
 
 constexpr Workload kWorkloadV05{"V05/V06", "1 character, localized.", 1, false, false, false};
 
+// M1-A performance baseline. Ten characters - two pairs of which share a row
+// and therefore cross - plus the animated pond and the chimney smoke.
+constexpr Workload kWorkloadBench10{
+    "M1-A ten-character benchmark",
+    "10 characters with crossing paths, animated pond and smoke. Engineering "
+    "test data, NOT the production simulation.",
+    kStillMoverCount, false, true, true};
+
 VisualMode g_mode = VisualMode::kOff;
 VisualPath g_path = VisualPath::kStaged;
 int g_iso = kIsoCount;  // iso8 by default: the configuration that failed
@@ -115,6 +123,9 @@ const Workload& active_workload() {
     }
     if (g_mode == VisualMode::kV07Environment) {
         return kIso[kIsoCount - 1];
+    }
+    if (g_mode == VisualMode::kBench10) {
+        return kWorkloadBench10;
     }
     return kWorkloadV05;
 }
@@ -300,6 +311,7 @@ const char* visual_mode_name(VisualMode m) {
         case VisualMode::kV07Environment: return "V07 environmental animation";
         case VisualMode::kIsolation: return "isolation workload";
         case VisualMode::kPattern: return "static pattern, composed once";
+        case VisualMode::kBench10: return "M1-A ten-character benchmark";
     }
     return "unknown";
 }
@@ -376,8 +388,18 @@ bool visual_select(int id) {
         case VisualMode::kOff:
         case VisualMode::kIsolation:
         case VisualMode::kPattern:
+        case VisualMode::kBench10:
             break;
     }
+    return true;
+}
+
+bool visual_select_bench10() {
+    g_mode = VisualMode::kBench10;
+    g_path = VisualPath::kStaged;
+    reset_counters(time_us_64());
+    hal::backlight_set(g_brightness);
+    compose_and_seed(kWorkloadBench10);
     return true;
 }
 
@@ -514,7 +536,8 @@ void visual_tick(std::uint64_t now_us) {
         case VisualMode::kV05Localized:
         case VisualMode::kV06Paced:
         case VisualMode::kV07Environment:
-        case VisualMode::kIsolation: {
+        case VisualMode::kIsolation:
+        case VisualMode::kBench10: {
             const Workload& w = active_workload();
             g_prev = g_now;
             g_now = state_for(w, g_anim_ms);

@@ -71,7 +71,17 @@ constexpr int kCottageCount = 3;
 constexpr int kSmokingCottage = 0;
 
 // Characters. Deterministic paths: each walks a horizontal line, bouncing.
-constexpr int kStillMoverCount = 3;
+//
+// Three are used by the M0 diagnostic scene and by V07. The table holds ten,
+// because M1-A needs a ten-character benchmark and the entities have to come
+// from somewhere - the first three entries are byte-identical to what M0
+// shipped, so every M0 behaviour and every existing test is unchanged.
+//
+// Entries 3..9 exist ONLY for the benchmark. They are engineering test data,
+// not artwork: deliberately crude, reusing the four diagnostic tunic colours,
+// and chosen to stress the renderer rather than to look like anything.
+constexpr int kStillMoverCount = 10;
+constexpr int kDiagnosticMoverCount = 3;
 
 struct StillMover {
     int logical_y;   // top of the sprite
@@ -81,14 +91,54 @@ struct StillMover {
     int variant;     // sprite tunic colour
 };
 constexpr StillMover kStillMovers[kStillMoverCount] = {
+    // --- The M0 diagnostic three, unchanged ---------------------------
     {112, 16, 200, 96, 0},
     {136, 32, 184, 64, 1},
     {160, 8, 208, 128, 2},
+
+    // --- Benchmark-only, M1-A ----------------------------------------
+    // Chosen to stress what the renderer finds expensive:
+    //   * two pairs SHARE a row, so sprites genuinely overlap and the depth
+    //     sort and sprite-over-sprite composition are exercised;
+    //   * speeds vary by 6x, so dirty rectangles vary in size from frame to
+    //     frame instead of all being the same;
+    //   * two walk through the pond rows, so characters and animated
+    //     environment overlap;
+    //   * rows are spread so some merge into one region and some stay apart.
+    {112, 100, 224, 192, 3},  // shares row 112 with mover 0 - they cross
+    {160, 24, 160, 48, 0},    // shares row 160 with mover 2, much slower
+    {64, 16, 208, 288, 1},    // fast, high up, large dirty rects
+    {88, 40, 192, 160, 2},
+    {184, 8, 216, 112, 3},    // in the pond rows
+    {208, 32, 200, 224, 0},   // lowest row the sprite fits on (208 + 24 = 232)
+    {40, 64, 176, 80, 2},     // above the fence, slow
 };
+
 
 // Sprite footprint, from the shared assets.
 constexpr int kStillSpriteW = assets::kSpriteWidth;
 constexpr int kStillSpriteH = assets::kSpriteHeight;
+
+// Every character, including the benchmark-only ones, must fit inside the
+// logical viewport in both axes. A sprite half off the bottom would still
+// render - the primitives clip - but the dirty rectangle would be clipped too,
+// which would quietly make the benchmark measure less work than it claims to.
+constexpr bool all_movers_fit() {
+    for (int i = 0; i < kStillMoverCount; ++i) {
+        const StillMover& m = kStillMovers[i];
+        if (m.logical_y < 0 || m.logical_y + kStillSpriteH > kLogicalHeight) {
+            return false;
+        }
+        if (m.min_x < 0 || m.max_x + kStillSpriteW > kLogicalWidth) {
+            return false;
+        }
+        if (m.max_x < m.min_x || m.speed_8_8 <= 0) {
+            return false;
+        }
+    }
+    return true;
+}
+static_assert(all_movers_fit(), "a character does not fit inside the logical viewport");
 
 // Smoke: a short column of puffs above the smoking chimney.
 constexpr int kSmokePuffs = 4;

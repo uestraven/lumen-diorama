@@ -30,11 +30,15 @@
 
 namespace lumen {
 
-// Maximum regions tracked in one update. Sized for the diagnostic scene: three
-// sprite previous positions, three current, the pond and the smoke column, with
-// headroom. Fixed at compile time - there is no allocation anywhere in the
-// render path.
-constexpr int kMaxDirtyRegions = 12;
+// Maximum regions tracked in one update. Fixed at compile time - there is no
+// allocation anywhere in the render path.
+//
+// Ten characters contribute a previous and a current rectangle each, plus the
+// pond and the smoke column: 22 before merging. Sized for that, because
+// overflow is handled by WIDENING a region - which is correct but does more
+// work, and a benchmark that silently did more work than a well-sized list
+// would is a benchmark that measures the wrong thing.
+constexpr int kMaxDirtyRegions = 24;
 
 // An accumulate-and-merge list of rectangles.
 //

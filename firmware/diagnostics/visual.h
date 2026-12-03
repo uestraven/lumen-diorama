@@ -44,6 +44,7 @@ enum class VisualMode : int {
     kV07Environment, // 3 characters + animated water + chimney smoke, localized
     kIsolation,      // one of the eight isolation workloads
     kPattern,        // a single static pattern, composed once and held
+    kBench10,        // M1-A: ten characters, for the performance baseline
 };
 
 const char* visual_mode_name(VisualMode m);
@@ -93,6 +94,19 @@ bool visual_select(int id);
 // Select isolation workload `n` (1..kIsoCount), using the current path.
 bool visual_select_iso(int n);
 int visual_current_iso();
+
+// Select the M1-A ten-character benchmark.
+//
+// This is the representative workload the brief requires BEFORE M1-C commits to
+// a production renderer: ten characters with overlapping paths, animated water
+// and smoke, and dirty-region sizes that vary from frame to frame because the
+// characters move at different speeds.
+//
+// It uses the M0 diagnostic sprites deliberately. They are engineering test
+// data, retained for exactly this purpose, and **this benchmark is not a
+// measurement of the future ten-villager simulation** - that will have real
+// artwork, a simulation step, weather and lighting on top of this.
+bool visual_select_bench10();
 
 // Select static pattern `index` (0..static_pattern_count()-1). Renders it once
 // and then never writes to the framebuffer again.
