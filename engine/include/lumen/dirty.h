@@ -51,7 +51,36 @@ namespace lumen {
 // high-water was 1,776 bytes of 8,192, so +256 takes it to roughly 2,032.
 // Static SRAM and the 16 KiB reserve are untouched.
 // Approved by the owner, 2026-12-03. docs/art/M1A_ENVIRONMENT_CONTRACT.md §4d.
-constexpr int kMaxDirtyRegions = 40;
+//
+// 40 -> 64, E06-B.1 §7, risk R38. WHY 64 AND NOT MORE
+//
+// Once moving objects share this list the arithmetic is no longer about
+// characters alone. Each moving object contributes TWO rectangles - where it
+// was and where it is - and a despawn contributes a third. With fourteen
+// environmental elements and the pool bounded at kMaxMovingObjects = 16:
+//
+//     14 elements + 16 x 2 object rectangles              = 46
+//     worst case, every object despawning in one update   = 14 + 16 = 30
+//     the two cannot coincide: a despawned object has no current position
+//
+// So 46 is the ceiling the pool can actually produce, and 40 is below it. 64
+// clears it with headroom for the element count to grow without this constant
+// being revisited, which is the mistake made twice already (12 -> 24 -> 40).
+//
+// Cost: 16 bytes per entry, so DirtyList grows from 648 to 1,032 bytes -
+// +384 bytes, again on the STACK, because every instance in the firmware is a
+// local (one in visual_tick(), one in env_tick(), and they are not live at the
+// same time). Measured core-0 high-water with fourteen elements was 2,240 B of
+// 8,192; this projects 2,624 B, 32.0%. Static SRAM and the 16 KiB reserve are
+// untouched. THE PROJECTION IS ARITHMETIC - the figure must be re-measured on
+// hardware with `memory`.
+//
+// Overflow remains non-corrupting: add() widens an existing region rather than
+// dropping one, so an over-full update is LARGER, never wrong. It is also
+// detectable - overflowed() is reported through EnvStats::dirty_overflows -
+// because an update that silently did more work than a well-sized list would
+// is an update that invalidates every measurement taken from it.
+constexpr int kMaxDirtyRegions = 64;
 
 // An accumulate-and-merge list of rectangles.
 //

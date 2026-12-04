@@ -14,6 +14,8 @@ add_library(lumen_engine STATIC
     src/command.cpp
     src/diag_sequence.cpp
     src/dirty.cpp
+    src/moving_object.cpp
+    src/scene_compositor.cpp
     src/font.cpp
     src/geometry.cpp
     src/patterns.cpp

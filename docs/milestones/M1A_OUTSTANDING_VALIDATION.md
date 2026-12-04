@@ -9,6 +9,27 @@ change, or simply never performed. Those three are different and must not blur.
 **Rule: evidence supplied, or not supplied. Nothing is marked passed because a
 later review went well.**
 
+> **Added 2026-12-04, after E06-B.1 implementation.** The fourteen-element
+> `env brief` / `env status` / `memory` capture requested at E06-A acceptance
+> **WAS NOT SUPPLIED**. It is now the highest-value item in the E06-B.1 handoff
+> (`M1A_E06B1_PHYSICAL_VALIDATION.md` §4.2). Until it exists, the only
+> quantitative record in this project is the **twelve**-element E05 session, and
+> every performance statement about the current fourteen-element scene is an
+> extrapolation.
+>
+> Three further items enter the register with E06-B.1, all **NOT SUPPLIED**:
+>
+> | | |
+> |---|---|
+> | **The first genuine application frame rate** | `VisualMode::kMovingObjects` paces itself and prints requested / achieved / drawn rates, missed deadlines and the worst update against the 33,333 us budget. **R25 is addressed in code and closable by one `scene report`.** No capture exists |
+> | **The raised dirty-list capacity on hardware** | `kMaxDirtyRegions` 64 is proven on the host, including under deliberate overflow. **Unexercised on the board** |
+> | **The stack high-water after the raise** | **2,624 B of 8,192 is ARITHMETIC** - 2,240 B measured plus 384 B. One `memory` replaces it with a measurement |
+>
+> Nothing about the moving-object path has run on hardware. Its pixel
+> correctness is established by host comparison against a complete reference
+> render, which says nothing about this panel, this timing or the
+> beam-synchronised commit.
+
 Last updated **2026-12-04**, after **E06-A physical acceptance**. Sixteen checks
 passed, the canopy perceptibility concern is **closed**, and **R43 and R47 close
 with it** — but **no quantitative figure was supplied**, so §2 is unchanged

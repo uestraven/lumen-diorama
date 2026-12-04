@@ -698,7 +698,25 @@ modified.
 | | |
 |---|---|
 | **Severity** | Medium — it is the figure that would settle whether the 30 FPS target survives ten characters |
-| **Status** | Open. Recoverable in one command on the next physical session |
+| **Status** | **ADDRESSED IN CODE, NOT CLOSED**, 2026-12-04. A genuinely paced mode now measures and prints an application frame rate against a requested one; **no capture has been supplied** |
+
+### Why it could not be measured before, and what changed
+
+The environment mode is **not frame-paced**: `visual_tick()`'s `kEnvironment`
+branch returns before the deadline check, so the loop runs free and the only
+rate worth quoting from it is `drawn / elapsed`. There was no mode in which a
+requested rate was a limit the firmware enforced.
+
+`VisualMode::kMovingObjects` enforces its deadline. `obj_step()` returns -1 when
+a step is not due; a step that became due while the previous one was still
+running is counted as a **missed deadline** with its overrun recorded. `scene
+report` prints requested FPS, achieved rate (`steps / elapsed`), drawn rate
+(`steps that wrote / elapsed`), missed deadlines, worst overrun and the worst
+update beside the 33,333 us budget.
+
+**Closable by one `scene report` from the board.** Until then the figure exists
+and has never been read.
+
 
 The owner's M1-A benchmark log was **truncated before the achieved application
 rate**. Everything either side of it survived: mean update 21,389 µs, worst
@@ -1197,7 +1215,26 @@ every time and **a character walking diagonally away would face sideways.**
 | | |
 |---|---|
 | **Severity** | Low — found by arithmetic before any artwork exists, and the fix is one constant |
-| **Status** | **REOPENED 2026-12-04.** Closed for the twelve-element environment; **the planned E06 workload needs 58 rectangles against a limit of 40** |
+| **Status** | **FIXED IN CODE 2026-12-04** in `v0.2.7-m1a-e06b1`. `kMaxDirtyRegions` is **64**, the bound is **asserted** rather than written down, and overflow is now **detectable**. **The capacity remains unexercised on hardware**, and the +384 B stack cost is still a projection |
+
+### Closed in code, E06-B.1
+
+| | |
+|---|---|
+| `kMaxDirtyRegions` | **40 -> 64** |
+| The bound, asserted at compile time | `2 * kMaxMovingObjects <= kMaxDirtyRegions` in `moving_object.h`; `kEnvElementCount + 2 * kMaxMovingObjects <= kMaxDirtyRegions` in `environment.cpp` |
+| Object pool bounded | `kMaxMovingObjects = 16`, fixed at compile time, no allocation. A full pool **refuses** a spawn and returns -1 |
+| Worst case the pool can produce | 14 elements + 16 x 2 = **46**, which 40 did not fit |
+| The despawn case | cannot coincide with the moved case - a despawned object has no current position - so 46 is the real ceiling, not 14 + 32 + 16 |
+| **Overflow is now detectable** | `EnvStats::dirty_overflows` counts widened updates; `dirty_not_disjoint` checks the invariant `add()` maintains. Both are printed by `env brief` and `scene report`, and both must be zero |
+| **Overflow is still non-corrupting** | Proven on the host: 144 rectangles into a 64-slot list, `overflowed()` true, every contributed rectangle still **covered** by a widened region, and the composed result still equals a full reference render |
+| Stack | 648 -> **1,032 B**, +384 B, on the stack. Projects **2,624 B of 8,192 - 32.0%** from the measured 2,240 B. **ARITHMETIC, not a measurement** |
+
+Why 64 and not 48: the constant has already been raised twice (12 -> 24 -> 40)
+and each raise was prompted by a workload the previous number did not anticipate.
+64 clears the real ceiling of 46 with room for the element count to grow without
+revisiting it a fourth time.
+
 
 ### Reopened by the E06 assessment
 
@@ -1679,7 +1716,28 @@ gate would have read.
 | | |
 |---|---|
 | **Severity** | **High for correctness, and it reintroduces a defect this project already fixed once** |
-| **Status** | **Identified before any moving object exists**, 2026-12-04. Fix specified, not implemented |
+| **Status** | **IMPLEMENTED 2026-12-04** in `v0.2.7-m1a-e06b1`, and **pixel-exact on the host**. Not validated on hardware |
+
+### Fixed, and the second defect fixed with it
+
+`env_tick()` is now two phases: every element advances from the clock and
+contributes its rectangle to **one** `DirtyList`; then each **merged** region is
+composed complete through `compose_region()` and written **once**. Moving
+objects contribute their previous and current bounds to the same list.
+
+**A second, separate defect was fixed in the same place** - the one that a
+single correctly-ordered committer would not have fixed. The old
+`compose_band()` took one atlas and one frame index, so asked to recompose an
+arbitrary region it drew **the static background only**: a sprite leaving a
+position over the animated flowers would have left a rectangle of frozen,
+out-of-phase artwork behind it for up to one full cycle. `MOVING_OBJECTS.md`
+S1a.
+
+Proven on the host by comparing the incremental renderer against a complete
+reference render of the same logical state, pixel for pixel, after every step -
+including a deliberate reproduction of the old behaviour which the comparison
+correctly fails. `docs/milestones/M1A_E06B1_INTEGRATION.md` S5.
+
 
 Every environmental element from E01 to E05 commits its own rectangle
 independently: `env_tick()` composes *background + that element's current frame*

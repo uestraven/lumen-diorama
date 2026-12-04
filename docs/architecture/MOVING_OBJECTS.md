@@ -1,7 +1,27 @@
 # Moving Objects — Shared Architecture Assessment
 
-**Prepared 2026-12-04. Assessment only: nothing here is implemented, and no
-wildlife, particle engine or character production is begun.**
+**Prepared 2026-12-04 as an assessment.**
+
+> **SUPERSEDED IN PART, 2026-12-04.** The owner authorised E06-B.1, and the
+> foundation this document proposed is now **implemented and host-validated
+> pixel-exact**: the shared composer (§1a), the shared dirty list and commit
+> loop (§1), the bounded pool (§6), the layer byte and the separated pivot /
+> depth reference (§3), and `kMaxDirtyRegions` 64 (§4). Record:
+> `docs/milestones/M1A_E06B1_INTEGRATION.md`. Handoff:
+> `docs/milestones/M1A_E06B1_PHYSICAL_VALIDATION.md`.
+>
+> **Still not implemented:** foreground occlusion (§8 of the integration
+> record — the importer carries a 1bpp mask, no renderer reads one, no candidate
+> supplies one, so **sprites render in front of all scenery**), and
+> `ObjLayer::kWaterBelow`, which needs a mask-restricted draw that does not
+> exist.
+>
+> **Still not begun:** wildlife artwork, autonomous behaviour, the particle
+> engine and character production. Nothing in the shipped build decides where a
+> creature would go.
+>
+> The analysis below is preserved as written, including figures that the
+> implementation has since replaced with measurements.
 
 > **The question:** can inhabitants, wildlife and environmental particles share
 > one moving-sprite rendering mechanism, rather than three?

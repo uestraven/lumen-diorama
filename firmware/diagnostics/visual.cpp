@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "firmware/diagnostics/visual.h"
 
+#include "firmware/diagnostics/scene_objects.h"
+
 #include "pico/time.h"
 
 #include "lumen/dirty.h"
@@ -319,6 +321,8 @@ const char* visual_mode_name(VisualMode m) {
         case VisualMode::kCandidate: return "M1-A artistic candidate, composed once";
         case VisualMode::kEnvironment:
             return "M1-A environmental animation on candidate B";
+        case VisualMode::kMovingObjects:
+            return "M1-A E06-B.1 shared moving-object rendering (PACED)";
     }
     return "unknown";
 }
@@ -398,8 +402,28 @@ bool visual_select(int id) {
         case VisualMode::kBench10:
         case VisualMode::kCandidate:
         case VisualMode::kEnvironment:
+        case VisualMode::kMovingObjects:
             break;
     }
+    return true;
+}
+
+// The moving-object mode. Lays down the same approved background the
+// environment mode does, through the same staging path, so the two are
+// comparable pixel for pixel before anything moves.
+bool visual_select_objects() {
+    if (!fb::env_available(fb::EnvElement::kE01Wheel)) {
+        return false;
+    }
+    g_mode = VisualMode::kMovingObjects;
+    reset_counters(time_us_64());
+    hal::backlight_set(g_brightness);
+    g_candidate_commit_us = fb::candidate_render(fb::Candidate::kB);
+    g_candidate = static_cast<int>(fb::Candidate::kB);
+    fb::env_reset_stats();
+    // Any objects left over from a previous selection are despawned and their
+    // rectangles restored, so entering the mode never shows a stale sprite.
+    obj_select(ObjScenario::kNone);
     return true;
 }
 
@@ -537,6 +561,43 @@ void visual_tick(std::uint64_t now_us) {
         return;
     }
 
+    // THE PACED MOVING-OBJECT MODE - E06-B.1 §13.
+    //
+    // Deliberately NOT the branch below. obj_step() enforces its own deadline
+    // and returns -1 when a step is not due, so the requested rate is a limit
+    // this mode respects rather than a target it ignores. Everything the 30 FPS
+    // requirement needs - achieved rate, drawn rate, missed deadlines, worst
+    // update - is measured there and reported by `scene report`.
+    if (g_mode == VisualMode::kMovingObjects) {
+        const int regions = obj_step(now_us);
+        if (regions < 0) {
+            return;  // not due; the pacer is doing its job
+        }
+        ++g_frames;
+        const fb::EnvStats& es = fb::env_stats();
+        g_last_compose_us = es.last_compose_us;
+        g_last_commit_us = es.last_commit_us;
+        g_regions = es.last_regions;
+        g_bands = es.last_bands;
+        g_pixels_written = es.last_merged_px;
+        g_region_overflow = es.dirty_overflows > 0;
+        if (regions > 0) {
+            g_commit_us_sum += es.last_commit_us;
+            if (es.last_commit_us > g_max_commit_us) {
+                g_max_commit_us = es.last_commit_us;
+            }
+            g_total_us_sum += es.last_total_us;
+            g_last_total_us = es.last_total_us;
+            if (es.last_total_us > g_max_total_us) {
+                g_max_total_us = es.last_total_us;
+            }
+        }
+        g_beam_waits = es.beam_waits;
+        g_beam_wait_us = es.beam_wait_us;
+        g_max_beam_wait_us = es.max_beam_wait_us;
+        return;
+    }
+
     // E01 is paced by its own phase clock, not by the frame pacer: the wheel
     // must turn at 3.125 RPM whatever rate the render loop achieves, and it
     // writes nothing at all on the updates where the frame has not changed.
@@ -653,6 +714,9 @@ void visual_tick(std::uint64_t now_us) {
         case VisualMode::kPattern:
         case VisualMode::kCandidate:
         case VisualMode::kEnvironment:
+        // kMovingObjects never reaches here: it returns from its own branch
+        // above, having already paced itself and recorded its own figures.
+        case VisualMode::kMovingObjects:
             break;
     }
 

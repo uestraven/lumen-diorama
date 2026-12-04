@@ -19,6 +19,10 @@
 
 #include "firmware/diagnostics/bench.h"
 #include "firmware/diagnostics/runner.h"
+#include "lumen/dirty.h"
+
+#include "firmware/diagnostics/diag_sprites.h"
+#include "firmware/diagnostics/scene_objects.h"
 #include "firmware/diagnostics/visual.h"
 #include "firmware/hal/signal_tuning.h"
 #include "firmware/renderer/candidates.h"
@@ -389,6 +393,20 @@ void describe_active_workload(char* out, std::size_t cap) {
                           fb::env_paused(fb::EnvElement::kE01Wheel) ? " paused" : "");
             return;
         }
+        case VisualMode::kMovingObjects: {
+            // The paced mode's one-line state: which scenario, how many objects,
+            // the requested rate and the achieved one. `scene report` has the
+            // rest. The rate here is `steps/elapsed` for a mode that genuinely
+            // paces itself, so unlike the environment line it IS an application
+            // rate (risk R25).
+            const ObjStats& os = obj_stats();
+            std::snprintf(out, cap, "mode=obj sc=%s obj=%d req=%d ach=%lu.%02lu r=%lu",
+                          obj_scenario_id(obj_current()), obj_pool().count(), obj_fps(),
+                          static_cast<unsigned long>(os.achieved_centi_fps / 100u),
+                          static_cast<unsigned long>(os.achieved_centi_fps % 100u),
+                          static_cast<unsigned long>(os.last_regions));
+            return;
+        }
         case VisualMode::kBench10:
             std::snprintf(out, cap, "mode=bench10 path=%s fps=%d",
                           visual_path() == VisualPath::kStaged ? "staged" : "legacy",
@@ -607,6 +625,212 @@ void report_env_element(fb::EnvElement e) {
 //
 // `env status` is unchanged and remains the readable report. Two audiences, two
 // formats.
+// --- The moving-object reports - E06-B.1 §14 ---------------------------
+
+void report_scene_list() {
+    std::printf("Moving-object scenarios. Each one's motion is a pure function\n");
+    std::printf("of a step counter, so a re-run is identical and a defect is\n");
+    std::printf("reproducible. Select with `scene <letter>`.\n\n");
+    for (int i = 0; i < kObjScenarioCount; ++i) {
+        const ObjScenario s =
+            static_cast<ObjScenario>(static_cast<int>(ObjScenario::kA) + i);
+        std::printf("  %s  %s\n", obj_scenario_id(s), obj_scenario_name(s));
+        std::printf("     %s\n", obj_scenario_purpose(s));
+    }
+    std::printf("\n  off  despawn everything; the environment is left untouched\n");
+    std::printf("\nThe sprites are SYNTHETIC DIAGNOSTIC PATTERNS at butterfly\n");
+    std::printf("scale (%dx%d) and inhabitant scale (%dx%d). They are not\n",
+                kDiagSmallW, kDiagSmallH, kDiagLargeW, kDiagLargeH);
+    std::printf("artwork and must not be presented as production butterflies.\n");
+    std::printf("Scenario L is an ENGINEERING STRESS TEST, not a performance claim.\n");
+}
+
+void report_object(int slot) {
+    const MovingObject& o = obj_pool().at(slot);
+    const char* layer = "?";
+    switch (o.layer) {
+        case ObjLayer::kWaterBelow: layer = "water-below (unused)"; break;
+        case ObjLayer::kGround: layer = "ground"; break;
+        case ObjLayer::kCharacter: layer = "character"; break;
+        case ObjLayer::kAir: layer = "air"; break;
+    }
+    std::printf("object %d  id %u  %s  %s\n", slot, static_cast<unsigned>(o.id),
+                o.visible ? "visible" : "HIDDEN", layer);
+    // 8.8 fixed point, printed as whole pixels and 256ths, so sub-pixel motion
+    // is visible rather than rounded away.
+    std::printf("  pos %d+%d/256, %d+%d/256  frame %d  tile %dx%d\n", o.px(),
+                static_cast<int>(o.x & (kObjOne - 1)), o.py(),
+                static_cast<int>(o.y & (kObjOne - 1)), o.frame, o.frame_w,
+                o.frame_h);
+    // THE PIVOT AND THE DEPTH REFERENCE ARE DIFFERENT NUMBERS. For a character
+    // they coincide; for a flyer they do not, and conflating them is the defect
+    // the importer's foot_anchor warning is about.
+    std::printf("  pivot %d,%d (visual anchor)  depth row %d (sort reference)\n",
+                o.pivot_x, o.pivot_y, o.depth_row);
+    std::printf("  cur  %d,%d %dx%d\n", o.cur.x, o.cur.y, o.cur.w, o.cur.h);
+    std::printf("  prev %d,%d %dx%d%s\n", o.prev.x, o.prev.y, o.prev.w, o.prev.h,
+                o.prev.empty() ? "  (empty - nothing to erase)" : "");
+    std::printf("  animated elements under it: %d\n", obj_elements_under(slot));
+}
+
+void report_objects() {
+    const MovingObjectPool& p = obj_pool();
+    std::printf("Pool: %d of %d slots active, %d dirty rectangles per object\n",
+                p.count(), p.capacity(), 2);
+    std::printf("Scenario %s  %s\n", obj_scenario_id(obj_current()),
+                obj_scenario_name(obj_current()));
+    if (p.count() == 0) {
+        std::printf("  (nothing spawned; `scene <A..L>` selects a scenario)\n");
+        return;
+    }
+    std::printf("slot  id  lay  pos          frame  cur rect          els\n");
+    for (int i = 0; i < p.capacity(); ++i) {
+        if (!p.slot_active(i)) {
+            continue;
+        }
+        const MovingObject& o = p.at(i);
+        std::printf("%4d %3u  %3d  %4d,%-4d %6d  %4d,%-4d %3dx%-3d %3d%s\n", i,
+                    static_cast<unsigned>(o.id), static_cast<int>(o.layer), o.px(),
+                    o.py(), o.frame, o.cur.x, o.cur.y, o.cur.w, o.cur.h,
+                    obj_elements_under(i), o.visible ? "" : "  HIDDEN");
+    }
+    std::printf("`object <slot>` for one in full, pivot and depth separately.\n");
+}
+
+void report_scene_status() {
+    const ObjStats& os = obj_stats();
+    const fb::EnvStats& es = fb::env_stats();
+    std::printf("Shared moving-object rendering - M1-A E06-B.1\n");
+    std::printf("  mode        %s\n", visual_current() == VisualMode::kMovingObjects
+                                          ? "ACTIVE (paced)"
+                                          : "not selected");
+    std::printf("  scenario    %s  %s\n", obj_scenario_id(obj_current()),
+                obj_scenario_name(obj_current()));
+    std::printf("  objects     %d of %d  (pool is fixed; a full pool refuses a "
+                "spawn)\n", obj_pool().count(), obj_pool().capacity());
+    std::printf("\nPacing - THIS MODE ENFORCES ITS DEADLINE, unlike `env`\n");
+    std::printf("  requested   %lu FPS\n", static_cast<unsigned long>(os.requested_fps));
+    std::printf("  achieved    %lu.%02lu/s   steps that ran / elapsed\n",
+                static_cast<unsigned long>(os.achieved_centi_fps / 100u),
+                static_cast<unsigned long>(os.achieved_centi_fps % 100u));
+    std::printf("  drawn       %lu.%02lu/s   steps that wrote at least one region\n",
+                static_cast<unsigned long>(os.committed_centi_fps / 100u),
+                static_cast<unsigned long>(os.committed_centi_fps % 100u));
+    std::printf("  missed      %lu deadline(s), worst %lu us late\n",
+                static_cast<unsigned long>(os.missed_deadlines),
+                static_cast<unsigned long>(os.worst_overrun_us));
+    std::printf("  steps       %lu (%lu committed) over %lu s\n",
+                static_cast<unsigned long>(os.steps),
+                static_cast<unsigned long>(os.steps_committed),
+                static_cast<unsigned long>(os.elapsed_us / 1000000ull));
+    std::printf("\nPer-update cost\n");
+    std::printf("  update      last %lu us, worst %lu us, mean %lu us\n",
+                static_cast<unsigned long>(os.last_update_us),
+                static_cast<unsigned long>(os.max_update_us),
+                static_cast<unsigned long>(os.steps > 0 ? os.update_us_sum / os.steps
+                                                        : 0));
+    std::printf("  budget      %d us at %lu FPS\n",
+                os.requested_fps > 0 ? static_cast<int>(1000000u / os.requested_fps)
+                                     : 0,
+                static_cast<unsigned long>(os.requested_fps));
+    std::printf("\nThe shared dirty list\n");
+    std::printf("  regions     last %lu, worst %lu committed, worst %lu contributed\n",
+                static_cast<unsigned long>(os.last_regions),
+                static_cast<unsigned long>(os.max_regions),
+                static_cast<unsigned long>(os.max_regions_before_merge));
+    std::printf("  limit       %d  (kMaxDirtyRegions)\n", kMaxDirtyRegions);
+    std::printf("  area        last %lu px, worst %lu px of 230400\n",
+                static_cast<unsigned long>(os.last_dirty_px),
+                static_cast<unsigned long>(os.max_dirty_px));
+    std::printf("  overflows   %lu   must be 0; a widened region does more work\n",
+                static_cast<unsigned long>(os.overflows));
+    std::printf("  disjoint    %s   two overlapping committed regions would write "
+                "a pixel twice\n",
+                es.dirty_not_disjoint == 0 ? "yes" : "NO");
+    std::printf("\nFramebuffer exposure - three durations, R46\n");
+    std::printf("  worst band    %lu us  (comparable to the %lu us blanking)\n",
+                static_cast<unsigned long>(es.max_band_commit_us),
+                static_cast<unsigned long>(hal::scanout_timing().vblank_micros()));
+    std::printf("  worst region  %lu us\n",
+                static_cast<unsigned long>(es.max_region_commit_us));
+    std::printf("  worst sum     %lu us  NOT comparable to one blanking interval\n",
+                static_cast<unsigned long>(es.max_commit_us));
+    std::printf("\nPool and environment\n");
+    std::printf("  spawns %lu  despawns %lu  REFUSED %lu  peak objects %lu\n",
+                static_cast<unsigned long>(os.spawns),
+                static_cast<unsigned long>(os.despawns),
+                static_cast<unsigned long>(os.refused_spawns),
+                static_cast<unsigned long>(os.max_objects));
+    std::printf("  skipped poses this scenario: %lu  (a stutter the mean hides)\n",
+                static_cast<unsigned long>(os.skipped_poses));
+    std::printf("\nOcclusion is NOT IMPLEMENTED: diagnostic sprites render IN "
+                "FRONT of all scenery.\n");
+}
+
+// The capturable form. Compact, abbreviated, and terminated by END so that a
+// truncated capture is detectable rather than silent - risk R47.
+void report_scene_brief() {
+    const ObjStats& os = obj_stats();
+    const fb::EnvStats& es = fb::env_stats();
+    const std::uint32_t vb = hal::scanout_timing().vblank_micros();
+    std::printf("SCENEBRIEF sc %s obj %d/%d up %lus\n", obj_scenario_id(obj_current()),
+                obj_pool().count(), obj_pool().capacity(),
+                static_cast<unsigned long>(hal::uptime_us() / 1000000ull));
+    std::printf("paced yes req %lu ach %lu.%02lu drawn %lu.%02lu\n",
+                static_cast<unsigned long>(os.requested_fps),
+                static_cast<unsigned long>(os.achieved_centi_fps / 100u),
+                static_cast<unsigned long>(os.achieved_centi_fps % 100u),
+                static_cast<unsigned long>(os.committed_centi_fps / 100u),
+                static_cast<unsigned long>(os.committed_centi_fps % 100u));
+    std::printf("steps %lu cmt %lu miss %lu late %luus\n",
+                static_cast<unsigned long>(os.steps),
+                static_cast<unsigned long>(os.steps_committed),
+                static_cast<unsigned long>(os.missed_deadlines),
+                static_cast<unsigned long>(os.worst_overrun_us));
+    std::printf("upd last %luus worst %luus mean %luus budget %luus\n",
+                static_cast<unsigned long>(os.last_update_us),
+                static_cast<unsigned long>(os.max_update_us),
+                static_cast<unsigned long>(os.steps > 0 ? os.update_us_sum / os.steps
+                                                        : 0),
+                static_cast<unsigned long>(os.requested_fps > 0
+                                               ? 1000000u / os.requested_fps
+                                               : 0));
+    std::printf("reg last %lu post %lu pre %lu lim %d ovf %lu ndj %lu\n",
+                static_cast<unsigned long>(os.last_regions),
+                static_cast<unsigned long>(os.max_regions),
+                static_cast<unsigned long>(os.max_regions_before_merge),
+                kMaxDirtyRegions, static_cast<unsigned long>(os.overflows),
+                static_cast<unsigned long>(es.dirty_not_disjoint));
+    std::printf("px last %lu worst %lu of 230400\n",
+                static_cast<unsigned long>(os.last_dirty_px),
+                static_cast<unsigned long>(os.max_dirty_px));
+    std::printf("fbw band %luus region %luus sum %luus blank %luus\n",
+                static_cast<unsigned long>(es.max_band_commit_us),
+                static_cast<unsigned long>(es.max_region_commit_us),
+                static_cast<unsigned long>(es.max_commit_us),
+                static_cast<unsigned long>(vb));
+    std::printf("bandfits %s SUMISNOTCONTAINMENT\n",
+                es.max_band_commit_us <= vb ? "yes" : "NO");
+    std::printf("beam n %lu band %luus upd %luus\n",
+                static_cast<unsigned long>(es.beam_waits),
+                static_cast<unsigned long>(es.max_beam_wait_us),
+                static_cast<unsigned long>(es.max_update_beam_wait_us));
+    std::printf("pool sp %lu dsp %lu refused %lu peak %lu skips %lu\n",
+                static_cast<unsigned long>(os.spawns),
+                static_cast<unsigned long>(os.despawns),
+                static_cast<unsigned long>(os.refused_spawns),
+                static_cast<unsigned long>(os.max_objects),
+                static_cast<unsigned long>(os.skipped_poses));
+    std::printf("dmaerr %lu stall %lu static %lu stack %lu/%lu\n",
+                static_cast<unsigned long>(hal::scanout_dma_errors()),
+                static_cast<unsigned long>(hal::scanout_stall_recoveries()),
+                static_cast<unsigned long>(hal::static_used_bytes()),
+                static_cast<unsigned long>(hal::core0_stack_used_bytes()),
+                static_cast<unsigned long>(hal::core0_stack_total_bytes()));
+    std::printf("sprites SYNTHETIC notart occlusion NOTIMPLEMENTED\n");
+    std::printf("END\n");
+}
+
 void report_env_brief() {
     const fb::EnvStats& st = fb::env_stats();
     const VisualStats v = visual_stats();
@@ -648,6 +872,19 @@ void report_env_brief() {
                 static_cast<unsigned long>(st.last_regions),
                 static_cast<unsigned long>(st.last_bands),
                 static_cast<unsigned long>(st.max_compose_us));
+    // E06-B.1 §5, §7: the SHARED dirty list. `pre` is rectangles contributed,
+    // `post` what was committed after merging; with no moving objects they are
+    // equal, because the fourteen element rectangles are disjoint. `ovf` must be
+    // zero - a widened region does more work and inflates every figure above -
+    // and `ndj` must be zero, because two overlapping committed regions means a
+    // pixel written twice in one update.
+    std::printf("shared pre %lu post %lu obj %lu px %lu lim %d ovf %lu ndj %lu\n",
+                static_cast<unsigned long>(st.max_regions_before_merge),
+                static_cast<unsigned long>(st.max_merged_regions),
+                static_cast<unsigned long>(st.max_obj_regions),
+                static_cast<unsigned long>(st.max_merged_px), kMaxDirtyRegions,
+                static_cast<unsigned long>(st.dirty_overflows),
+                static_cast<unsigned long>(st.dirty_not_disjoint));
     // R46: three write durations. The SUM cannot be compared against one
     // blanking interval; the per-band maximum can.
     std::printf("fbw band %luus region %luus sum %luus blank %luus\n",
@@ -1164,6 +1401,18 @@ void print_help() {
     std::printf("  e01 slow|moderate|fast      1.875 | 3.125 | 4.6875 RPM\n");
     std::printf("  visual path legacy | staged how a localized update reaches the panel\n");
     std::printf("  visual beam on | off        staged commits wait for the scanout\n");
+    print_rule();
+    std::printf("SHARED MOVING-OBJECT RENDERING (M1-A E06-B.1) - PACED\n");
+    std::printf("  scene list                  the twelve scenarios and what each proves\n");
+    std::printf("  scene <A..L>                select one; selects the paced mode too\n");
+    std::printf("  scene off                   despawn everything, restore the scenery\n");
+    std::printf("  scene fps <n>               requested rate, ENFORCED; 0 = unpaced\n");
+    std::printf("  scene reset                 re-seed and zero the statistics\n");
+    std::printf("  scene status                the readable report\n");
+    std::printf("  scene report                compact, capturable, END marker\n");
+    std::printf("  object | object <slot>      the pool, or one object in full\n");
+    std::printf("  Sprites are SYNTHETIC DIAGNOSTIC PATTERNS, not artwork.\n");
+    std::printf("  Occlusion is NOT implemented: sprites draw in front of scenery.\n");
     print_rule();
     std::printf("SHIMMER INVESTIGATION (M0-F, defect B)\n");
     std::printf("  pat list                    the static pattern suite\n");
@@ -1705,6 +1954,106 @@ bool dispatch(const Tokens& t) {
                     "reset%s\n", c0,
                     (all || el == fb::EnvElement::kE01Wheel)
                         ? "|slow|moderate|fast" : "");
+        return true;
+    }
+
+    // --- THE SHARED MOVING-OBJECT MODE - E06-B.1 §14 ---------------------
+    if (iequals(c0, "scene") || iequals(c0, "obj")) {
+        const char* c1 = t.arg(1);
+        if (c1 == nullptr || iequals(c1, "status")) {
+            report_scene_status();
+            return true;
+        }
+        if (iequals(c1, "list")) {
+            report_scene_list();
+            return true;
+        }
+        if (iequals(c1, "report") || iequals(c1, "brief")) {
+            report_scene_brief();
+            return true;
+        }
+        if (iequals(c1, "reset")) {
+            obj_reset();
+            std::printf("scene OK reset scenario %s, statistics zeroed\n",
+                        obj_scenario_id(obj_current()));
+            return true;
+        }
+        if (iequals(c1, "fps")) {
+            const char* c2 = t.arg(2);
+            if (c2 == nullptr) {
+                std::printf("scene ERROR expected a frame rate, 0 for unpaced\n");
+                return true;
+            }
+            const int fps = std::atoi(c2);
+            if (fps < 0 || fps > 120) {
+                std::printf("scene ERROR frame rate out of range 0..120\n");
+                return true;
+            }
+            obj_set_fps(fps);
+            if (fps == 0) {
+                std::printf("scene OK UNPACED - for comparison only; the 30 FPS "
+                            "requirement needs the paced figure\n");
+            } else {
+                std::printf("scene OK requesting %d FPS (period %d us), ENFORCED\n",
+                            fps, 1000000 / fps);
+            }
+            return true;
+        }
+        if (iequals(c1, "off") || iequals(c1, "none")) {
+            obj_select(ObjScenario::kNone);
+            std::printf("scene OK every object despawned and its rectangle "
+                        "restored; the environment is untouched\n");
+            return true;
+        }
+        if (c1[0] == '\0' || c1[1] != '\0') {
+            std::printf("scene ERROR expected a letter A..L, or off/list/report/"
+                        "reset/fps\n");
+            return true;
+        }
+        const ObjScenario sc = obj_scenario_from_letter(c1[0]);
+        if (sc == ObjScenario::kNone) {
+            std::printf("scene ERROR '%s' is not a scenario; A..L or off\n", c1);
+            return true;
+        }
+        // The mode must be active for the scenario to be driven, and selecting
+        // it lays down the approved background - so do it here rather than
+        // leaving the owner to discover that nothing moves.
+        if (visual_current() != VisualMode::kMovingObjects) {
+            if (!visual_select_objects()) {
+                std::printf("scene ERROR candidate B artwork is not linked into "
+                            "this build\n");
+                return true;
+            }
+            std::printf("scene NOTE selected the paced moving-object mode and laid "
+                        "down candidate B\n");
+        }
+        obj_select(sc);
+        std::printf("scene OK %s - %s\n", obj_scenario_id(sc), obj_scenario_name(sc));
+        std::printf("  %s\n", obj_scenario_purpose(sc));
+        std::printf("  %d object(s), requesting %d FPS, PACED\n", obj_pool().count(),
+                    obj_fps());
+        std::printf("  SYNTHETIC DIAGNOSTIC SPRITES - not artwork, not butterflies,\n");
+        std::printf("  not candidates for anything. See diag_sprites.h.\n");
+        if (obj_elements_under(0) > 0) {
+            std::printf("  the first sprite currently overlaps %d animated "
+                        "element(s)\n", obj_elements_under(0));
+        }
+        return true;
+    }
+
+    if (iequals(c0, "object")) {
+        const char* c1 = t.arg(1);
+        if (c1 == nullptr) {
+            report_objects();
+            return true;
+        }
+        const int slot = std::atoi(c1);
+        if (!obj_pool().slot_active(slot)) {
+            std::printf("object ERROR slot %d is not active; `object` lists them\n",
+                        slot);
+            return true;
+        }
+        report_object(slot);
         return true;
     }
 

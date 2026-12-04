@@ -105,7 +105,7 @@ implementation detail, and needs the owner's agreement.
 | Milestone | Scope |
 |---|---|
 | **M0** | Dev environment, hardware investigation, diagnostic firmware, host tests, physical validation package. **COMPLETE — Gate B passed 2026-12-03. `docs/milestones/M0_FINAL_REPORT.md`.** |
-| M1 | Rendering engine and first Willowbrook scene. **Current milestone.** M1-A **twelve environmental animations implemented** — nine physically accepted (`docs/milestones/M1A_E04_ACCEPTANCE.md`), **E05 PARTIALLY accepted: willow and flowers approved, canopy rejected as too subtle, canopy function and the soak UNCONFIRMED** (`docs/milestones/M1A_E05_PARTIAL_ACCEPTANCE.md`); **the FOURTEEN-ELEMENT FIXED ENVIRONMENT IS ARTISTICALLY ACCEPTED on hardware** (`docs/milestones/M1A_ENVIRONMENT_ACCEPTANCE.md`), fixed-scenery production **concluded**, **quantitative requirements OUTSTANDING**; E06-B butterflies **prepared, not authorised** (`docs/art/M1A_E06B_CONTRACT.md`); static comparison validated on hardware (`docs/milestones/M1A_PHYSICAL_VALIDATION.md`), **artistic selection pending**, animation formats confirmed (`docs/art/M1A_ANIMATION_SPEC.md`); then M1-B asset architecture, M1-C production renderer, M1-D artistic proof of concept. |
+| M1 | Rendering engine and first Willowbrook scene. **Current milestone.** M1-A **twelve environmental animations implemented** — nine physically accepted (`docs/milestones/M1A_E04_ACCEPTANCE.md`), **E05 PARTIALLY accepted: willow and flowers approved, canopy rejected as too subtle, canopy function and the soak UNCONFIRMED** (`docs/milestones/M1A_E05_PARTIAL_ACCEPTANCE.md`); **the FOURTEEN-ELEMENT FIXED ENVIRONMENT IS ARTISTICALLY ACCEPTED on hardware** (`docs/milestones/M1A_ENVIRONMENT_ACCEPTANCE.md`), fixed-scenery production **concluded**, **quantitative requirements OUTSTANDING**; E06-B butterflies **prepared, not authorised** (`docs/art/M1A_E06B_CONTRACT.md`); **E06-B.1 shared moving-object rendering IMPLEMENTED and host-validated pixel-exact, NOT validated on hardware** (`docs/milestones/M1A_E06B1_INTEGRATION.md`, handoff `M1A_E06B1_PHYSICAL_VALIDATION.md`); static comparison validated on hardware (`docs/milestones/M1A_PHYSICAL_VALIDATION.md`), **artistic selection pending**, animation formats confirmed (`docs/art/M1A_ANIMATION_SPEC.md`); then M1-B asset architecture, M1-C production renderer, M1-D artistic proof of concept. |
 | M2 | Village construction and environment art. |
 | M3 | Inhabitant simulation: occupations, routines, needs. |
 | M4 | Time, weather, seasons, events. |
@@ -113,7 +113,7 @@ implementation detail, and needs the owner's agreement.
 | M6 | Enclosure design and fabrication. |
 | M7 | Battery-operation evaluation and the production configuration mechanism. `docs/architecture/POWER_AND_TIME.md`. |
 
-**M0 is closed. M1-A stops after the E06-B preparation report and handoff archive.**
+**M0 is closed. M1-A stops after the E06-B.1 shared moving-object rendering physical validation handoff.**
 Do not begin M1-B, M1-C or M1-D, and do not make the artistic selection — that
 is the owner's.
 
@@ -310,6 +310,18 @@ alternatives rejected. The existing ones:
 | **"The END marker was present" says nothing about what the report contained** - it establishes the format survives capture, which is R47's whole claim, and no figure from that block was supplied | `M1A_E06A_ACCEPTANCE.md` §3 |
 | **`foot_anchor` carries two meanings and warns when they conflict** - a flying sprite wants a wing-root pivot, while depth sorting wants the lowest drawn row. Set it to the lowest row and report the pivot separately until the two are separated | `tools/asset_import.py`, `M1A_E06B_CONTRACT.md` §7 |
 | **MOVING OBJECTS BREAK THE PER-ELEMENT COMMIT.** Twelve elements commit independently only because all 66 rectangle pairs are disjoint. A butterfly over the waterwheel puts two owners in one region, which must then be composed COMPLETE and written ONCE - environmental and moving-object rendering must share one dirty list and one composer, or the M0-F blink defect returns | `docs/architecture/MOVING_OBJECTS.md` §1 |
+| **ONE `compose_region()` for the whole scene: background, then every intersecting element AT ITS CURRENT FRAME, then every intersecting sprite in draw order** - and it lives in `engine/`, with no SDK header, so the identical function composes one 480x12 staging band on the device and the whole 480x480 scene on the host | `engine/include/lumen/scene_compositor.h` |
+| **The incremental renderer is proved against a COMPLETE REFERENCE RENDER of the same logical state, pixel for pixel, after every step** - and a negative control reproduces the old broken restore, so the harness is known to be capable of failing. Both sides call the same composer deliberately: that is what makes it a test of the BOOKKEEPING | `tests/test_scene_compositor.cpp` |
+| **A PARKED OBJECT CONTRIBUTES NO DIRTY RECTANGLE.** `prev` is the erase mechanism and must never be skipped when the object moved - but for a parked object `prev == cur`, so adding it unconditionally redraws a motionless rectangle forever. And SUB-PIXEL MOTION THAT CROSSES NO PIXEL BOUNDARY IS NOT A CHANGE: the pixels would be identical | `MovingObject::needs_redraw` |
+| **Dirty collection iterates every ACTIVE slot, never the draw order** - `draw_order()` returns only VISIBLE objects, and a just-hidden object is precisely the one whose rectangle must be recomposed to erase it | `firmware/renderer/environment.cpp` |
+| **The visual PIVOT and the depth-sort REFERENCE are different numbers, held apart in the struct** - a character's coincide, a hovering flyer's do not, and `layer` is compared before either | `engine/include/lumen/moving_object.h` |
+| **Draw order is layer, then depth row, then SPAWN ID** - the id tiebreak is what stops two objects at identical depth swapping order between frames | `engine/src/moving_object.cpp` |
+| **A full object pool REFUSES a spawn and returns the index, not a bool** - dropping an ambient creature is correct and dropping an inhabitant is a bug, so the caller must be able to tell | `moving_object.h` |
+| **`kMaxDirtyRegions` is 64, DERIVED and asserted**: `kEnvElementCount + 2 x kMaxMovingObjects`. Overflow widens rather than drops, so it is non-corrupting - and it is now COUNTED, because an update that silently did more work than a well-sized list would invalidates every figure taken from it | `engine/include/lumen/dirty.h`, `EnvStats::dirty_overflows` |
+| **Merged area and per-element area are reported SEPARATELY** - `last_merged_px` is what was written, `last_dirty_px` is the sum of the changed elements' own rectangles. They differ as soon as anything overlaps, and conflating them would break comparability with the accepted baseline | `firmware/renderer/environment.h` |
+| **THE MOVING-OBJECT MODE IS GENUINELY PACED; THE ENVIRONMENT MODE IS NOT** - `obj_step()` refuses a step that is not due and counts one that became due while the previous was still running, so it produces a real application frame rate against a requested one. That is the figure R25 has always wanted | `firmware/diagnostics/scene_objects.h` |
+| **OCCLUSION IS NOT IMPLEMENTED, and the absence is stated rather than left to be inferred** - the importer emits a 1bpp mask, no renderer reads one, no candidate supplies one, so DIAGNOSTIC SPRITES RENDER IN FRONT OF ALL SCENERY | `SceneState::occlusion`, `M1A_E06B1_INTEGRATION.md` §8 |
+| **Diagnostic sprites are synthetic engineering patterns, never candidates** - white one-pixel edge, transparent corners, per-frame marker, and a footprint that CHANGES between frames, asserted at compile time, because a constant footprint would hide its own trail | `firmware/diagnostics/diag_sprites.h` |
 | **An environmental element must be able to draw its current frame ON DEMAND, not only when its phase changes** - under a shared commit something else can make its rectangle dirty | `MOVING_OBJECTS.md` §5 |
 | **Inhabitants, wildlife and particles are ONE mechanism with different behaviours** - an inhabitant is a moving object with no lifetime. A wildlife-only sprite path would duplicate the character renderer | `MOVING_OBJECTS.md` §3 |
 | **Draw order needs a LAYER BYTE as well as y** - a bird is not behind a character merely by being higher on screen, and an integer class cannot drift between frames | `MOVING_OBJECTS.md` §3 |
@@ -482,7 +494,14 @@ When you make a new one, add a row and write the rationale next to the code.
   still - the M0-F defect class. Animate water as a **masked** overlay
   (`opaque: false`) so the background supplies the still parts and a phase change
   cannot touch them.
-- **`kMaxDirtyRegions` is 40 and the full planned workload needs 58.** Twelve
+- **`kMaxDirtyRegions` is 64 since E06-B.1**, derived from `kEnvElementCount +
+  2 x kMaxMovingObjects` and asserted at compile time; the real ceiling the pool
+  can produce is 46, which 40 did not fit. Overflow still **widens** rather than
+  drops - correct but more work - and is now counted in `EnvStats`. **The
+  capacity is still unexercised on hardware**, and the +384 B stack cost is a
+  projection (2,624 B of 8,192). The note below records how it was reasoned
+  about when the limit was 40.
+- **`kMaxDirtyRegions` was 40 and the full planned workload needs 58.** Twelve
   environmental elements plus ten characters is 22 and fits; add the canopy
   refinement (14) and twelve wildlife objects at two rectangles each (24) and
   it does not. Overflow does not fail, it **widens** regions - doing more work

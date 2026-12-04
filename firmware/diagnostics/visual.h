@@ -46,6 +46,10 @@ enum class VisualMode : int {
     kPattern,        // a single static pattern, composed once and held
     kBench10,        // M1-A: ten characters, for the performance baseline
     kCandidate,      // M1-A: one artistic candidate background, composed once
+    kMovingObjects,  // M1-A E06-B.1: the environment PLUS independently moving
+                     // synthetic diagnostic sprites, rendered through the one
+                     // shared composer and the one shared dirty list - and
+                     // GENUINELY PACED, unlike kEnvironment.
     kEnvironment,    // M1-A E01/E02: candidate B's approved background with
                      // the waterwheel, tailrace and downstream wake animating,
                      // each on its own clock. Nothing else on the panel moves.
@@ -128,6 +132,16 @@ bool visual_select_candidate(int n);
 // still scene, which is also the reference image for `fbhash` comparisons.
 bool visual_select_environment();
 int visual_current_candidate();
+
+// Select the moving-object mode: candidate B's approved background, the
+// fourteen accepted environmental elements, and a deterministic scenario of
+// synthetic diagnostic sprites moving over them.
+//
+// Unlike kEnvironment this mode IS frame-paced - see scene_objects.h. The
+// scenario is chosen separately with `scene <A..L>`; selecting the mode with no
+// scenario active lays down the environment and moves nothing, which is the
+// control case.
+bool visual_select_objects();
 
 // Select static pattern `index` (0..static_pattern_count()-1). Renders it once
 // and then never writes to the framebuffer again.

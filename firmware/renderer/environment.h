@@ -119,6 +119,8 @@
 
 #include "lumen/anim_phase.h"
 #include "lumen/geometry.h"
+#include "lumen/moving_object.h"
+#include "lumen/scene_compositor.h"
 
 #include "firmware/renderer/staging.h"
 
@@ -343,6 +345,33 @@ struct EnvStats {
     std::uint32_t beam_wait_us = 0;          // cumulative total
     std::uint32_t max_beam_wait_us = 0;      // worst SINGLE band wait
     std::uint32_t max_update_beam_wait_us = 0;  // worst per-UPDATE total
+
+    // E06-B.1 §5, §7: the shared dirty list.
+    //
+    // `*_before_merge` counts rectangles CONTRIBUTED - one per changed element,
+    // two per moved object, one per despawn - and `last_regions` counts what was
+    // actually committed after merging. With no moving objects the two are
+    // equal, because the fourteen element rectangles are disjoint; that equality
+    // is what makes this implementation comparable to the accepted baseline.
+    std::uint32_t last_regions_before_merge = 0;
+    std::uint32_t max_regions_before_merge = 0;
+    std::uint32_t max_merged_regions = 0;
+    std::uint32_t last_obj_regions = 0;   // rectangles contributed by objects
+    std::uint32_t max_obj_regions = 0;
+    // Area of the MERGED regions - what was written. `last_dirty_px` is the sum
+    // of the changed elements' own rectangles, which ignores both merging and
+    // moving objects. The two differ as soon as anything overlaps.
+    std::uint32_t last_merged_px = 0;
+    std::uint32_t max_merged_px = 0;
+    // Updates in which the list ran out of slots and WIDENED a region. Not a
+    // failure - the update is bigger, never incorrect - but it must be visible,
+    // because a silently enlarged update inflates every other measurement here.
+    std::uint32_t dirty_overflows = 0;
+    // Updates after which two committed regions overlapped. add() maintains
+    // disjointness, so this must stay zero; it is checked rather than assumed
+    // because an overlap means a pixel was written twice in one update, which
+    // is the M0-F blink defect.
+    std::uint32_t dirty_not_disjoint = 0;
 };
 
 const EnvStats& env_stats();
@@ -372,6 +401,41 @@ bool env_breeze_coordinated();  // all three present, one cycle, offsets intact
 
 // Compose and commit one element at its current frame, unconditionally.
 void env_redraw(EnvElement e);
+
+// --- THE SHARED MOVING-OBJECT PATH - E06-B.1 §4-5 ------------------------
+//
+// Environmental elements and independently moving objects are rendered by ONE
+// composer contributing to ONE dirty list, and this is where the two meet.
+//
+// Why they cannot be separate: the fourteen elements commit independently only
+// because all 66 of their rectangle pairs are disjoint, so no pixel ever has two
+// owners in one update. A butterfly over the waterwheel breaks that - the
+// region has two owners and must be composed COMPLETE and written ONCE, or the
+// M0-F blink defect returns. And a sprite's vacated rectangle must be restored
+// to the CURRENT environmental frame, which the static background cannot
+// supply.
+//
+// `env_attach_objects()` registers the pool the next env_tick() will read.
+// Passing nullptr detaches it and the environment behaves exactly as it did
+// before any of this existed. The pool is owned by the caller; nothing here
+// allocates.
+void env_attach_objects(const MovingObjectPool* pool);
+const MovingObjectPool* env_attached_objects();
+
+// The shared scene state, with every layer synchronised to its element's
+// current frame. Exposed so a host-side or diagnostic caller can compose the
+// identical scene through compose_region().
+const SceneState& env_scene_state();
+
+// Compose and commit ONE arbitrary region, complete, from the shared state.
+// This is the primitive that makes erasing a moving sprite correct: the region
+// need not belong to any element, and whatever does intersect it - background,
+// elements at their current frames, sprites - is composed in order.
+void env_commit_region(const Rect& region);
+
+// How many environmental elements intersect `region`. The figure that decides
+// whether a region is cheap or expensive.
+int env_layers_over(const Rect& region);
 
 }  // namespace fb
 }  // namespace lumen

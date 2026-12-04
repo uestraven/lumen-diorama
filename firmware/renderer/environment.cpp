@@ -4,7 +4,9 @@
 #include "pico/time.h"
 
 #include "lumen/asset_image.h"
+#include "lumen/dirty.h"
 #include "lumen/raster.h"
+#include "lumen/scene_compositor.h"
 
 #include "firmware/renderer/framebuffer.h"
 
@@ -367,6 +369,106 @@ constexpr AnimPhase anim_of(int ix) {
     return a;
 }
 
+// THE SHARED SCENE STATE - E06-B.1 §4.
+//
+// One description of the whole scene, kept in step with the elements' own
+// state, so that ANY region can be composed complete from it: background, every
+// intersecting element at its CURRENT frame, then every intersecting moving
+// object. That is the whole point. The previous composer took one atlas and one
+// frame index, which is correct for that element's own rectangle and wrong for
+// every other region - and erasing a moving sprite means recomposing an
+// arbitrary region.
+//
+// `g_layer` is sized to the element count and lives in static SRAM, which is
+// the cost of being able to describe the scene at all; it is measured in the
+// memory report. The alternative - rebuilding the array on the stack every tick
+// - would cost the same bytes transiently and would not be available to
+// env_redraw() or to the disable path.
+// The combined workload against the shared list - E06-B.1 §7, risk R38. Every
+// enabled element can change frame in the same update (`env on` forces exactly
+// that), and every object contributes two rectangles, so this is the real
+// ceiling rather than a typical case.
+static_assert(kEnvElementCount + 2 * kMaxMovingObjects <= kMaxDirtyRegions,
+              "the combined element and object workload overflows the dirty list");
+
+EnvLayer g_layer[kEnvElementCount];
+const MovingObjectPool* g_objects = nullptr;
+SceneState g_scene;
+
+// The layer array mirrors the elements, so there is exactly one place where an
+// element's frame becomes a thing the compositor can see.
+void sync_layer(int i) {
+    const int ix = kIndexOf[i];
+    g_layer[i].atlas = &kAtlas[i];
+    g_layer[i].rect = Rect{kEntries[ix].origin_x, kEntries[ix].origin_y,
+                           kEntries[ix].frame_width, kEntries[ix].frame_height};
+    g_layer[i].frame = g_el[i].phase.frame();
+    // A paused or held element is still DRAWABLE - it shows its held frame.
+    // Only a disabled element reverts to the approved background, which is what
+    // makes disabling exact: frame 0 is a gust phase, not the still scene.
+    g_layer[i].enabled = g_el[i].enabled;
+}
+
+void sync_all_layers() {
+    for (int i = 0; i < kEnvElementCount; ++i) {
+        sync_layer(i);
+    }
+}
+
+void compose_scene_band(Surface& stage, const Rect& window, void* ctx) {
+    (void)ctx;
+    // The band is NOT cleared first, and compose_region() draws the background
+    // over the whole window before anything else - so a window containing no
+    // element and no sprite is still fully written.
+    compose_region(stage, window, g_scene);
+}
+
+// Commit one arbitrary region, composed COMPLETE from the shared state.
+void commit_scene_region(const Rect& region, CommitStats& stats) {
+    commit_physical_region(region, compose_scene_band, nullptr, CommitMode::kBeamAware,
+                           stats);
+}
+
+// Fold one update's commit measurements into the cumulative statistics.
+//
+// Separate from the per-element attribution because the two answer different
+// questions and now have different lifetimes: an update can commit regions
+// without any element having changed frame, once moving objects exist.
+void record_commit_stats(const CommitStats& cs, std::uint32_t total_us) {
+    g_stats.last_regions = cs.regions;
+    g_stats.last_bands = cs.bands;
+    g_stats.last_compose_us = cs.compose_us;
+    g_stats.last_commit_us = cs.commit_us;
+    g_stats.last_total_us = total_us;
+    if (cs.compose_us > g_stats.max_compose_us) {
+        g_stats.max_compose_us = cs.compose_us;
+    }
+    if (cs.commit_us > g_stats.max_commit_us) {
+        g_stats.max_commit_us = cs.commit_us;
+    }
+    if (total_us > g_stats.max_total_us) {
+        g_stats.max_total_us = total_us;
+    }
+    // R46: per-band and per-region maxima alongside the per-update sum.
+    if (cs.max_band_commit_us > g_stats.max_band_commit_us) {
+        g_stats.max_band_commit_us = cs.max_band_commit_us;
+    }
+    if (cs.max_region_commit_us > g_stats.max_region_commit_us) {
+        g_stats.max_region_commit_us = cs.max_region_commit_us;
+    }
+    g_stats.beam_waits += cs.beam_waits;
+    g_stats.beam_wait_us += cs.beam_wait_us;
+    // Two different worsts, previously conflated: the worst SINGLE band wait,
+    // and the worst per-UPDATE total. The figure reported as "worst beam wait"
+    // at twelve elements was the second.
+    if (cs.max_beam_wait_us > g_stats.max_beam_wait_us) {
+        g_stats.max_beam_wait_us = cs.max_beam_wait_us;
+    }
+    if (cs.beam_wait_us > g_stats.max_update_beam_wait_us) {
+        g_stats.max_update_beam_wait_us = cs.beam_wait_us;
+    }
+}
+
 void ensure_init() {
     if (g_init) {
         return;
@@ -376,39 +478,14 @@ void ensure_init() {
         g_el[i].phase.configure(anim_of(ix));
     }
     g_init = true;
-}
-
-struct BandCtx {
-    const AssetImage* atlas;  // nullptr = background only, for restoration
-    int frame;
-    int fw;
-    int fh;
-    int ox;
-    int oy;
-};
-
-void compose_band(Surface& stage, const Rect& window, void* ctx) {
-    const BandCtx* c = static_cast<const BandCtx*>(ctx);
-    // The background first, always. The tiles are opaque and cover their whole
-    // rectangle, so for the animated case this is redundant - but a band is not
-    // cleared before composition, and depending on the artwork to cover every
-    // pixel of the window is a property of the art rather than of the code.
-    // Drawing it also makes the restore path (atlas == nullptr) the same code.
-    draw_asset_region(stage, kBackground, window);
-    if (c->atlas != nullptr) {
-        draw_asset_frame(stage, *c->atlas, Rect{0, c->frame * c->fh, c->fw, c->fh},
-                         c->ox, c->oy);
-    }
-}
-
-void commit_element(EnvElement e, int frame, CommitStats& stats) {
-    const int ix = entry_index(e);
-    const AssetImage& atlas = kAtlas[static_cast<int>(e)];
-    BandCtx ctx{frame >= 0 ? &atlas : nullptr, frame, kEntries[ix].frame_width,
-                kEntries[ix].frame_height, kEntries[ix].origin_x,
-                kEntries[ix].origin_y};
-    commit_physical_region(env_rect(e), compose_band, &ctx, CommitMode::kBeamAware,
-                           stats);
+    sync_all_layers();
+    g_scene.background = &kBackground;
+    g_scene.env = g_layer;
+    g_scene.env_count = kEnvElementCount;
+    g_scene.objects = g_objects;
+    // Foreground occlusion is NOT IMPLEMENTED - see SceneState::occlusion.
+    // Moving objects therefore draw in front of all scenery.
+    g_scene.occlusion = nullptr;
 }
 
 }  // namespace
@@ -683,10 +760,17 @@ void env_enable(EnvElement e) {
 void env_disable(EnvElement e) {
     ensure_init();
     g_el[static_cast<int>(e)].enabled = false;
-    // Restore the approved background over this element's rectangle. Frame 0 is
-    // an animation phase, not the still scene.
+    sync_layer(static_cast<int>(e));
+    // Restore this element's rectangle. Frame 0 is an animation phase, not the
+    // still scene, so a disabled element must revert to the approved background.
+    //
+    // Composed from the shared state rather than from the background alone: with
+    // this element disabled there is normally nothing else over its rectangle -
+    // the fourteen are disjoint - but a moving object may be sitting there, and
+    // restoring the background alone would erase it. The compositor settles that
+    // without this function needing to know.
     CommitStats discard;
-    commit_element(e, -1, discard);
+    commit_scene_region(env_rect(e), discard);
 }
 
 bool env_enabled(EnvElement e) {
@@ -834,6 +918,27 @@ int env_tick(std::uint64_t now_ms) {
     std::uint32_t forced_px = 0;
     std::uint32_t natural_px = 0;
 
+    // ONE DIRTY LIST FOR THE WHOLE UPDATE - E06-B.1 §5.
+    //
+    // Before this, each element committed its own rectangle the moment its phase
+    // changed. That is correct ONLY because all 66 element-rectangle pairs are
+    // disjoint, so no pixel ever had two owners in one update. A moving object
+    // breaks that immediately: a butterfly over the waterwheel puts two owners
+    // in one region, and two independent commits would write the shared pixels
+    // twice - which is the M0-F blink defect, with the half-finished state
+    // exposed to a scanout that never stops.
+    //
+    // So: PHASE first, for every element, into one list. Then COMMIT the merged
+    // regions, each composed complete and written once.
+    //
+    // For the fourteen-element environment with no moving objects the merge is a
+    // no-op - the rectangles are disjoint, asserted at compile time - so the
+    // region count, the band count and the dirty area are IDENTICAL to the
+    // previous implementation's. That is what makes this refactor comparable to
+    // the accepted baseline rather than a new measurement.
+    DirtyList dirty;
+    int before_merge = 0;
+
     for (int i = 0; i < kEnvElementCount; ++i) {
         const EnvElement e = static_cast<EnvElement>(i);
         Element& el = g_el[i];
@@ -854,8 +959,12 @@ int env_tick(std::uint64_t now_ms) {
             g_stats.avoided += el.phase.avoided() - before;
             continue;
         }
-        commit_element(e, el.phase.frame(), cs);
+        // The element's new frame becomes visible to the compositor here, and
+        // its rectangle becomes dirty. Nothing is drawn yet.
+        sync_layer(i);
         const Rect r = env_rect(e);
+        dirty.add(r);
+        ++before_merge;
         const std::uint32_t px =
             static_cast<std::uint32_t>(r.w) * static_cast<std::uint32_t>(r.h);
         dirty_px += px;
@@ -867,10 +976,104 @@ int env_tick(std::uint64_t now_ms) {
         ++drawn;
     }
 
-    if (drawn == 0) {
+    // Moving objects contribute their PREVIOUS and CURRENT bounds, plus the
+    // rectangles vacated by anything despawned since the last update. The
+    // previous bounds are the erase mechanism; dropping one leaves a trail.
+    int obj_rects = 0;
+    if (g_objects != nullptr) {
+        // EVERY ACTIVE SLOT, not draw_order(). draw_order() returns only the
+        // VISIBLE objects, and an object that has just been hidden is precisely
+        // the one whose previous rectangle must be recomposed to erase it - so
+        // collecting from the draw order would leave a hidden sprite on the
+        // panel forever.
+        for (int k = 0; k < kMaxMovingObjects; ++k) {
+            if (!g_objects->slot_active(k)) {
+                continue;
+            }
+            const MovingObject& o = g_objects->at(k);
+            // ONLY IF SOMETHING ABOUT IT CHANGED. A parked sprite's `prev`
+            // equals its `cur`, so adding it unconditionally would make its
+            // rectangle dirty on every single update - a continuous redraw of
+            // something that is not changing. Sub-pixel motion that crossed no
+            // pixel boundary counts as unchanged, because it produces the
+            // identical pixels.
+            if (!o.needs_redraw) {
+                continue;
+            }
+            if (!o.prev.empty()) {
+                dirty.add(o.prev);
+                ++before_merge;
+                ++obj_rects;
+            }
+            if (!o.cur.empty() && !(o.cur == o.prev)) {
+                dirty.add(o.cur);
+                ++before_merge;
+                ++obj_rects;
+            }
+        }
+        for (int k = 0; k < g_objects->despawned_count(); ++k) {
+            dirty.add(g_objects->despawned_bounds(k));
+            ++before_merge;
+            ++obj_rects;
+        }
+    }
+
+    if (dirty.count() == 0) {
+        // Nothing was written, so the "last" figures must say so rather than
+        // keep reporting the previous update's. A reader sampling these every
+        // tick would otherwise see a stale region count forever.
+        g_stats.last_regions = 0;
+        g_stats.last_bands = 0;
+        g_stats.last_regions_before_merge = 0;
+        g_stats.last_obj_regions = 0;
+        g_stats.last_merged_px = 0;
+        g_stats.last_dirty_px = 0;
         return 0;
     }
+
+    // COMMIT. Each merged region once, composed complete.
+    for (int k = 0; k < dirty.count(); ++k) {
+        commit_scene_region(dirty.at(k), cs);
+    }
+
     const std::uint32_t total = time_us_32() - t_start;
+
+    // Region bookkeeping, separate from the element attribution above. With no
+    // moving objects these are equal; with them, `merged` is what was actually
+    // written and `before_merge` is what was asked for.
+    g_stats.last_regions_before_merge = static_cast<std::uint32_t>(before_merge);
+    if (static_cast<std::uint32_t>(before_merge) > g_stats.max_regions_before_merge) {
+        g_stats.max_regions_before_merge = static_cast<std::uint32_t>(before_merge);
+    }
+    g_stats.last_obj_regions = static_cast<std::uint32_t>(obj_rects);
+    if (static_cast<std::uint32_t>(obj_rects) > g_stats.max_obj_regions) {
+        g_stats.max_obj_regions = static_cast<std::uint32_t>(obj_rects);
+    }
+    g_stats.last_merged_px = static_cast<std::uint32_t>(dirty.total_area());
+    if (g_stats.last_merged_px > g_stats.max_merged_px) {
+        g_stats.max_merged_px = g_stats.last_merged_px;
+    }
+    if (static_cast<std::uint32_t>(dirty.count()) > g_stats.max_merged_regions) {
+        g_stats.max_merged_regions = static_cast<std::uint32_t>(dirty.count());
+    }
+    // OVERFLOW IS DETECTABLE, NOT CORRUPTING. A full list widens an existing
+    // region rather than dropping one, so the update gets bigger and never
+    // incorrect - but a benchmark that silently did more work than a well-sized
+    // list would is a benchmark measuring the wrong thing. See §7 and R38.
+    if (dirty.overflowed()) {
+        ++g_stats.dirty_overflows;
+    }
+    if (!dirty.disjoint()) {
+        ++g_stats.dirty_not_disjoint;  // must stay zero; add() maintains it
+    }
+
+    record_commit_stats(cs, total);
+
+    if (drawn == 0) {
+        // Only moving objects moved. Everything below attributes ELEMENT draws,
+        // of which there were none - but the commit happened and is recorded.
+        return 0;
+    }
 
     ++g_stats.updates_drawn;
     if (drawn >= 2) {
@@ -907,38 +1110,6 @@ int env_tick(std::uint64_t now_ms) {
     if (dirty_px > g_stats.max_dirty_px) {
         g_stats.max_dirty_px = dirty_px;
     }
-    g_stats.last_regions = cs.regions;
-    g_stats.last_bands = cs.bands;
-    g_stats.last_compose_us = cs.compose_us;
-    g_stats.last_commit_us = cs.commit_us;
-    g_stats.last_total_us = total;
-    if (cs.compose_us > g_stats.max_compose_us) {
-        g_stats.max_compose_us = cs.compose_us;
-    }
-    if (cs.commit_us > g_stats.max_commit_us) {
-        g_stats.max_commit_us = cs.commit_us;
-    }
-    if (total > g_stats.max_total_us) {
-        g_stats.max_total_us = total;
-    }
-    // R46: per-band and per-region maxima alongside the per-update sum.
-    if (cs.max_band_commit_us > g_stats.max_band_commit_us) {
-        g_stats.max_band_commit_us = cs.max_band_commit_us;
-    }
-    if (cs.max_region_commit_us > g_stats.max_region_commit_us) {
-        g_stats.max_region_commit_us = cs.max_region_commit_us;
-    }
-    g_stats.beam_waits += cs.beam_waits;
-    g_stats.beam_wait_us += cs.beam_wait_us;
-    // Two different worsts, previously conflated: the worst SINGLE band wait,
-    // and the worst per-UPDATE total. The figure reported as "worst beam wait"
-    // at twelve elements was the second.
-    if (cs.max_beam_wait_us > g_stats.max_beam_wait_us) {
-        g_stats.max_beam_wait_us = cs.max_beam_wait_us;
-    }
-    if (cs.beam_wait_us > g_stats.max_update_beam_wait_us) {
-        g_stats.max_update_beam_wait_us = cs.beam_wait_us;
-    }
     return drawn;
 }
 
@@ -947,8 +1118,39 @@ void env_redraw(EnvElement e) {
     if (!env_available(e)) {
         return;
     }
+    sync_layer(static_cast<int>(e));
     CommitStats cs;
-    commit_element(e, g_el[static_cast<int>(e)].phase.frame(), cs);
+    commit_scene_region(env_rect(e), cs);
+}
+
+void env_attach_objects(const MovingObjectPool* pool) {
+    ensure_init();
+    g_objects = pool;
+    g_scene.objects = pool;
+}
+
+const MovingObjectPool* env_attached_objects() {
+    ensure_init();
+    return g_objects;
+}
+
+const SceneState& env_scene_state() {
+    ensure_init();
+    sync_all_layers();
+    return g_scene;
+}
+
+void env_commit_region(const Rect& region) {
+    ensure_init();
+    sync_all_layers();
+    CommitStats cs;
+    commit_scene_region(region, cs);
+}
+
+int env_layers_over(const Rect& region) {
+    ensure_init();
+    sync_all_layers();
+    return env_layers_intersecting(region, g_layer, kEnvElementCount);
 }
 
 }  // namespace fb
