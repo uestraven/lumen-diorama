@@ -134,6 +134,24 @@ application frame rate, never panel stability.
 | **What neither figure establishes** | **The actual application frame rate.** The `application rate` line was not supplied, so R25 remains open |
 | And | **Nothing about ten characters.** 46.7% of the budget for twelve environmental elements is not evidence that an additional 17,680 px of character sprites fits |
 
+> **A correction to how the 46.7% should be read, from checking the source.**
+> **Environment mode is not frame-paced.** `visual_tick()`'s
+> `VisualMode::kEnvironment` branch returns *before* the `g_requested_fps`
+> deadline check, so the render loop runs as fast as it can and `env_tick()`
+> does almost nothing on the vast majority of iterations.
+>
+> So the 33,333 µs budget is the **production target**, not a limit this mode
+> enforces, and 46.70% is a planning ratio rather than a measured utilisation.
+> **The defensible statement is narrower:** a worst-case update occupies
+> **15,565 µs during which no other update occurs**, and the panel continues
+> scanning out throughout, because the framebuffer DMA is re-armed from the
+> vblank interrupt independently of the render loop.
+>
+> It also means the rate worth quoting, when it is finally captured, is
+> **`drawn / elapsed` rather than `ticks / elapsed`** — `env status` already
+> separates `env updates` from `with a redraw`.
+> `docs/architecture/INSTRUMENTATION_PROPOSAL.md` §4.
+
 ### 3d. The framebuffer write, and why the comparison is not containment
 
 **873 µs is less than the 986 µs blanking interval**, and the owner is right
@@ -321,7 +339,7 @@ could not be.
 
 | Metric | Status |
 |---|---|
-| **Application update rate** | **NOT SUPPLIED.** The one figure risk **R25** is about. Panel frames are known (42,312); application updates are not, so **no FPS claim can be made** |
+| **Application update rate** | **NOT SUPPLIED — but it IS measured and printed.** Checked in the source: `visual.cpp` increments `g_frames` once per update in the environment branch and `visual status` prints the derived rate. **R25 is a capture problem, not a measurement gap** — and the figure to quote is `drawn / elapsed`, since the mode is unpaced |
 | `env updates` / `with a redraw` | **NOT SUPPLIED.** Without it the per-element counts cannot be turned into a rate, nor the 4,065 beam waits into a per-update figure |
 | `two or more changed` / **`every element changed`** / **`most in one update`** | **NOT SUPPLIED.** This is why §3b cannot attribute the 36,308 px observation to a natural alignment rather than to `env on` |
 | **Per-element changes and skipped poses for E01–E04** | **NOT SUPPLIED.** Skipped **0** is established for the **three vegetation elements only** |

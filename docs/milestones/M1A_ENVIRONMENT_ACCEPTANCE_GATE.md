@@ -83,11 +83,11 @@ wait three minutes, then `env status`, `visual status`, `memory`.
 | **DMA errors** | **0** | **0** over 42,312 frames | |
 | **Stall recoveries** | **0** | **0** | |
 | Worst dirty area | **matches the compile-time constant** | **36,308 px — exactly the constant** | If it exceeded `worst_dirty_px()`, merging or overflow would be widening regions and every other figure would be suspect |
-| `most in one update` | up to **12** | **NOT SUPPLIED** | Without it, the 36,308 px observation cannot be attributed to a natural alignment rather than to `env on`, which forces all twelve to commit |
+| `most in one update` | up to **12** | **NOT SUPPLIED** (printed; truncated) | Without it, the 36,308 px observation cannot be attributed to a natural alignment rather than to `env on`, which forces all twelve to commit. **A `forced` / `natural` split is proposed** — `INSTRUMENTATION_PROPOSAL.md` §3b |
 | `env updates` / `with a redraw` | reported | **NOT SUPPLIED** | Without it the per-element counts are not rates |
 | Dirty-list overflow flag | **never set** | **NOT SUPPLIED** | Twelve regions against 40 makes it very unlikely, but it is reported |
 | `combined pattern` | the computed LCM | **951,720,000 ms, as computed** | |
-| **Application update rate** | **reported** — no threshold | **NOT SUPPLIED** | The provisional 30 FPS target is a target, not a result. **R25 remains open** |
+| **Application update rate** | **reported** — no threshold | **NOT SUPPLIED**, though it **is** measured and printed | A capture problem, not a measurement gap. Two cautions: environment mode is **unpaced**, so the figure is a free-running tick rate; and the number worth quoting is **`drawn / elapsed`**. **R25 remains open** |
 | Panel refresh | reported | **57.7244 Hz** against 57.726 computed — 0.003% | Third independent confirmation of the timing arithmetic |
 | Worst total update | reported | **15,565 µs** — 46.70% of the 30 FPS budget, **89.8% of one panel frame** | Both denominators matter; neither establishes the application frame rate |
 | Heap used | **0 bytes** | **0** | No dynamic allocation after init |

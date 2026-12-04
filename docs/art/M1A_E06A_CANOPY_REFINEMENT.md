@@ -1,283 +1,446 @@
-# E06-A — Canopy Refinement: Proposal and Candidate Regions
+# E06-A — Canopy Refinement: Artistic and Technical Contract
 
-**Prepared 2026-12-04 after the owner's E05 review found the canopy too subtle.**
+**Preparation authorised 2026-12-04, after the owner's E05 review found the
+canopy too subtle and the telemetry confirmed it was working.**
 
 **Specification and analysis only. No artwork is generated, no replacement
-artwork is produced, and nothing is implemented.** The existing canopy animation
-is retained unchanged as the baseline.
+artwork is produced, no firmware is altered.** The existing canopy animation is
+retained unchanged as the comparison baseline.
 
 | | |
 |---|---|
-| What the owner said | **Canopy: too subtle.** Willow and flowers: appropriate |
-| What is locked | **The willow and the flowers**, artwork and timing. A global increase is not wanted |
-| What is retained | **The existing canopy animation**, as the comparison baseline |
-| What this document is | A targeted proposal for the canopy **alone** |
+| What the owner reported | **Canopy: too subtle.** Willow: appropriate. Flowers: appropriate. Overall vitality: insufficient |
+| What the telemetry reported | **Canopy: 795 frame changes, 0 skipped**, against 797 predicted |
+| **Therefore** | **An artistic refinement, not a renderer defect.** The clock, the sequence, the resting hold and the dirty-marking are all correct |
+| What is locked | **Willow and flower artwork and timing**; the Candidate B background; all E01–E04 production artwork and timings |
+| What is retained | **The existing canopy artwork**, as the comparison baseline |
+| What is excluded | A **global** increase in vegetation movement |
 
 ---
 
-## 1. Why the canopy failed and the flowers did not
+## 1. Why the canopy failed — measured, not assumed
 
-The owner's per-element verdict is more informative than a single judgement,
-because two of the three elements sit within 0.1 px of each other in
-displacement and only one works.
+The per-element verdict is more useful than a single judgement, because two
+elements sit within 0.1 px of each other in displacement and only one works.
 
-| | Moving footprint | Max tip displacement | Verdict |
-|---|---|---|---|
-| E05-A willow | 875 px | 2.65 px | **Appropriate** |
-| E05-C flowers | 404 px | 2.05 px | **Appropriate** |
-| **E05-B canopy** | **195 px** | **1.95 px** | **TOO SUBTLE** |
+| | Moving footprint | Max tip displacement | px per band | Verdict |
+|---|---|---|---|---|
+| E05-A willow | **875 px** | 2.65 px | 448 | **Appropriate** |
+| E05-C flowers | **404 px** | 2.05 px | 467 | **Appropriate** |
+| **E05-B canopy** | **195 px** | **1.95 px** | **330** | **TOO SUBTLE** |
 
-> **Footprint, not displacement, is what failed.** 1.95 px against 2.05 px is
-> not a perceptible difference in how far a leaf travels. 195 px against 404 is
-> a factor of two in how much of the scene moves at all — and 404 px is itself
+> **Footprint decided it, not displacement.** 1.95 px against 2.05 px is not a
+> perceptible difference in how far a leaf travels. **195 px against 404 is a
+> factor of two in how much of the scene moves at all** — and 404 px is itself
 > only 0.18% of the panel.
 
-**So the refinement is primarily about area, and only secondarily about
-amplitude.** That is the opposite of the obvious reading of "too subtle", and it
-is what the candidate regions below are sized for.
+### The perceptibility criterion this gives us
 
-### The measured ceiling
+**The panel has now bracketed the threshold**, which no analysis could do:
 
 | | |
 |---|---|
-| Foliage on the panel | **30,597 px** |
-| **Foliage within 3 px of visible sky** — the legible moving edge | **4,218 px** |
-| What the current canopy element reaches | **360 px of that**, 8.5% |
-| What it actually moves | **195 px**, 4.6% |
+| **195 moving px — fails** | measured |
+| **404 moving px — passes** | measured |
+| **Therefore the threshold lies between them** | and is the first empirical figure this project has for "visible vegetation" |
+| **Design target for E06-A** | **≥ 600 moving pixels**, a 50% margin above the known-good 404 |
+| Stretch target | ≈ 875, matching the willow, which the owner called appropriate rather than merely visible |
 
-**The canopy's silhouette against sky is where movement reads**, because that is
-where a leaf displacing by two pixels changes a pixel from green to blue rather
-than from one green to a slightly different green. 4,218 px is the budget
-nature provided; the current element uses a twentieth of it.
+**This is the criterion §4 of the brief asks for.** It replaces "pick a cluster
+with a clean silhouette" — which is how the 195 px element was chosen, and which
+optimised for the wrong thing.
+
+### The mistake to avoid, named
+
+> *Avoid the previous mistake of selecting vegetation solely because it is
+> inexpensive to animate.*
+
+The current element is the **cheapest** vegetation rectangle in the scene and
+the **least band-efficient** (§6). It was chosen because its leaf cluster has
+the highest sky-border fraction on the whole tree — **14.4%, the best in the
+tree** — which was a sound instinct applied to a 229-pixel cluster. **Cheapness
+and a clean silhouette are both necessary and neither is sufficient.**
 
 ---
 
 ## 2. Annotated diagrams
 
 In `assets/e06_prep/`. **Diagnostic annotations, not artwork.** No approved
-pixel is modified.
+pixel is modified and no replacement artwork is generated.
 
-| File | What it shows |
-|---|---|
-| `annotated_e06a_regions_480.png` | The full background: the three candidate rectangles in **green**, the **current** canopy element in **magenta**, the twelve locked rectangles in **red**, and every sky-adjacent foliage pixel on the panel tinted **cyan** — so the legible moving edge is visible as a shape rather than a number |
-| `annotated_canopy_3x.png` | `[70,0]`–`[290,150]` at 3×. The candidates, the branch they hang from, and the current element inside A1 |
-| `annotated_canopy_outer_4x.png` | `[200,0]`–`[290,60]` at 4×. The outer tip, where the branch ends over the roof ridge |
-
-**What the enlarged view shows that the numbers do not:** the current element is
-an isolated spray surrounded by a much larger leaf curtain that was left still,
-and the major branch runs along the top edge of candidate A1 — which is the
-attachment point the movement must taper to.
+| File | Scale | What it shows |
+|---|---|---|
+| `annotated_e06a_regions_480.png` | **native** | All three candidates, the current element in **magenta**, the twelve locked rectangles in **red**, and **every sky-adjacent foliage pixel on the panel** tinted cyan — the legible moving edge as a shape rather than a number |
+| `variation_a_480.png` / `variation_a_4x.png` | **native** / **4×** | Variation A: A1 alone. The 4× view is the one that makes the case — the current magenta element is a small spray inside a much larger leaf curtain that was left still |
+| `variation_b_480.png` / `variation_b_3x.png` | **native** / **3×** | Variation B: A1 + A2 |
+| `variation_c_480.png` / `variation_c_3x.png` | **native** / **3×** | Variation C: A1 + A2 + A3 |
+| `band_cost_3x.png` | **3×** | The same three regions with **staging-band boundaries** drawn in blue — the cost §6 is about |
+| `annotated_canopy_3x.png`, `annotated_canopy_outer_4x.png` | 3× / 4× | The branch structure and the outer tip |
 
 ---
 
-## 3. The great tree's structure, measured
+## 3. The tree, surveyed
 
 | | |
 |---|---|
 | **Trunk** | `x 0–60`, full height. **Static, and must remain so** |
 | **Major branches** | Sweeping right from the trunk at `y ≈ 30–100`, reaching `x ≈ 250`. **Static** |
-| **Leaf masses** | Hanging below and beyond the branches |
-| Largest connected foliage components | `[37,13,79,43]` 905 px · `[195,0,52,48]` 601 px · `[100,0,66,30]` 592 px · `[0,0,33,55]` 569 px |
-| The component the current element animates | **`[173,37,22,28]`, 229 px** — the 14th largest on the tree |
-
-**The current element animates the one cluster with the cleanest sky
-silhouette**, which was the right instinct and the wrong size: that cluster has
-the highest sky-border fraction of any on the tree (14.4%) but only 229 px of
-foliage in it.
+| **Foliage on the panel** | 30,597 px |
+| **Foliage within 3 px of visible sky** — the legible moving edge | **4,218 px** |
+| What the current element reaches | **360 px of it**; it moves **195** |
+| Largest connected foliage components | `[37,13,79,43]` 905 px · `[195,0,52,48]` 601 · `[100,0,66,30]` 592 · `[0,0,33,55]` 569 |
+| The component the current element animates | **`[173,37,22,28]`, 229 px** — 14th largest, highest sky-border fraction |
 
 ### Silhouette density, by 10×10 block
 
 Sky-adjacent foliage, `x 90–270`, `y 0–130`. The three bands the candidates
-follow are visible as three clusters of high numbers:
+follow are the three clusters of high numbers:
 
 ```
         90 100 110 120 130 140 150 160 170 180 190 200 210 220 230 240 250 260
    0     0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0  11
-  10     0   0   0   1   0   0   0   0   0   0   0   0   0   5  25  22  27  45   <- band 2
+  10     0   0   0   1   0   0   0   0   0   0   0   0   0   5  25  22  27  45   <- A2
   20     0   0   0   3   0   0   0   0   0   4   3   0   0   3  36   6  34   0
   30     0   0   6   1   0   0   0   0   6  39  31  23   0   0   9   8   0   0
-  40     0   0   0   6  32  27  34  27  29  35   9  38  34  35  26   0   0   0   <- band 1
+  40     0   0   0   6  32  27  34  27  29  35   9  38  34  35  26   0   0   0   <- A1
   50     0   0  15  23   2  13  14  34  55  56  27   0   0   0   0   0   0   0
   60     0   0   9   6   2   0   0   2   7  26   0   0   0   0   0   0   0   0
   70     1   0   4  25  10   0   0   0   0   0   0   0   0   0   0   0   0   0
-  80    33  24  31  44   0   0   0   0   0   0   0   0   0   0   0   0   0   0   <- band 3
+  80    33  24  31  44   0   0   0   0   0   0   0   0   0   0   0   0   0   0   <- A3
   90    11  37   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0
  100     0   1  28  38  16   0   0   0   0   0   0   0   0   0   0   0   0   0
  110     0   8  18  20   5   0   0   0   0   0   0   0   0   0   0   0   0   0
  120     7   8   8  26   2   0   0   0   0   0   0   0   0   0   0   0   0   0
 ```
 
----
+### The three candidate regions
 
-## 4. Candidate regions
+| | | Rect | Area | Foliage | Sky | Silhouette | Bark | Bands | px/band |
+|---|---|---|---|---|---|---|---|---|---|
+| **A1** | main hanging fringe | `[126,26,92,48]` | **4,416** | 1,196 | 2,055 (46.5%) | **616** | 67 | **5** | **883** |
+| **A2** | outer tip, over the roof ridge | `[218,0,60,32]` | **1,920** | 610 | 512 (26.7%) | 1 | **3** | 640 |
+| **A3** | lower sprays | `[86,74,54,58]` | **3,132** | 699 | 1,594 (50.9%) | 15 | **5** | 626 |
+| | *current E05-B* | `[159,35,40,33]` | *1,320* | *465* | *568* | *360* | *1* | *4* | *330* |
 
-**Three rectangles, following the three silhouette bands. All disjoint from each
-other and from every locked rectangle.**
+**All three are disjoint from each other and from every locked rectangle.** A1
+overlaps **only** the current canopy element, which it supersedes — §8 explains
+how both can ship.
 
-| | Element | Rect | Area | Foliage | Sky | **Silhouette** | Bark |
-|---|---|---|---|---|---|---|---|
-| **A1** | main hanging fringe | **`[126,26,92,48]`** | **4,416** | 1,196 | 2,055 | **616** | 67 |
-| **A2** | outer tip, over the roof ridge | **`[218,0,60,32]`** | **1,920** | 610 | 512 | **226** | 1 |
-| **A3** | lower sprays | **`[86,74,54,58]`** | **3,132** | 699 | 1,594 | **450** | 15 |
-| | **All three** | | **9,468 — 4.11% of the panel** | | | **1,292 of 4,218 (31%)** | |
-| | *current E05-B, for comparison* | `[159,35,40,33]` | *1,320* | *465* | *568* | *360* | *1* |
-
-### A1 — the main hanging fringe. **The one that matters.**
-
-| | |
+| Region | Attachment, displacement space, and reconstruction |
 |---|---|
-| What it is | The leaf curtain hanging below the major branch, between the trunk and the outer tip. **It contains the current element entirely** |
-| Why it is the priority | **616 silhouette pixels against the current element's 360**, in a contiguous mass rather than one isolated spray. It is the shape the eye reads as "the edge of the tree" |
-| The branch | **67 bark pixels along its upper edge** — the attachment point. Displacement must taper to **zero** there |
-| 46.5% sky | Leaves have somewhere to move *into*, which is what makes displacement visible |
-| Relationship to the current element | **A1 supersedes it.** §6 explains how both can ship |
-
-### A2 — the outer tip
-
-| | |
-|---|---|
-| What it is | The last leaf mass at the branch's end, hanging over the cottage roof ridge against open sky |
-| Why it is attractive | **The farthest point from the trunk**, so it is where real wind amplitude would be greatest — and the only candidate with essentially **no bark in it** (1 px), so nothing inside it has to stay rigid |
-| Caution | It sits directly above the roof. The roofline is approved scenery and **must not change**; the rectangle's lower rows contain sky and roof tiles that stay byte-identical |
-
-### A3 — the lower sprays
-
-| | |
-|---|---|
-| What it is | Leaves hanging below the branch on the trunk side, against the distant hillside |
-| **The honest caveat** | Its backdrop is **mostly hazy distant hills, not sky.** The 450 silhouette figure counts the sky that is visible there, but much of what a leaf would move across is blue-green hill at a similar tone. **Displacement will read less strongly here than in A1 or A2 for the same pixel distance** |
-| Verdict | **Lowest priority of the three.** Worth proposing because it is the only candidate on the trunk side, and a breeze that moves only the right half of a tree looks odd — but it buys the least per pixel |
-
-### Disjointness
-
-| | |
-|---|---|
-| A1, A2, A3 pairwise | **disjoint** |
-| Against all twelve locked rectangles | **disjoint** — A2 and A3 have no overlap with anything; A1 overlaps **only** the current canopy element, which it replaces |
-| Rectangles after refinement | **14** (12 − 1 + 3) |
-| Pairs to assert | **91** |
+| **A1** | **The branch runs along its upper edge — 67 bark pixels.** That is the attachment point, and displacement must taper to **zero** there. 46.5% sky gives the leaves somewhere to move *into*, which is what makes displacement visible; a vacated pixel exposes **sky**, which the artist paints directly |
+| **A2** | **1 bark pixel** — nothing inside it must stay rigid, so it is the freest of the three. It is also the **farthest point from the trunk**, where real wind amplitude would be greatest. Its lower rows contain **approved roof tiles**, which must stay byte-identical |
+| **A3** | 15 bark px. **Its backdrop is mostly hazy distant hill, not sky** — the 50.9% "sky" figure counts what the classifier sees, and much of what a leaf would move across is blue-green hill at a similar tone. **The same pixel distance reads less strongly here**, so A3 buys the least per pixel. Reconstruction is also hardest here |
 
 ---
 
-## 5. Coordinated movement, and not animating the tree as one object
+## 4. The three artistic variations
 
-The owner's constraint is explicit: **do not animate the entire tree as one
-rigid object.** Three separate elements satisfy it structurally, and the timing
-is what makes them read as one breeze rather than three twitches.
+**Exploration directions, not approved production assets.** Displacement and
+timing are the art agent's to determine from the actual artwork.
 
-| | |
-|---|---|
-| **The mechanism already exists** | `phase_offset_ms`, used by E05 at 0 / 440 / 880 ms |
-| **A travelling gust** | Offsets ordered by distance from the trunk — A3 first, then A1, then A2 — make the gust appear to move outward along the branch. A real gust crossing a tree does exactly that |
-| The tension, stated | A legible travelling breeze wants the three to share a cycle length. E05's three elements deliberately do **not** share one (5,000 / 6,180 / 6,160 ms), which is what stretches the combined pattern to 11.0 days. **Three canopy elements on one shared cycle with ordered offsets would shorten the combined pattern** |
-| How much | If all three canopy elements share a 6,000 ms cycle, the twelve-element pattern recomputes; the exact figure depends on the final set and should be computed before anything locks, not estimated here |
-| **Recommendation** | **Share a cycle across the three canopy elements, with ordered offsets.** A tree whose three parts move on unrelated rhythms does not look like one tree in wind, and that is the defect the owner is asking to fix |
-
-### Preserving the silhouette
+### Variation A — Moderate
 
 | | |
 |---|---|
-| What must not happen | The tree's outline changing shape in a way that reads as the tree *growing* or *shrinking* |
-| How it is bounded | Every frame is compared against the approved background inside a permitted-change mask, so the artist declares exactly which pixels may change. **A mask that stops a few pixels inside the outermost leaves preserves the silhouette by construction** |
-| The trade | A mask that preserves the outline exactly also prevents leaves moving *into* sky, which is where movement reads most. **This is an artistic judgement, and it is the central one in this refinement** |
-| Our recommendation | Let the outer leaves move into sky — that is the point — but keep the *extent* of the silhouette roughly constant: a leaf that moves right should leave sky behind it, not extend the canopy |
+| **Shape** | **One region: A1 `[126,26,92,48]`**, 4,416 px, 5 bands |
+| What moves | The main hanging leaf curtain, as one coherent mass, with a gentle sway |
+| Target moving footprint | **≥ 600 px**, against the current 195 and the known-good 404 |
+| Timing | One cycle, the art agent's choice. The existing gust-plus-hold shape applies |
+| **Why this is the recommended starting point** | It needs **no new mechanism**, replaces exactly the element the owner rejected, adds **one** band-commit over the current element, and is the **most band-efficient** candidate at 883 px/band |
+| Cost | worst dirty **15.76% → 17.10%**, flash **→ 11.28%** |
 
-### Background reconstruction
-
-Same contract as E05, and easier here than anywhere so far:
+### Variation B — Expressive
 
 | | |
 |---|---|
-| A1 | 46.5% sky. A leaf vacating a pixel exposes **sky**, which the artist paints directly |
-| A2 | 26.7% sky plus roof tiles. Sky above, approved roof below — both known and static |
-| A3 | 50.9% "sky" by the classifier, much of it **hazy hill**. The hardest of the three |
-| Proven at build time | Frame 0 and the final logical phase must be **byte-identical to the approved background over the whole rectangle**, as for all E05 vegetation |
+| **Shape** | **Two regions: A1 + A2**, 6,336 px, 8 bands |
+| What moves | The main curtain, plus the outer tip over the roof ridge — **more noticeable movement in the place where wind would actually be strongest** |
+| Why these two and not three | A2 is the freest region (1 bark px) and the most physically plausible place for larger amplitude. **A3 is held back** because its hill backdrop weakens the read |
+| Timing | Two cycles. Independent, or related — §5 |
+| Cost | worst dirty **→ 17.94%**, flash **→ 11.51%**, **+4 band-commits** over the current element |
+
+### Variation C — Passing breeze
+
+| | |
+|---|---|
+| **Shape** | **Three regions: A1 + A2 + A3**, 9,468 px, 13 bands |
+| What moves | A gust that **progresses along the branch and settles** — A3 nearest the trunk first, then A1, then A2 at the tip |
+| **How** | **`phase_offset_ms`, which already exists** and is already in use at 0 / 440 / 880 ms across the E05 elements. Offsets ordered by distance from the trunk make the gust appear to travel outward |
+| **The requirement that makes it work** | **The three must share one cycle length.** Three regions on unrelated rhythms do not read as one gust; they read as three patches twitching |
+| **The cost of that requirement** | §5b. It is a timing consequence, not a performance one |
+| Cost | worst dirty **→ 19.30%**, flash **→ 11.88%**, **+9 band-commits** over the current element |
+| Honest note | **The most expensive variation and the one whose extra region buys the least**, because A3's backdrop is hill. It is proposed because a breeze that moves only the right half of a tree looks odd, and that is an artistic argument rather than a measured one |
+
+### What all three must preserve
+
+| | |
+|---|---|
+| Trunk and major branches | **Completely still** |
+| **The tree's silhouette extent** | Leaves may move **into** sky — that is the point — but the canopy's outline must not read as growing or shrinking. A leaf moving right should leave sky behind it |
+| Every pixel outside the permitted-change mask | **Byte-identical to the approved background** |
+| **Frame 0 and the final logical phase** | **Byte-identical to the approved background over the whole rectangle** — the E05 vegetation contract, unchanged |
 
 ---
 
-## 6. How both the baseline and the refinement can ship
+## 5. Timing
 
-**A1 contains the current element, so they cannot both be enabled: two elements
-may not own a pixel.** But the owner asked for the existing canopy to be
-retained for comparison, and there is a precedent for exactly this.
+### 5a. The mechanism is unchanged
 
 | | |
 |---|---|
-| The precedent | `env currents 200 | 280` — the approved default and a diagnostic alternative, selectable at run time, both in flash, one active at a time |
-| **The proposal** | **`canopy baseline | refined`** — the delivered 40×33 element and the refined set as mutually exclusive variants of the same slot |
-| What it costs | Flash for both atlases, which is cheap, and one selector. **No overlap problem**, because only one variant is ever enabled |
-| **What it buys** | The amplitude question gets settled **by A/B on the panel in one session**, instead of by argument. That is how the smoke variants were meant to be compared, and it is the cheapest way to avoid a second round of "still too subtle" |
+| Opaque RGB565 tiles | **Reused** |
+| Phase-to-frame sequence | **Reused** |
+| Deterministic RGB565 deduplication, derived from the pixels | **Reused** |
+| **Explicit-duration resting holds** | **Reused.** The canopy's current 3,100 ms hold is 14.09 phases of 220 ms, and that is why holds are durations |
+| Zero redraws while resting | **Reused** — and now **measured**: 1,699 avoided redraws against 1,703 predicted |
+| Independent elapsed-time clocks | **Reused** |
+| Stationary-pixel protection | **Reused** |
+| Run-time foliage deformation | **EXCLUDED** |
 
-**This is the recommended shape of the deliverable**, and it is why the proposal
-does not simply replace the element.
+### 5b. One number is holding up the 11-day combined pattern, and it is fragile
+
+The twelve-element combined pattern is **951,720,000 ms — 11.02 days**. It is
+worth knowing where that comes from before the canopy's cycle changes:
+
+| | |
+|---|---|
+| The other eleven elements alone | **9,240,000 ms — 2.57 hours** |
+| **The canopy's 6,180 ms cycle** | `6,180 = 2² × 3 × 5 × 103`. **The factor of 103 is unique in the scene**, and multiplying 2.57 hours by 103 is what gives 11.02 days |
+
+| Canopy cycle | Combined pattern |
+|---|---|
+| **6,180 ms (today)** | **11.02 days** |
+| 5,940 ms | 0.96 days |
+| 6,600 ms | **0.11 days — 2.6 hours** |
+
+> **The 11-day figure is a byproduct of an arbitrary cycle length, not a designed
+> property.** A refinement that changes the canopy's cycle will very probably
+> lose it, and **that is not a defect** — 2.6 hours is already far beyond
+> anything an observer could learn. It is recorded so nobody later reports a
+> regression in a number that was never engineered.
+>
+> **The art agent should choose the cycle the artwork needs.** If a long
+> combined pattern is wanted for free, a cycle with a large prime factor
+> provides it; nothing requires one.
+
+**For Variation C**, keeping the shared cycle at **6,180 ms** preserves the
+11.02-day pattern, because the factor stays in the set. That is the cheapest way
+to have both the travelling gust and the long pattern.
+
+---
+
+## 6. One larger region, or several smaller ones?
+
+**This is the question §6 of the brief asks, and the telemetry answers it.**
+
+### Synchronisation is paid per BAND, not per region
+
+`commit_physical_region()` writes a region **band by band** — 12 physical rows
+at a time — and **each band may wait for the scanout beam to leave its window**.
+From the measured session:
+
+| | |
+|---|---|
+| Element commits over the counted ≈704 s | ≈ **35,907** |
+| **Band commits** over the same interval | ≈ **162,556** — a mean of **4.53 bands per element commit** |
+| **Beam waits reported** | **4,065** |
+| **So the fraction of band commits that actually blocked** | **≈ 2.50%** |
+| **Worst single beam wait** | **1,874 µs** — longer than a whole 986 µs blanking interval |
+
+**A band is the unit of synchronisation. Pixels are not.** So the right cost
+metric for a region is **pixels per band**, and the current canopy element is
+the worst in the entire scene:
+
+| | px/band |
+|---|---|
+| E03-A3 outflow | **1,376** |
+| E03-A2 middle | 1,064 |
+| E03-B bridge | 917 |
+| **A1 (proposed)** | **883** |
+| E01 waterwheel | 830 |
+| E02-B wake | 680 |
+| A2 (proposed) | 640 |
+| A3 (proposed) | 626 |
+| E05-C flowers | 467 |
+| E05-A willow | 448 |
+| E04 smoke | 412 |
+| E03-A1 approach | 383 |
+| **E05-B canopy (current)** | **330 — least efficient in the scene** |
+
+### And the consequence for splitting
+
+**Bands are horizontal strips, so how a region is split matters more than how
+much is split.**
+
+| | Pixels | Bands | |
+|---|---|---|---|
+| A1 as **one** region | 4,416 | **5** | |
+| A1 as **three side-by-side columns** | 4,320 | **15** | **3.0× the bands for the same pixels** |
+| A1 as **three stacked rows** | 4,416 | **7** | 1.4× — only the partial bands at each seam |
+
+> **Horizontal splitting triples the synchronisation cost; vertical stacking is
+> nearly free.** Three columns each span the same five rows of bands, so each
+> pays all five.
+
+### The recommendation that follows
+
+| | |
+|---|---|
+| **Prefer one larger region** where the artwork allows it | A1 at 883 px/band is nearly three times as efficient as the element it replaces |
+| **Never split a cluster into side-by-side columns** | It is the single most expensive shape available |
+| Where several regions are genuinely wanted — Variation C | **Separate them vertically**, which A1/A2/A3 already are: bands 2–6, 0–2 and 6–10 |
+| **Total dirty area is not the whole cost** | Variation C adds 8,148 px over the current element **and 9 band-commits**. The pixels are 22% of the panel's worth; the bands are a 3.25× increase in synchronisation opportunities for this element |
+| What is not claimed | **A µs figure per band.** `EnvStats::beam_wait_us` is accumulated by the firmware and **never printed by `env status`** (§9), so the *mean* wait is unknown — only the count and the worst |
 
 ---
 
 ## 7. Resource projections
 
-**Baseline: the measured twelve-element E05 firmware. All E06-A figures are
-calculated, not measured.**
+**Baseline: the measured twelve-element session, `M1A_E05_TELEMETRY.md`.**
 
-| Option | Net dirty change | Worst unmerged | Share | Flash change | Flash total |
-|---|---|---|---|---|---|
-| Today, twelve elements | — | **36,308 px** | **15.76%** | — | **10.85%** |
-| **A1 only** | **+3,096** | **39,404 px** | **17.10%** | +72,480 B | **11.28%** |
-| A1 + A2 | +5,016 | 41,324 px | 17.94% | +110,880 B | 11.51% |
-| A1 + A2 + A3 | +8,148 | 44,456 px | 19.30% | +173,520 B | 11.88% |
+| Measured baseline | |
+|---|---|
+| Maximum observed dirty area | **36,308 px (15.76%)** |
+| Worst composition | **12,434 µs** |
+| Worst total update | **15,565 µs** — 46.70% of the 30 FPS budget |
+| Worst framebuffer write | **873 µs** (a sum across commits — R46) |
+| Flash utilisation | **10.85%** |
+| Conservative SRAM above the reserve | **19,088 B** (build-time accounting, retained per §1 of the brief) |
 
-Flash assumes **10 runtime frames** per element after deduplication, and nets
-off the existing canopy's 15,840 B. Keeping the baseline variant in flash as
-well adds its 15,840 B back.
+### Per variation
+
+| | Regions | Area | Bands | Net dirty | **Worst dirty** | Flash | Env regions |
+|---|---|---|---|---|---|---|---|
+| Today (current canopy) | 1 | 1,320 | 4 | — | **36,308 (15.76%)** | 10.85% | 12 |
+| **A — Moderate** | **1** | 4,416 | **5** | **+3,096** | **39,404 (17.10%)** | **11.28%** | **12** |
+| **B — Expressive** | **2** | 6,336 | **8** | **+5,016** | **41,324 (17.94%)** | **11.51%** | **13** |
+| **C — Passing breeze** | **3** | 9,468 | **13** | **+8,148** | **44,456 (19.30%)** | **11.88%** | **14** |
+
+Flash assumes **10 runtime frames** per region after deduplication and nets off
+the current canopy's 15,840 B. Retaining the baseline variant in flash for
+comparison (§8) adds its 15,840 B back.
 
 | | |
 |---|---|
-| **Resident SRAM for artwork** | **0** — read from flash in place |
-| Renderer state per element | ≈ 24 B |
-| Two more elements (A2, A3) | ≈ **48 B** of static SRAM |
-| 16 KiB reserve | **PRESERVED** — 35,472 B free today |
-| Flash read, worst, A1+A2+A3 | **2.67 MB/s** at 30 FPS, against the 3.46 MB/s costed point |
-| SRAM traffic, worst | 8.00 MB/s, plus the 26.6 MB/s scanout |
-| Dirty regions | **14**, against `kMaxDirtyRegions` 40 |
+| **Resident artwork SRAM** | **0** — read from flash in place, as every element is |
+| Renderer state per extra element | ≈ **24 B** static |
+| Variation C's two extra elements | ≈ **48 B** of the 19,088 B conservative budget — **0.25%** |
+| 16 KiB reserve | **PRESERVED** in all three |
+| Dirty-region list | 12–14 regions against `kMaxDirtyRegions` **40** |
 
-**Flash is not a constraint and SRAM is not a constraint.** The constraint worth
-watching is the worst-case dirty area: 19.30% for the full set, against a 15.76%
-figure the owner has just confirmed produces no visible stutter. **That is a
-3.5-point step, and it should be measured rather than assumed.**
+### Forced redraws are not naturally coincident phase changes
 
----
-
-## 8. Recommendation
+**This distinction matters for interpreting every figure above**, and it is why
+the 36,308 px observation is weaker evidence than it looks:
 
 | | |
 |---|---|
-| **Commission A1 alone first** | 4,416 px, +0.43% flash, **616 silhouette pixels against the current 360**. It is the mass the eye reads as the tree's edge, and it supersedes the element the owner rejected |
-| **Deliver it as a selectable variant** | `canopy baseline | refined`, so the A/B happens on the panel |
-| Then measure | Worst case rises 15.76% → 17.10%. The first time one measurement would be compared against another |
-| **A2 second** | Cheap, 1,920 px, and the farthest point from the trunk — the most physically plausible place for larger amplitude |
-| **A3 last, or not at all** | Its backdrop is hill rather than sky, so it buys the least per pixel |
-| **Amplitude** | Larger than 1.95 px, and the art agent should deliver **two amplitudes** of A1 for comparison. The willow's approved 2.65 px over 875 px is the known-good reference point |
+| **A forced full-element redraw** | `env_enable()` calls `force_redraw()`, so `env on` makes **all twelve elements commit in the next tick** regardless of their phases. That alone produces **36,308 px** |
+| **A naturally coincident phase change** | Twelve independent clocks crossing a boundary in the same update. Simulation puts it at **about once an hour** — so in a 733 s session one would expect **0.2** of them |
+| **What the statistics cannot tell us** | Which one happened. `every element changed` and `most in one update` are **printed by the firmware but were truncated from the capture** |
+| **What is nonetheless established** | The renderer **did** commit 36,308 px in one update, at 15,565 µs and zero errors. **The worst case is affordable** — only its natural frequency is unknown |
+| **Why it matters here** | Each variation's "worst dirty" figure above is a **forced-redraw** figure. The *natural* worst case for Variation C is rarer still, because three canopy regions sharing one cycle change together but need the other nine to coincide as well |
 
-> **The one thing to avoid:** fixing "too subtle" by increasing displacement
-> alone. The measured evidence says footprint is what failed — the flowers work
-> at 2.05 px — so a canopy that moves 1,196 foliage pixels by 2.5 px should
-> read correctly, and one that moves 195 pixels by 5 px would probably read as
-> a twitch.
+### Linear extrapolation is not a bound
+
+> *Do not treat linear rendering-area extrapolation as a guaranteed performance
+> bound.*
+
+**Adopted.** The measured cost is **0.429 µs of total update per dirty pixel**
+and **0.024 µs of framebuffer write per dirty pixel**, and scaling those gives:
+
+| | Linear projection of total update | Share of the 33,333 µs budget |
+|---|---|---|
+| A | ≈ **16.9 ms** | 50.7% |
+| B | ≈ **17.7 ms** | 53.2% |
+| C | ≈ **19.1 ms** | 57.2% |
+
+**These are the optimistic bound, not estimates.** Cost is not linear in area
+because:
+
+| | |
+|---|---|
+| **Synchronisation is per band** | Variation C adds 9 band-commits, each a fresh opportunity to block for up to 1,874 µs |
+| Composition dominated the worst update | 12,434 µs of the 15,565 µs, and composition is per band as well |
+| More regions means more fixed per-region overhead | Not just more pixels in one region |
+
+**The only way to know is to measure at each step**, which is why §10 recommends
+one variation at a time.
+
+### Capacity reserved for what comes later
+
+| | Worst dirty | + ten inhabitants (17,680 px) + twelve wildlife objects (2,544 px) |
+|---|---|---|
+| **A** | 39,404 (17.10%) | **59,628 px — 25.88%** |
+| **B** | 41,324 (17.94%) | **61,548 px — 26.71%** |
+| **C** | 44,456 (19.30%) | **64,680 px — 28.07%** |
+| *the figure `M1A_PLAN.md` §5 costed* | | *57,600 px — 25%* |
+
+> **All three variations leave the eventual full workload above the 25% costed
+> point**, by 0.9, 1.7 and 3.1 points respectively. That figure is a planning
+> reference rather than a limit, and the all-opaque-tile format decision already
+> put the measured flash rate well below its bandwidth equivalent — but
+> **Variation C spends a third of the remaining margin on the canopy's least
+> valuable region**, and that is the trade to be aware of.
+>
+> **Also note that `kMaxDirtyRegions` already needs raising** for the
+> moving-object workload (R38, reopened): 14 environmental regions plus ten
+> inhabitants and twelve wildlife objects is **58 rectangles before merging**
+> against a limit of 40. Variation C's two extra regions make that marginally
+> worse, and the fix is independent of this contract.
 
 ---
 
-## 9. Acceptance criteria
+## 8. How the baseline and the refinement both ship
+
+**A1 contains the current element, so they cannot both be enabled** — two
+elements may not own a pixel. But the owner requires the existing canopy to be
+retained for comparison, and there is a precedent.
+
+| | |
+|---|---|
+| The precedent | **`env currents 200 | 280`** — the approved default and a diagnostic alternative, selectable at run time, both in flash, one active at a time |
+| **The proposal** | **`canopy baseline | refined`** — the delivered 40 × 33 element and the refined region(s) as **mutually exclusive variants of one element slot** |
+| Cost | Flash for both atlases, which is cheap, and one selector. **No overlap problem**, because only one variant is ever enabled |
+| **What it buys** | **The visibility question gets settled by A/B on the panel in one session**, rather than by a second round of "still too subtle" |
+
+**This is the recommended shape of the deliverable**, and it is why the contract
+does not simply replace the element.
+
+---
+
+## 9. Instrumentation this refinement would benefit from
+
+**Specified separately and not implemented:**
+`docs/architecture/INSTRUMENTATION_PROPOSAL.md`.
+
+The two items that bear directly on E06-A:
+
+| | |
+|---|---|
+| **Per-region framebuffer-write duration** (R46) | The current figure is a **sum across every commit in an update**, so it cannot show whether a *larger* region's single write is comfortably inside its window. **That is exactly the question Variation A raises** by making one region 3.3× bigger |
+| **Total beam-wait time in `env status`** | `EnvStats::beam_wait_us` is accumulated by the firmware and **never printed**. Without it the *mean* wait is unknown, so §6's per-band cost model has a count and a worst case but no average |
+
+---
+
+## 10. Acceptance criteria
 
 ### Automated, before any build is handed over
 
 | | |
 |---|---|
-| **Frame 0 and the final logical phase byte-identical to the approved background**, whole rectangle | As for all E05 vegetation |
-| **Zero pixels outside the permitted-change mask differ from the background**, every frame | The trunk, the branches, the roofline and the hillside are in the protected set |
-| **The tree silhouette's extent** | Reported: the outermost changed pixel per row, against the background's outermost foliage pixel. A canopy that grows is a finding |
-| Rectangles disjoint from all others | `constexpr` all-pairs assertion, now 91 pairs |
-| Sequence valid, every runtime frame reachable | |
-| **Moving footprint reported, and compared against the current 195 px** | The number this refinement exists to raise |
+| **Frame 0 and the final logical phase byte-identical to the approved background**, whole rectangle | The E05 vegetation contract, unchanged |
+| **Zero pixels outside the permitted-change mask differ from the background**, every frame | Trunk, branches, roofline, hillside and clouds are in the protected set |
+| **Moving footprint reported, and ≥ 600 px** | §1. The number this refinement exists to raise, with the threshold derived from measurement |
+| **Silhouette extent reported** — outermost changed pixel per row against the background's outermost foliage pixel | **A canopy that grows or shrinks is a finding** |
+| **px/band reported per region** | §6. A region below ≈ 500 px/band should be justified or reshaped |
+| Rectangles disjoint from all others | `constexpr` all-pairs assertion — **66 pairs for A** (12 regions, unchanged count), **78 for B** (13), **91 for C** (14) |
+| Sequence valid, every runtime frame reachable, cycle ends at rest | |
+| Deterministic RGB565 deduplication; source, runtime and sequence counts reported separately | |
+| Combined pattern recomputed and reported | §5b. **Not** required to stay at 11.02 days |
 | Calm checks on the vegetation calibration | |
+| All E01–E05 approved frames byte-identical | Willow and flowers included |
 | Host tests, sanitizers, memory reserve, importer self-test, hygiene | As for every build |
 
 ### Physical, the owner's judgement
@@ -285,30 +448,53 @@ figure the owner has just confirmed produces no visible stutter. **That is a
 | | |
 |---|---|
 | **Is the canopy now visible without looking for it?** | **The primary question**, and the one the current element failed |
-| Side by side with the baseline variant, is the refinement better? | §6 |
-| **Does the tree read as moving in one breeze**, rather than three independent patches? | §5 |
+| **Side by side with the baseline variant, is the refinement better?** | §8 — the comparison the selector exists for |
+| Is the amplitude right, too much, or still too little? | |
+| **Does the tree read as moving in one breeze** rather than as separate patches? | Decisive for Variation C, relevant to B |
+| For C: **does the gust appear to travel** along the branch? | |
 | Do the trunk and the major branches stay completely still? | |
 | **Is the silhouette preserved** — does the tree still have the same outline? | |
-| Does the exposed sky behind moving leaves look right? | |
-| Is the amplitude right, too much, or still too little? | |
+| Does the exposed sky behind moving leaves look right? | The reconstruction, judged |
 | Any rectangle edge visible at `[126,26]`, `[218,0]` or `[86,74]`? | |
+| **Is the scene still peaceful?** | "More vitality" is not "more activity" |
 | No stutter at the recomputed combined period | |
-| Background restores exactly | |
-| 30-minute soak | **Still outstanding from E05** |
+| Background restores exactly — `fbhash` against static Candidate B | |
+| **Still outstanding from E05, and asked again** | The **30-minute soak**, the **application rate**, the **simultaneity counters**, and **per-element skipped poses for E01–E04** |
 
----
-
-## 10. Scope
+### Recommended sequence
 
 | | |
 |---|---|
-| This proposal | **PREPARED. Not commissioned, not approved, not implemented** |
+| **1. Variation A alone**, as a selectable variant | One region, one new band, the most efficient candidate, and it directly replaces the rejected element |
+| 2. Measure | 15.76% → 17.10%. The first measurement-against-measurement comparison this project would have |
+| 3. If A reads correctly, stop there | The owner's objection was the canopy, and A answers it |
+| 4. If more vitality is still wanted | **B before C** — A2 is free of bark, farthest from the trunk and more legible than A3 |
+| 5. C only if a travelling gust is specifically wanted | And then with the shared cycle at 6,180 ms, to keep the long combined pattern |
+
+---
+
+## 11. Scope
+
+| | |
+|---|---|
+| This contract | **PREPARED. Not commissioned, not approved, not implemented** |
 | Replacement canopy artwork | **NOT GENERATED** |
-| The existing canopy animation | **RETAINED unchanged as the baseline** |
-| Willow and flower artwork and timing | **LOCKED** |
-| E01–E04 production assets | **Preserved byte-identically** |
+| Firmware | **UNALTERED** |
+| The existing canopy animation | **RETAINED unchanged as the comparison baseline** |
+| Willow and flower artwork and timing | **LOCKED.** The owner approved their intensity specifically |
+| The Candidate B background, and all E01–E04 artwork and timings | **PRESERVED** |
 | A global vegetation intensity increase | **NOT proposed** |
 | Animating the tree as one rigid object | **EXCLUDED** |
-| Run-time deformation, procedural geometry, alpha blending | **EXCLUDED** |
-| E06-B…E wildlife, leaves, aquatic life | **Separate** — `docs/art/M1A_E06_SCOPE.md` |
-| M1-B, further character production, candidate selection | **NOT STARTED** |
+| Run-time foliage deformation, procedural geometry, alpha blending | **EXCLUDED** |
+| Butterflies, birds, falling leaves, aquatic life, a moving-object renderer | **NOT implemented** — `docs/art/M1A_E06_SCOPE.md` |
+| Weather simulation, further character production, M1-B | **NOT STARTED** |
+| Candidates A and C | **RETAINED** |
+| **Candidate B** | **NOT the final selection** |
+
+**Preserved unchanged:** the single native 480 × 480 RGB565 framebuffer; the
+11,520-byte staging band and staged complete-region composition; beam-aware
+commits; the 15 MHz pixel clock; the **16 KiB SRAM reserve**; flash-resident
+frame-critical assets; no frame-critical microSD access; no continuous
+full-screen redraw; the provisional **30 FPS** target.
+
+**M1-A stops at the E06-A art-agent handoff:** `docs/art/M1A_E06A_ART_PROMPT.md`.

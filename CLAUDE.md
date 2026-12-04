@@ -290,7 +290,11 @@ alternatives rejected. The existing ones:
 | **A sequenced element must END its cycle on runtime frame 0** - that is what lets the hold be "keep showing the last step" with no extra state | `firmware/renderer/environment.cpp`, `sequences_end_at_rest()` |
 | **Skips count DISPLAYED POSES, not logical phases, and the first advance after enable/resume/hold charges none** - an element switched on mid-cycle had been inflating the one telemetry figure the gate requires to be zero | `anim_phase.h`, fixed in v0.2.5 |
 | **Vegetation movement intensity is judged PER ELEMENT, not globally** - the owner approved the willow and the flowers and rejected the canopy. A global increase is explicitly not wanted | `docs/milestones/M1A_E05_PARTIAL_ACCEPTANCE.md` §3 |
-| **FOOTPRINT, not displacement, is what makes vegetation read** - the canopy's 1.95 px over 195 px failed; the flowers' 2.05 px over 404 px passed. 0.1 px of travel is not the difference; a factor of two in moving area is | `M1A_E05_PARTIAL_ACCEPTANCE.md` §3, `M1A_E06A_CANOPY_REFINEMENT.md` §1 |
+| **FOOTPRINT, not displacement, is what makes vegetation read** - the canopy's 1.95 px over 195 px failed; the flowers' 2.05 px over 404 px passed. 0.1 px of travel is not the difference; a factor of two in moving area is. **The panel bracketed the threshold: 195 fails, 404 passes. Target >= 600 moving px** | `M1A_E05_PARTIAL_ACCEPTANCE.md` §3, `M1A_E06A_CANOPY_REFINEMENT.md` §1 |
+| **SYNCHRONISATION IS PAID PER BAND, NOT PER REGION.** `commit_physical_region()` writes 12 rows at a time and each band may wait for the beam - measured, 2.50% of 162,556 band commits blocked, worst 1,874 us. So **px/band is the cost metric**, and **shape beats size**: one region split into three side-by-side columns costs 3x the bands for the same pixels, because every column spans the same rows. Vertical stacking costs 1.4x. **Never split a cluster horizontally** | `M1A_E06A_CANOPY_REFINEMENT.md` §6 |
+| **ENVIRONMENT MODE IS NOT FRAME-PACED** - `visual_tick()`'s `kEnvironment` branch returns before the `g_requested_fps` deadline check, so the loop runs free and `env_tick()` does nothing on most iterations. The 33,333 us budget is a production target, **not a limit that mode enforces**, and the rate worth quoting is **`drawn / elapsed`**, never `ticks / elapsed` | `firmware/diagnostics/visual.cpp`, `INSTRUMENTATION_PROPOSAL.md` §4 |
+| **Most "missing" telemetry was never missing - it was TRUNCATED.** `env status` is ~135 lines and the three report commands ~210; a burst into a bounded scrollback loses the middle. The fix is a compact `env brief` with a terminating `END` marker, so truncation becomes detectable rather than silent | `INSTRUMENTATION_PROPOSAL.md` §1-2 |
+| **The 11-day combined pattern is an ACCIDENT of one cycle length, not a design property** - it exists only because the canopy's 6,180 ms carries a factor of 103. The other eleven elements repeat at 2.57 hours. Do not report its loss as a regression | `M1A_E06A_CANOPY_REFINEMENT.md` §5b |
 | **MOVING OBJECTS BREAK THE PER-ELEMENT COMMIT.** Twelve elements commit independently only because all 66 rectangle pairs are disjoint. A butterfly over the waterwheel puts two owners in one region, which must then be composed COMPLETE and written ONCE - environmental and moving-object rendering must share one dirty list and one composer, or the M0-F blink defect returns | `docs/architecture/MOVING_OBJECTS.md` §1 |
 | **An environmental element must be able to draw its current frame ON DEMAND, not only when its phase changes** - under a shared commit something else can make its rectangle dirty | `MOVING_OBJECTS.md` §5 |
 | **Inhabitants, wildlife and particles are ONE mechanism with different behaviours** - an inhabitant is a moving object with no lifetime. A wildlife-only sprite path would duplicate the character renderer | `MOVING_OBJECTS.md` §3 |
@@ -485,10 +489,13 @@ When you make a new one, add a row and write the rationale next to the code.
 - **Anything composed directly into the framebuffer is visible half-finished.**
   There is no moment when the scanout is not reading it. Compose into staging
   and copy the finished region in.
-- **The application update rate has never been measured** (risk R25). 42,312
-  *panel* frames in 733 s gives 57.7244 Hz, which is the **LCD refresh rate** -
-  a different number from the application render rate by design. Do not quote
-  one as the other, and do not claim an FPS figure: none has been supplied.
+- **The application update rate has never been CAPTURED, but it is measured**
+  (risk R25). `visual.cpp` increments `g_frames` once per update in the
+  environment branch and `visual status` prints the derived rate; it was
+  truncated out of the owner's session. 42,312 *panel* frames in 733 s gives
+  57.7244 Hz, which is the **LCD refresh rate** - a different number from the
+  application render rate by design. Do not quote one as the other, and do not
+  claim an FPS figure: none has been supplied.
 - **`time_us_32()` wraps every ~71.6 minutes**, uncomfortably close to the
   30-minute soak. Use `time_us_64()` for anything cumulative.
 - **The Pico SDK ships its sources as INTERFACE libraries**, so SDK `.c` files

@@ -7,11 +7,15 @@ replacement canopy artwork is generated.
 Prepared after the owner's E05 review: **canopy too subtle; willow and flowers
 appropriate.**
 
-| File | What it shows |
-|---|---|
-| `annotated_e06a_regions_480.png` | The full 480×480 background: the three candidate rectangles in **green**, the **current** canopy element in **magenta**, the twelve locked animation rectangles in **red**, and every sky-adjacent foliage pixel on the panel tinted **cyan** |
-| `annotated_canopy_3x.png` | `[70,0]`–`[290,150]` at 3× — the candidates, the branch they hang from, and the current element sitting inside A1 |
-| `annotated_canopy_outer_4x.png` | `[200,0]`–`[290,60]` at 4× — the outer tip, where the branch ends over the roof ridge |
+| File | Scale | What it shows |
+|---|---|---|
+| `annotated_e06a_regions_480.png` | **native** | All three candidates in **green**, the **current** canopy element in **magenta**, the twelve locked rectangles in **red**, and **every sky-adjacent foliage pixel on the panel** tinted **cyan** — the legible moving edge as a shape rather than a number |
+| `variation_a_480.png` / `variation_a_4x.png` | **native** / **4×** | **Variation A: A1 alone.** The 4× view is the one that makes the case — the magenta current element is a small spray inside a much larger leaf curtain that was left still |
+| `variation_b_480.png` / `variation_b_3x.png` | **native** / **3×** | **Variation B: A1 + A2** |
+| `variation_c_480.png` / `variation_c_3x.png` | **native** / **3×** | **Variation C: A1 + A2 + A3** |
+| `band_cost_3x.png` | **3×** | The same three regions with **staging-band boundaries in blue** — the cost that is paid per band, not per pixel |
+| `annotated_canopy_3x.png` | 3× | The candidates, the branch they hang from, and the current element inside A1 |
+| `annotated_canopy_outer_4x.png` | 4× | `[200,0]`–`[290,60]` — the outer tip, where the branch ends over the roof ridge |
 
 ## Colour key
 
@@ -21,6 +25,8 @@ appropriate.**
   YELLOW tint            bark inside a candidate - the branch attachment point,
                          which must stay byte-identical
   MAGENTA outline        the CURRENT E05-B canopy element [159,35,40,33]
+  BLUE lines             staging-band boundaries, every 12 physical rows
+                         (band_cost_3x.png only)
   RED outline + tint     the TWELVE locked animations. Do not touch
   CYAN tint              foliage within 3 px of visible sky - the legible
                          moving edge, 4,218 px across the whole panel
@@ -28,12 +34,20 @@ appropriate.**
 
 ## The candidates
 
-| | Rect | Area | Foliage | Sky | **Silhouette** | Bark |
-|---|---|---|---|---|---|---|
-| **A1** main hanging fringe | `[126,26,92,48]` | 4,416 | 1,196 | 2,055 (46.5%) | **616** | 67 |
-| **A2** outer tip | `[218,0,60,32]` | 1,920 | 610 | 512 (26.7%) | **226** | 1 |
-| **A3** lower sprays | `[86,74,54,58]` | 3,132 | 699 | 1,594 (50.9%) | **450** | 15 |
-| *current E05-B* | `[159,35,40,33]` | *1,320* | *465* | *568* | *360* | *1* |
+| | Rect | Area | Foliage | Sky | **Silhouette** | Bark | Bands | **px/band** |
+|---|---|---|---|---|---|---|---|---|
+| **A1** main hanging fringe | `[126,26,92,48]` | 4,416 | 1,196 | 2,055 (46.5%) | **616** | 67 | 5 | **883** |
+| **A2** outer tip | `[218,0,60,32]` | 1,920 | 610 | 512 (26.7%) | **226** | 1 | 3 | 640 |
+| **A3** lower sprays | `[86,74,54,58]` | 3,132 | 699 | 1,594 (50.9%) | **450** | 15 | 5 | 626 |
+| *current E05-B* | `[159,35,40,33]` | *1,320* | *465* | *568* | *360* | *1* | *4* | ***330 — worst in the scene*** |
+
+### The three variations
+
+| | Regions | Area | Bands | Worst dirty | Flash |
+|---|---|---|---|---|---|
+| **A — Moderate** | A1 | 4,416 | **5** | 39,404 px (17.10%) | 11.28% |
+| **B — Expressive** | A1 + A2 | 6,336 | **8** | 41,324 px (17.94%) | 11.51% |
+| **C — Passing breeze** | A1 + A2 + A3 | 9,468 | **13** | 44,456 px (19.30%) | 11.88% |
 
 **A1, A2 and A3 are disjoint from each other and from every locked rectangle.**
 A1 overlaps **only** the current canopy element, which it would supersede — see
@@ -45,6 +59,9 @@ variants.
 | | |
 |---|---|
 | **Why the canopy failed and the flowers did not** | Canopy **195 px** moving at 1.95 px; flowers **404 px** at 2.05 px. The displacements differ by 0.1 px and one works. **Footprint, not displacement, is what failed** |
+| **The perceptibility criterion that follows** | The panel has bracketed the threshold: **195 px fails, 404 px passes.** Design target for E06-A: **≥ 600 moving px**, a 50% margin above the known-good figure |
+| **Synchronisation is paid per BAND, not per region** | Measured: **162,556 band commits, 4,065 beam waits — 2.50% blocked**, worst **1,874 µs**. So `px/band` is the cost metric, and **the current canopy element is the least efficient in the scene at 330** |
+| **Shape matters more than size** | A1 as one region is **5 bands**; split into three side-by-side columns it is **15** for the same pixels — **3×**, because every column spans the same rows. Split into three stacked rows it is 7. **Never split a leaf mass horizontally** |
 | The legible moving edge | **4,218 px** of foliage sits within 3 px of visible sky. The current element reaches **360** of it and moves **195** |
 | Largest connected foliage components on the tree | `[37,13,79,43]` 905 px · `[195,0,52,48]` 601 px · `[100,0,66,30]` 592 px · `[0,0,33,55]` 569 px |
 | The component the current element animates | `[173,37,22,28]`, **229 px** — the 14th largest, but with the **highest sky-border fraction** on the tree (14.4%). The right instinct, the wrong size |

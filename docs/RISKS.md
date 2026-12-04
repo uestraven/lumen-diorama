@@ -1707,9 +1707,52 @@ necessary nor sufficient for every write to land inside its own window.
 | Why it matters | **"Worst framebuffer write 873 µs, blanking 986 µs, fits"** is the single most quotable line in the telemetry, and it says less than it appears to |
 | What would be sufficient | A **per-region** maximum, so each write can be compared against the window it actually used |
 | What can never be measured here | Direct detection of writing during active scanout. **The panel has no tearing-effect output**; the only vsync signal is the scanout DMA completion interrupt (see the `PIO has no TX-underrun status bit` note in CLAUDE.md for the same class of limitation) |
-| **Fix** | Track `max_region_commit_us` alongside the per-update sum. A few bytes of statistics and one comparison; no behavioural change |
+| **Fix** | Track `max_region_commit_us` alongside the per-update sum, and ideally `max_band_commit_us` too, since the **band** is the unit that actually waits. A few bytes of statistics and one comparison; no behavioural change. Specified in `docs/architecture/INSTRUMENTATION_PROPOSAL.md` §3a |
+| **Why it matters NOW** | **E06-A makes one region 3.3× larger.** "Does a bigger region's single write still fit in its window" is exactly the question Variation A raises, and the current statistic cannot answer it |
 | Until then | Blanking containment is supported by **the architecture and the absence of visible tearing across four owner reviews**, not by this number. Say it that way |
 
 **This does not weaken any conclusion already drawn** — the staged architecture
 exists precisely so that a region write is short and atomic, and no tearing has
 ever been reported. It bounds what the measurement proves.
+
+---
+
+## R47 — Serial reports are too long to capture
+
+| | |
+|---|---|
+| **Severity** | **Medium, and it has already cost this project five milestones of telemetry** |
+| **Status** | Open. Identified 2026-12-04, fix specified and not implemented |
+
+The diagnostic reports were written to be **read**, with explanatory prose,
+section rules and per-element detail. Counted from
+`firmware/diagnostics/console.cpp`:
+
+| Command | Output calls | Lines |
+|---|---|---|
+| `env status` — summary block | 51 | |
+| `report_env_element` — per element | up to 17 | × 12 elements |
+| **`env status` total** | | **≈ 135** |
+| `visual status` | 51 | ≈ 51 |
+| `memory` | 22 | ≈ 22 |
+| **The three together** | | **≈ 210** |
+
+**A 210-line burst into a terminal with bounded scrollback loses the middle**,
+and the middle is where the simultaneity counters live. The owner's session
+supplied 25 figures and lost eight — **and seven of those eight were being
+printed.**
+
+| | |
+|---|---|
+| What was lost | `env updates`, `with a redraw`, `two or more changed`, `every element changed`, `most in one update`, `regions last`, per-element counters for E01–E04, the application rate |
+| **What that cost** | The one observation of the predicted worst case (36,308 px) **cannot be attributed** to a natural alignment rather than to `env on`, because `every element changed` was lost |
+| **Worse than losing it** | **Nothing indicated that anything was lost.** A truncated capture looks like a complete one |
+
+**Fix.** A compact `env brief`: one screen, ~25 lines, abbreviated keys, two
+elements per line, no prose — and **a terminating `END` marker, so truncation
+becomes detectable rather than silent.** `env status` stays as it is: two
+audiences, two formats. `docs/architecture/INSTRUMENTATION_PROPOSAL.md` §2.
+
+> **The `END` marker is the most valuable line in the proposal.** Every other
+> item recovers a figure; that one recovers the ability to know whether a figure
+> is missing.

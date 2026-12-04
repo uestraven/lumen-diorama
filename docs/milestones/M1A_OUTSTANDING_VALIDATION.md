@@ -116,14 +116,16 @@ elements. The first substantial quantitative session this project has had.**
 
 | Metric | Status |
 |---|---|
-| **Application update rate** | **NOT SUPPLIED.** The single figure R25 is about. Panel frames are known; application updates are not, so **no FPS claim can be made** |
+| **Application update rate** | **NOT SUPPLIED — but it IS measured and printed.** Verified in `visual.cpp`: `g_frames` increments once per update in the environment branch and `visual status` prints the derived rate. **So R25 is a capture problem.** Two cautions: environment mode is **unpaced**, so the figure is a free-running tick rate, and the number worth quoting is **`drawn / elapsed`** |
 | `env updates` / `with a redraw` | **NOT SUPPLIED.** Without it the per-element counts are not rates and 4,065 beam waits is not a per-update figure |
-| `two or more changed` / **`every element changed`** / **`most in one update`** | **NOT SUPPLIED.** So the 36,308 px observation **cannot be attributed** to a natural twelve-way alignment rather than to `env on`, which forces all twelve to commit at once |
+| `two or more changed` / **`every element changed`** / **`most in one update`** | **NOT SUPPLIED, and all three are printed by `env status`.** So the 36,308 px observation **cannot be attributed** to a natural twelve-way alignment rather than to `env on`, which forces all twelve to commit at once. **This is truncation, not a missing counter** |
 | **Per-element changes and skipped poses, E01–E04** | **NOT SUPPLIED.** **Skipped 0 is established for the three vegetation elements only. Do not claim it for the other nine** |
 | `regions, last` / `bands, last` | **NOT SUPPLIED** |
 | Dirty-list overflow flag | **NOT SUPPLIED.** Twelve regions against a limit of 40 makes it very unlikely, but it is reported and was not read back |
 | Heap base and limit addresses | **NOT SUPPLIED** — though **R26 is closed anyway**, from the linker map |
-| Per-region framebuffer write duration | **NOT AVAILABLE from the firmware.** Only the per-update sum exists, which is why 873 µs < 986 µs is **not** proof of blanking containment |
+| Per-region framebuffer write duration | **NOT AVAILABLE from the firmware** (R46). Only the per-update sum exists, which is why 873 µs < 986 µs is **not** proof of blanking containment. Fix proposed: `docs/architecture/INSTRUMENTATION_PROPOSAL.md` §3a |
+| **Total beam-wait time** | **TRACKED AND NEVER PRINTED.** `EnvStats::beam_wait_us` is accumulated by the firmware and `env status` prints only the count and the worst, so the **mean** wait is unknown. **One `print_kv_u32` call** — proposal §3c |
+| **Forced redraws distinguished from natural phase changes** | **NOT MEASURED.** `env on` forces all twelve to commit, producing the identical 36,308 px figure a natural alignment would. Proposal §3b |
 | **Any post-soak figure** | **NOT SUPPLIED** |
 
 ### The three that mattered most, revisited
@@ -152,7 +154,8 @@ elements. The first substantial quantitative session this project has had.**
 | | |
 |---|---|
 | ~~One telemetry session~~ | **DONE 2026-12-04.** Closed most of §2 and all of R26 - `M1A_E05_TELEMETRY.md` |
-| **One more `env status` block, with the counters §2 lists as missing** | Closes R25 and settles whether the 36,308 px observation was a natural alignment |
+| **One more `env status` + `visual status` capture** | Closes R25 and settles whether the 36,308 px observation was a natural alignment. **Every figure needed already exists and is printed** — the previous session lost them to truncation |
+| **A compact `env brief` command** | The proposed fix for the truncation itself, with a terminating `END` marker so a partial capture is **detectable** rather than silent. `docs/architecture/INSTRUMENTATION_PROPOSAL.md` §2 |
 | A frame-by-frame pass over all **106 runtime** poses | Closes the frame-stepping rows of §1. `e05a/b/c pause 0` is the cheapest strong check in the project: the resting frame is *proven* byte-identical to the background, so a visible difference from `cand b` means the proof and the panel disagree |
 | A 200 ms / 280 ms side-by-side | Closes the E03 §4.6 row, or confirms the default needs no comparison |
 | An `e01 slow` / `e01 fast` comparison | Closes the E01 §4.3 row |
