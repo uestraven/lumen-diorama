@@ -279,6 +279,26 @@
       "permitted_change_mask": "e06a_canopy/e06a_canopy_lower_mask.png",
       "background": "m1a_review/assets/candidate_b/background.png",
       "logical_scale": 1
+    },
+    {
+      "name": "ch02_traveler_walk",
+      "kind": "sprite_sheet",
+      "file": "ch02_traveler/ch02_traveler_walk.png",
+      "frame_width": 32,
+      "frame_height": 48,
+      "frames": 9,
+      "directions": 4,
+      "direction_order": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "foot_anchor": [
+        16,
+        46
+      ],
+      "logical_scale": 1
     }
   ],
   "regions": {

@@ -93,6 +93,19 @@ void MovingObjectPool::set_frame(int slot, int frame) {
     }
 }
 
+void MovingObjectPool::set_cell(int slot, int col, int frame) {
+    if (!slot_active(slot)) {
+        return;
+    }
+    const int c = col < 0 ? 0 : col;
+    const int f = frame < 0 ? 0 : frame;
+    if (obj_[slot].col != c || obj_[slot].frame != f) {
+        obj_[slot].col = c;
+        obj_[slot].frame = f;
+        obj_[slot].needs_redraw = true;
+    }
+}
+
 void MovingObjectPool::set_visible(int slot, bool on) {
     if (!slot_active(slot)) {
         return;

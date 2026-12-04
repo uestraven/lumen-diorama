@@ -1,0 +1,482 @@
+{
+ "atlas": {
+  "size": [
+   128,
+   432
+  ],
+  "frame": [
+   32,
+   48
+  ],
+  "rows": 9,
+  "directions": [
+   "down",
+   "left",
+   "right",
+   "up"
+  ]
+ },
+ "anchor": {
+  "anchor": [
+   16,
+   46
+  ],
+  "frames": 36,
+  "frames_reaching_anchor_row": 18,
+  "frames_drawing_below_anchor": 0,
+  "violations": [],
+  "lowest_row_histogram": {
+   "43": 2,
+   "44": 12,
+   "45": 4,
+   "46": 18
+  }
+ },
+ "feet": {
+  "down": {
+   "stance_rows": [
+    1,
+    5
+   ],
+   "stance_frames": 2,
+   "swing_frames": 6,
+   "planted_foot_x0": [
+    10,
+    17
+   ],
+   "planted_foot_x1": [
+    15,
+    23
+   ],
+   "projected_stride_px_per_cycle": 14,
+   "world_advance_per_frame_px": 1.75,
+   "measurable": false,
+   "why": "the travel axis is vertical, so the foot's sweep along it cannot be seen in the sprite",
+   "worst_case_slide_per_frame_px": 1.75
+  },
+  "left": {
+   "stance_rows": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "stance_frames": 5,
+   "swing_frames": 3,
+   "planted_foot_x0": [
+    4,
+    8,
+    12,
+    18,
+    23
+   ],
+   "planted_foot_x1": [
+    11,
+    14,
+    18,
+    24,
+    27
+   ],
+   "projected_stride_px_per_cycle": 40,
+   "world_advance_per_frame_px": 5.0,
+   "measurable": true,
+   "stance_intervals": 4,
+   "backward_sweep_per_frame_px": {
+    "leading_edge": 4.0,
+    "trailing_edge": 4.75,
+    "centre": 4.375
+   },
+   "implied_stride_px_per_cycle": {
+    "low": 32.0,
+    "centre": 35.0,
+    "high": 38.0
+   },
+   "residual_slide_per_frame_px_at_projected_stride": 0.625,
+   "worst_case_slide_per_frame_px": 5.0
+  },
+  "right": {
+   "stance_rows": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "stance_frames": 5,
+   "swing_frames": 3,
+   "planted_foot_x0": [
+    20,
+    17,
+    13,
+    7,
+    4
+   ],
+   "planted_foot_x1": [
+    27,
+    23,
+    19,
+    13,
+    8
+   ],
+   "projected_stride_px_per_cycle": 40,
+   "world_advance_per_frame_px": 5.0,
+   "measurable": true,
+   "stance_intervals": 4,
+   "backward_sweep_per_frame_px": {
+    "leading_edge": 4.75,
+    "trailing_edge": 4.0,
+    "centre": 4.375
+   },
+   "implied_stride_px_per_cycle": {
+    "low": 32.0,
+    "centre": 35.0,
+    "high": 38.0
+   },
+   "residual_slide_per_frame_px_at_projected_stride": 0.625,
+   "worst_case_slide_per_frame_px": 5.0
+  },
+  "up": {
+   "stance_rows": [
+    1,
+    5
+   ],
+   "stance_frames": 2,
+   "swing_frames": 6,
+   "planted_foot_x0": [
+    18,
+    10
+   ],
+   "planted_foot_x1": [
+    23,
+    15
+   ],
+   "projected_stride_px_per_cycle": 12,
+   "world_advance_per_frame_px": 1.5,
+   "measurable": false,
+   "why": "the travel axis is vertical, so the foot's sweep along it cannot be seen in the sprite",
+   "worst_case_slide_per_frame_px": 1.5
+  }
+ },
+ "navigation": {
+  "class_counts": {
+   "vegetation": 40019,
+   "structure": 55051,
+   "other": 67678,
+   "water": 36480,
+   "path": 31172
+  },
+  "walkable_anchor_px": 31115,
+  "walkable_pct": 13.5,
+  "longest_runs": [
+   {
+    "y": 348,
+    "x0": 311,
+    "x1": 343,
+    "len": 33
+   },
+   {
+    "y": 246,
+    "x0": 267,
+    "x1": 296,
+    "len": 30
+   },
+   {
+    "y": 377,
+    "x0": 250,
+    "x1": 279,
+    "len": 30
+   },
+   {
+    "y": 339,
+    "x0": 369,
+    "x1": 397,
+    "len": 29
+   },
+   {
+    "y": 376,
+    "x0": 248,
+    "x1": 276,
+    "len": 29
+   },
+   {
+    "y": 434,
+    "x0": 273,
+    "x1": 300,
+    "len": 28
+   },
+   {
+    "y": 314,
+    "x0": 276,
+    "x1": 302,
+    "len": 27
+   },
+   {
+    "y": 331,
+    "x0": 240,
+    "x1": 266,
+    "len": 27
+   },
+   {
+    "y": 333,
+    "x0": 240,
+    "x1": 266,
+    "len": 27
+   },
+   {
+    "y": 245,
+    "x0": 90,
+    "x1": 115,
+    "len": 26
+   },
+   {
+    "y": 352,
+    "x0": 186,
+    "x1": 211,
+    "len": 26
+   },
+   {
+    "y": 353,
+    "x0": 186,
+    "x1": 211,
+    "len": 26
+   },
+   {
+    "y": 361,
+    "x0": 256,
+    "x1": 281,
+    "len": 26
+   },
+   {
+    "y": 375,
+    "x0": 250,
+    "x1": 275,
+    "len": 26
+   },
+   {
+    "y": 383,
+    "x0": 219,
+    "x1": 244,
+    "len": 26
+   },
+   {
+    "y": 193,
+    "x0": 205,
+    "x1": 229,
+    "len": 25
+   },
+   {
+    "y": 244,
+    "x0": 283,
+    "x1": 307,
+    "len": 25
+   },
+   {
+    "y": 262,
+    "x0": 287,
+    "x1": 311,
+    "len": 25
+   },
+   {
+    "y": 314,
+    "x0": 433,
+    "x1": 457,
+    "len": 25
+   },
+   {
+    "y": 374,
+    "x0": 250,
+    "x1": 274,
+    "len": 25
+   },
+   {
+    "y": 313,
+    "x0": 433,
+    "x1": 456,
+    "len": 24
+   },
+   {
+    "y": 315,
+    "x0": 435,
+    "x1": 458,
+    "len": 24
+   },
+   {
+    "y": 330,
+    "x0": 243,
+    "x1": 266,
+    "len": 24
+   },
+   {
+    "y": 340,
+    "x0": 374,
+    "x1": 397,
+    "len": 24
+   },
+   {
+    "y": 353,
+    "x0": 128,
+    "x1": 151,
+    "len": 24
+   },
+   {
+    "y": 355,
+    "x0": 294,
+    "x1": 317,
+    "len": 24
+   },
+   {
+    "y": 379,
+    "x0": 255,
+    "x1": 278,
+    "len": 24
+   },
+   {
+    "y": 380,
+    "x0": 255,
+    "x1": 278,
+    "len": 24
+   },
+   {
+    "y": 424,
+    "x0": 146,
+    "x1": 169,
+    "len": 24
+   },
+   {
+    "y": 436,
+    "x0": 278,
+    "x1": 301,
+    "len": 24
+   }
+  ]
+ },
+ "animated_rects": [
+  {
+   "name": "e01_waterwheel",
+   "rect": [
+    78,
+    188,
+    82,
+    81
+   ]
+  },
+  {
+   "name": "e02_tailrace",
+   "rect": [
+    86,
+    269,
+    61,
+    51
+   ]
+  },
+  {
+   "name": "e02_wake",
+   "rect": [
+    104,
+    320,
+    85,
+    16
+   ]
+  },
+  {
+   "name": "e03_a_approach",
+   "rect": [
+    45,
+    302,
+    41,
+    28
+   ]
+  },
+  {
+   "name": "e03_a_middle",
+   "rect": [
+    64,
+    338,
+    114,
+    28
+   ]
+  },
+  {
+   "name": "e03_a_outflow",
+   "rect": [
+    348,
+    437,
+    131,
+    42
+   ]
+  },
+  {
+   "name": "e03_b_bridge",
+   "rect": [
+    291,
+    380,
+    100,
+    55
+   ]
+  },
+  {
+   "name": "e03_c_pool",
+   "rect": [
+    83,
+    368,
+    88,
+    22
+   ]
+  },
+  {
+   "name": "e04_smoke",
+   "rect": [
+    318,
+    15,
+    42,
+    49
+   ]
+  },
+  {
+   "name": "e05_willow",
+   "rect": [
+    405,
+    83,
+    43,
+    73
+   ]
+  },
+  {
+   "name": "e05_flowers",
+   "rect": [
+    144,
+    432,
+    40,
+    35
+   ]
+  },
+  {
+   "name": "e06a_canopy_main",
+   "rect": [
+    126,
+    26,
+    92,
+    48
+   ]
+  },
+  {
+   "name": "e06a_canopy_tip",
+   "rect": [
+    218,
+    0,
+    60,
+    32
+   ]
+  },
+  {
+   "name": "e06a_canopy_lower",
+   "rect": [
+    86,
+    74,
+    54,
+    58
+   ]
+  }
+ ]
+}

@@ -46,6 +46,9 @@ enum class VisualMode : int {
     kPattern,        // a single static pattern, composed once and held
     kBench10,        // M1-A: ten characters, for the performance baseline
     kCandidate,      // M1-A: one artistic candidate background, composed once
+    kTraveler,       // M1-A CH02: the fourteen accepted environmental
+                     // animations plus ONE production Traveler on a verified
+                     // route. PACED. Not a villager simulation.
     kMovingObjects,  // M1-A E06-B.1: the environment PLUS independently moving
                      // synthetic diagnostic sprites, rendered through the one
                      // shared composer and the one shared dirty list - and
@@ -142,6 +145,11 @@ int visual_current_candidate();
 // scenario active lays down the environment and moves nothing, which is the
 // control case.
 bool visual_select_objects();
+
+// Select the CH02 Traveler pilot: candidate B's approved background, the
+// fourteen accepted environmental animations, and one production Traveler.
+// Paced, like kMovingObjects. The route is chosen separately with `trav A|B`.
+bool visual_select_traveler();
 
 // Select static pattern `index` (0..static_pattern_count()-1). Renders it once
 // and then never writes to the framebuffer again.

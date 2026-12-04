@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "lumen/character_walk.h"
 #include "lumen/dirty.h"
 #include "lumen/moving_object.h"
 #include "lumen/scene_compositor.h"
@@ -139,6 +140,52 @@ struct Sprite {
         img.palette_size = static_cast<int>(pal.size());
         img.transparent_index = 0;
         img.scale = 1;
+    }
+};
+
+// A DIRECTIONS-ACROSS sheet: 4 columns x 9 rows, like the CH02 Traveler's
+// 128x432 atlas. Every pixel encodes (col, row, x, y), so a frame drawn from
+// the wrong COLUMN - a character facing the wrong way - is a specific wrong
+// number rather than something that merely looks odd.
+struct Sheet {
+    std::vector<std::uint8_t> idx;
+    std::vector<Rgb565> pal;
+    AssetImage img;
+    int fw, fh, cols, rows;
+    Sheet(int w, int h, int c, int r) : fw(w), fh(h), cols(c), rows(r) {
+        idx.resize(static_cast<std::size_t>(w) * c * h * r, 0);
+        // 1 + (col*rows + row) % 60 distinct non-key entries.
+        pal.resize(64);
+        pal[0] = 0x0000;
+        for (std::size_t i = 1; i < pal.size(); ++i) {
+            pal[i] = static_cast<Rgb565>(0x2000 | (i * 977u & 0x1FFF));
+        }
+        for (int cc = 0; cc < c; ++cc) {
+            for (int rr = 0; rr < r; ++rr) {
+                const std::uint8_t v =
+                    static_cast<std::uint8_t>(1 + ((cc * r + rr) % 60));
+                for (int y = 0; y < h; ++y) {
+                    for (int x = 0; x < w; ++x) {
+                        // Opaque in a block inset by 2, so the tile corners are
+                        // the transparency key and a trail cannot hide.
+                        const bool body = x >= 2 && x < w - 2 && y >= 2 && y < h - 2;
+                        idx[(static_cast<std::size_t>(rr * h + y)) * (w * c)
+                            + cc * w + x] = body ? v : 0;
+                    }
+                }
+            }
+        }
+        img.data = idx.data();
+        img.width = w * c;
+        img.height = h * r;
+        img.format = AssetFormat::kIndexed8;
+        img.palette = pal.data();
+        img.palette_size = static_cast<int>(pal.size());
+        img.transparent_index = 0;
+        img.scale = 1;
+    }
+    Rgb565 colour(int col, int row) const {
+        return pal[1 + ((col * rows + row) % 60)];
     }
 };
 
@@ -1135,4 +1182,283 @@ LUMEN_TEST(scene_compositor, an_adversarial_random_walk_never_leaves_a_stale_pix
     }
     render_incremental_and_check(f, sc, g, "teardown");
     CHECK(f == before);
+}
+
+
+// --- the CH02 Traveler: a directions-across sheet through the compositor ---
+
+LUMEN_TEST(scene_compositor, a_directions_across_sheet_selects_the_right_COLUMN) {
+    // THE defect this needed fixing for. The compositor drew
+    // `Rect{0, frame * frame_h, ...}` - column 0, always - so every character
+    // would have rendered facing DOWN whatever direction it walked.
+    Scene sc;
+    Sheet sh(32, 48, 4, 9);
+    const int s = sc.objects.spawn(&sh.img, 32, 48, ObjLayer::kCharacter,
+                                   fx(240), fx(300), 16, 46, 46);
+    CHECK_LE(0, s);
+
+    for (int col = 0; col < 4; ++col) {
+        for (int row = 0; row < 9; ++row) {
+            sc.objects.begin_update();
+            sc.objects.set_cell(s, col, row);
+            Frame f;
+            compose_region(f.s, sc.objects.at(s).cur, sc.state());
+            // The body centre must be this cell's colour, not column 0's.
+            const Rect b = sc.objects.at(s).cur;
+            CHECK_EQ(static_cast<int>(f.at(b.x + 16, b.y + 24)),
+                     static_cast<int>(sh.colour(col, row)));
+        }
+    }
+    // And the four facings really do differ, so the check is not vacuous.
+    CHECK_NE(static_cast<int>(sh.colour(0, 0)), static_cast<int>(sh.colour(1, 0)));
+    CHECK_NE(static_cast<int>(sh.colour(2, 0)), static_cast<int>(sh.colour(3, 0)));
+}
+
+LUMEN_TEST(scene_compositor, all_36_character_cells_render_and_are_distinguishable) {
+    Scene sc;
+    Sheet sh(32, 48, 4, 9);
+    const int s = sc.objects.spawn(&sh.img, 32, 48, ObjLayer::kCharacter,
+                                   fx(240), fx(300), 16, 46, 46);
+    Rgb565 seen[36];
+    int n = 0;
+    for (int col = 0; col < 4; ++col) {
+        for (int row = 0; row < 9; ++row) {
+            sc.objects.begin_update();
+            sc.objects.set_cell(s, col, row);
+            Frame f;
+            compose_region(f.s, sc.objects.at(s).cur, sc.state());
+            const Rect b = sc.objects.at(s).cur;
+            const Rgb565 c = f.at(b.x + 16, b.y + 24);
+            for (int k = 0; k < n; ++k) {
+                CHECK_NE(static_cast<int>(seen[k]), static_cast<int>(c));
+            }
+            seen[n++] = c;
+            // The tile corner stays background: the sprite is transparent
+            // there, so a trail would be visible rather than covered.
+            CHECK_EQ(static_cast<int>(f.at(b.x, b.y)),
+                     static_cast<int>(Bg::expected(b.x, b.y)));
+        }
+    }
+    CHECK_EQ(n, 36);
+}
+
+LUMEN_TEST(scene_compositor, setting_the_same_cell_twice_marks_nothing_dirty) {
+    Scene sc;
+    Sheet sh(32, 48, 4, 9);
+    const int s = sc.objects.spawn(&sh.img, 32, 48, ObjLayer::kCharacter,
+                                   fx(240), fx(300), 16, 46, 46);
+    sc.objects.begin_update();
+    sc.objects.set_cell(s, 2, 5);
+    CHECK(sc.objects.needs_redraw(s));
+    sc.objects.begin_update();
+    sc.objects.set_cell(s, 2, 5);        // identical
+    CHECK_FALSE(sc.objects.needs_redraw(s));
+    // An idle character holding one pose must cost nothing at all.
+    for (int i = 0; i < 30; ++i) {
+        sc.objects.begin_update();
+        sc.objects.set_cell(s, 2, 5);
+        CHECK_EQ(sc.objects.redraw_count(), 0);
+    }
+    // Changing only the column is a change.
+    sc.objects.begin_update();
+    sc.objects.set_cell(s, 1, 5);
+    CHECK(sc.objects.needs_redraw(s));
+    // Changing only the row is a change.
+    sc.objects.begin_update();
+    sc.objects.set_cell(s, 1, 6);
+    CHECK(sc.objects.needs_redraw(s));
+}
+
+LUMEN_TEST(scene_compositor, a_walking_character_crossing_animated_elements_leaves_nothing) {
+    // ROUTE B's shape: the anchor walks along the ground while the 32x48 sprite
+    // rectangle overlaps two animated elements. Checked against a full
+    // reference render after every step.
+    Scene sc;
+    Sheet sh(32, 48, 4, 9);
+    Frame f;
+    render_full(f, sc);
+    Frame before = f;
+
+    CharacterWalk w;
+    WalkConfig cfg;
+    cfg.cycle_ms = 1200;
+    cfg.stride_px[0] = 14;
+    cfg.stride_px[1] = 40;
+    cfg.stride_px[2] = 40;
+    cfg.stride_px[3] = 12;
+    w.configure(cfg);
+    // The flowers sit at [144,432,40,35] and the pool at [83,368,88,22] in the
+    // real scene; the Scene fixture uses the same rectangles.
+    w.reset(fx(129), fx(434), Facing::kRight);
+
+    const int s = sc.objects.spawn(&sh.img, 32, 48, ObjLayer::kCharacter,
+                                   w.pool_x(), w.pool_y(), 16, 46, 46);
+    CHECK_LE(0, s);
+    {
+        DirtyList d;
+        d.add(sc.objects.at(s).cur);
+        render_incremental_and_check(f, sc, d, "spawn");
+    }
+
+    bool overlapped_flowers = false;
+    bool overlapped_pool = false;
+    w.set_speed_along(Facing::kRight, w.reference_speed(Facing::kRight));
+    for (int step = 0; step < 70; ++step) {
+        sc.objects.begin_update();
+        w.advance(33333);
+        sc.objects.set_position(s, w.pool_x(), w.pool_y());
+        sc.objects.set_cell(s, static_cast<int>(w.facing()), w.row());
+
+        // The elements advance on their own clocks, irregularly.
+        DirtyList d;
+        for (int e = 0; e < 3; ++e) {
+            if ((step + e) % 4 == 0) {
+                sc.env[e].frame = (sc.env[e].frame + 1) % 8;
+                d.add(sc.env[e].rect);
+            }
+        }
+        if (sc.objects.needs_redraw(s)) {
+            d.add(sc.objects.at(s).prev);
+            d.add(sc.objects.at(s).cur);
+        }
+        render_incremental_and_check(f, sc, d, "traveler over elements");
+
+        const Rect cur = sc.objects.at(s).cur;
+        if (!clip(cur, sc.env[0].rect).empty()) {
+            overlapped_flowers = true;
+        }
+        if (!clip(cur, sc.env[1].rect).empty()) {
+            overlapped_pool = true;
+        }
+    }
+    // The test is not vacuous: the sprite really did cover both elements.
+    CHECK(overlapped_flowers);
+    CHECK(overlapped_pool);
+    // And the anchor itself never entered either rectangle's row range in the
+    // way the sprite did - the sprite rectangle is NOT the ground footprint.
+    CHECK(w.py() == 434);
+
+    // EXACT RESTORATION on removal.
+    sc.objects.begin_update();
+    sc.objects.despawn(s);
+    DirtyList g;
+    for (int i = 0; i < sc.objects.despawned_count(); ++i) {
+        g.add(sc.objects.despawned_bounds(i));
+    }
+    for (int e = 0; e < 3; ++e) {
+        sc.env[e].frame = 0;
+        g.add(sc.env[e].rect);
+    }
+    render_incremental_and_check(f, sc, g, "traveler removed");
+    CHECK(f == before);
+}
+
+LUMEN_TEST(scene_compositor, an_idle_character_over_an_animated_element_survives_its_redraws) {
+    // The character does not move or change pose at all; the element animates
+    // underneath. The character must stay drawn and on top, which it does only
+    // because the element's region is composed complete, sprites included.
+    Scene sc;
+    Sheet sh(32, 48, 4, 9);
+    Frame f;
+    render_full(f, sc);
+    const int s = sc.objects.spawn(&sh.img, 32, 48, ObjLayer::kCharacter,
+                                   fx(160), fx(455), 16, 46, 46);
+    sc.objects.set_cell(s, 0, 0);
+    DirtyList d0;
+    d0.add(sc.objects.at(s).cur);
+    render_incremental_and_check(f, sc, d0, "spawn idle");
+    CHECK_FALSE(clip(sc.objects.at(s).cur, sc.env[0].rect).empty());
+
+    for (int i = 0; i < 9; ++i) {
+        sc.objects.begin_update();
+        sc.env[0].frame = (sc.env[0].frame + 1) % 9;
+        DirtyList d;
+        d.add(sc.env[0].rect);          // only the element is dirty
+        CHECK_EQ(sc.objects.redraw_count(), 0);
+        render_incremental_and_check(f, sc, d, "element under an idle character");
+    }
+    // Still there, still the idle cell.
+    const Rect b = sc.objects.at(s).cur;
+    CHECK_EQ(static_cast<int>(f.at(b.x + 16, b.y + 24)),
+             static_cast<int>(sh.colour(0, 0)));
+}
+
+LUMEN_TEST(scene_compositor, a_character_turning_through_all_four_facings_leaves_no_residue) {
+    Scene sc;
+    Sheet sh(32, 48, 4, 9);
+    Frame f;
+    render_full(f, sc);
+    Frame before = f;
+
+    CharacterWalk w;
+    WalkConfig cfg;
+    cfg.stride_px[0] = 14;
+    cfg.stride_px[1] = 40;
+    cfg.stride_px[2] = 40;
+    cfg.stride_px[3] = 12;
+    w.configure(cfg);
+    w.reset(fx(270), fx(281), Facing::kDown);
+
+    const int s = sc.objects.spawn(&sh.img, 32, 48, ObjLayer::kCharacter,
+                                   w.pool_x(), w.pool_y(), 16, 46, 46);
+    DirtyList d0;
+    d0.add(sc.objects.at(s).cur);
+    render_incremental_and_check(f, sc, d0, "spawn");
+
+    const Facing order[4] = {Facing::kDown, Facing::kRight, Facing::kLeft, Facing::kUp};
+    bool seen[4] = {false, false, false, false};
+    for (int seg = 0; seg < 4; ++seg) {
+        w.set_speed_along(order[seg], w.reference_speed(order[seg]));
+        for (int i = 0; i < 20; ++i) {
+            sc.objects.begin_update();
+            w.advance(33333);
+            sc.objects.set_position(s, w.pool_x(), w.pool_y());
+            sc.objects.set_cell(s, static_cast<int>(w.facing()), w.row());
+            DirtyList d;
+            if (sc.objects.needs_redraw(s)) {
+                d.add(sc.objects.at(s).prev);
+                d.add(sc.objects.at(s).cur);
+            }
+            render_incremental_and_check(f, sc, d, "turning");
+        }
+        seen[static_cast<int>(w.facing())] = true;
+        // Stop and settle to idle.
+        w.set_velocity(0, 0);
+        for (int i = 0; i < 10; ++i) {
+            sc.objects.begin_update();
+            w.advance(33333);
+            sc.objects.set_position(s, w.pool_x(), w.pool_y());
+            sc.objects.set_cell(s, static_cast<int>(w.facing()), w.row());
+            DirtyList d;
+            if (sc.objects.needs_redraw(s)) {
+                d.add(sc.objects.at(s).prev);
+                d.add(sc.objects.at(s).cur);
+            }
+            render_incremental_and_check(f, sc, d, "idling");
+        }
+        CHECK_EQ(w.row(), kIdleRow);
+    }
+    for (int i = 0; i < 4; ++i) {
+        CHECK(seen[i]);
+    }
+
+    sc.objects.begin_update();
+    sc.objects.despawn(s);
+    DirtyList g;
+    for (int i = 0; i < sc.objects.despawned_count(); ++i) {
+        g.add(sc.objects.despawned_bounds(i));
+    }
+    render_incremental_and_check(f, sc, g, "removed");
+    CHECK(f == before);
+}
+
+LUMEN_TEST(scene_compositor, the_character_workload_fits_the_region_budget) {
+    // Fourteen elements plus one character is 16 rectangles before merging -
+    // the pilot's real worst case, well inside the 64-slot list. Recorded so
+    // the figure in the handoff is asserted rather than asserted-in-prose.
+    CHECK_EQ(14 + 2 * 1, 16);
+    CHECK_LE(16, kMaxDirtyRegions);
+    // And the full projected population still binds on the POOL, not the list.
+    CHECK(14 + 2 * 10 <= kMaxDirtyRegions);
+    CHECK_EQ(kMaxMovingObjects, 16);
 }

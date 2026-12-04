@@ -24,11 +24,12 @@ using assets::candidate_b::Entry;
 // Entry order in the manifest: background, E01, E02-A, E02-B. Asserted rather
 // than trusted - the header is machine-written, and an order that silently
 // changed would draw one element's atlas in another's rectangle.
-static_assert(kEntryCount == 15,
+static_assert(kEntryCount == 16,
               "candidate B holds the background, E01, E02-A/B, the five E03 water "
               "elements, E04 chimney smoke, the E05 willow and flowers, and the "
-              "three E06-A passing-breeze canopy regions. THE E05 CANOPY IS "
-              "RETIRED - it is not in the compiled firmware at all");
+              "three E06-A passing-breeze canopy regions, PLUS the CH02 "
+              "Traveler sprite sheet. THE E05 CANOPY IS RETIRED - it is not in "
+              "the compiled firmware at all");
 
 constexpr int kBgIndex = 0;
 constexpr int kIndexOf[kEnvElementCount] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14};

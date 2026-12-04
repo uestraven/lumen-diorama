@@ -14,6 +14,7 @@ add_executable(lumen_tests
     test_color.cpp
     test_command.cpp
     test_diag_sequence.cpp
+    test_character_walk.cpp
     test_dirty.cpp
     test_geometry.cpp
     test_patterns.cpp

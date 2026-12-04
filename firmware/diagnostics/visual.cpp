@@ -2,6 +2,7 @@
 #include "firmware/diagnostics/visual.h"
 
 #include "firmware/diagnostics/scene_objects.h"
+#include "firmware/diagnostics/traveler.h"
 
 #include "pico/time.h"
 
@@ -323,6 +324,8 @@ const char* visual_mode_name(VisualMode m) {
             return "M1-A environmental animation on candidate B";
         case VisualMode::kMovingObjects:
             return "M1-A E06-B.1 shared moving-object rendering (PACED)";
+        case VisualMode::kTraveler:
+            return "M1-A CH02 Traveler pilot, one production character (PACED)";
     }
     return "unknown";
 }
@@ -403,6 +406,7 @@ bool visual_select(int id) {
         case VisualMode::kCandidate:
         case VisualMode::kEnvironment:
         case VisualMode::kMovingObjects:
+        case VisualMode::kTraveler:
             break;
     }
     return true;
@@ -424,6 +428,25 @@ bool visual_select_objects() {
     // Any objects left over from a previous selection are despawned and their
     // rectangles restored, so entering the mode never shows a stale sprite.
     obj_select(ObjScenario::kNone);
+    return true;
+}
+
+// The Traveler pilot. Lays down the same approved background through the same
+// staging path as the environment mode, so the two are comparable before
+// anything moves.
+bool visual_select_traveler() {
+    if (!fb::env_available(fb::EnvElement::kE01Wheel) || !trav_available()) {
+        return false;
+    }
+    g_mode = VisualMode::kTraveler;
+    reset_counters(time_us_64());
+    hal::backlight_set(g_brightness);
+    g_candidate_commit_us = fb::candidate_render(fb::Candidate::kB);
+    g_candidate = static_cast<int>(fb::Candidate::kB);
+    fb::env_reset_stats();
+    // Any leftover object is despawned and its rectangle restored.
+    obj_select(ObjScenario::kNone);
+    trav_select(TravRoute::kNone);
     return true;
 }
 
@@ -558,6 +581,40 @@ void visual_tick(std::uint64_t now_us) {
     // control case for the shimmer investigation: if the image moves here, the
     // renderer cannot be responsible.
     if (visual_is_static_hold()) {
+        return;
+    }
+
+    // THE CH02 TRAVELER PILOT - paced, exactly like the mode below. Separate
+    // because the Traveler drives CharacterWalk and the synthetic scenarios
+    // drive their own tables, and the brief requires the synthetic diagnostics
+    // to stay available rather than be replaced.
+    if (g_mode == VisualMode::kTraveler) {
+        const int regions = trav_step(now_us);
+        if (regions < 0) {
+            return;   // not due, or no route selected
+        }
+        ++g_frames;
+        const fb::EnvStats& es = fb::env_stats();
+        g_last_compose_us = es.last_compose_us;
+        g_last_commit_us = es.last_commit_us;
+        g_regions = es.last_regions;
+        g_bands = es.last_bands;
+        g_pixels_written = es.last_merged_px;
+        g_region_overflow = es.dirty_overflows > 0;
+        if (regions > 0) {
+            g_commit_us_sum += es.last_commit_us;
+            if (es.last_commit_us > g_max_commit_us) {
+                g_max_commit_us = es.last_commit_us;
+            }
+            g_total_us_sum += es.last_total_us;
+            g_last_total_us = es.last_total_us;
+            if (es.last_total_us > g_max_total_us) {
+                g_max_total_us = es.last_total_us;
+            }
+        }
+        g_beam_waits = es.beam_waits;
+        g_beam_wait_us = es.beam_wait_us;
+        g_max_beam_wait_us = es.max_beam_wait_us;
         return;
     }
 
@@ -714,9 +771,11 @@ void visual_tick(std::uint64_t now_us) {
         case VisualMode::kPattern:
         case VisualMode::kCandidate:
         case VisualMode::kEnvironment:
-        // kMovingObjects never reaches here: it returns from its own branch
-        // above, having already paced itself and recorded its own figures.
+        // Neither kMovingObjects nor kTraveler reaches here: both return from
+        // their own branches above, having already paced themselves and
+        // recorded their own figures.
         case VisualMode::kMovingObjects:
+        case VisualMode::kTraveler:
             break;
     }
 

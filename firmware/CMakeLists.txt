@@ -77,6 +77,7 @@ add_executable(lumen_m0_diagnostics
     diagnostics/diag_sprites.cpp
     diagnostics/runner.cpp
     diagnostics/scene_objects.cpp
+    diagnostics/traveler.cpp
     diagnostics/visual.cpp
     hal/backlight.cpp
     hal/i2c_bus.cpp

@@ -23,6 +23,7 @@
 
 #include "firmware/diagnostics/diag_sprites.h"
 #include "firmware/diagnostics/scene_objects.h"
+#include "firmware/diagnostics/traveler.h"
 #include "firmware/diagnostics/visual.h"
 #include "firmware/hal/signal_tuning.h"
 #include "firmware/renderer/candidates.h"
@@ -393,6 +394,21 @@ void describe_active_workload(char* out, std::size_t cap) {
                           fb::env_paused(fb::EnvElement::kE01Wheel) ? " paused" : "");
             return;
         }
+        case VisualMode::kTraveler: {
+            // One line naming the route, the facing, the gait row and the
+            // achieved paced rate. This mode DOES pace itself, so the rate is
+            // an application rate (risk R25).
+            const TravStats& ts = trav_stats();
+            const CharacterWalk& w = trav_walk();
+            static const char* kFace[4] = {"dn", "lt", "rt", "up"};
+            std::snprintf(out, cap, "mode=trav rt=%s %s r=%d req=%d ach=%lu.%02lu reg=%lu",
+                          trav_route_id(trav_current()),
+                          kFace[static_cast<int>(w.facing())], w.row(), trav_fps(),
+                          static_cast<unsigned long>(ts.achieved_centi_fps / 100u),
+                          static_cast<unsigned long>(ts.achieved_centi_fps % 100u),
+                          static_cast<unsigned long>(ts.last_regions));
+            return;
+        }
         case VisualMode::kMovingObjects: {
             // The paced mode's one-line state: which scenario, how many objects,
             // the requested rate and the achieved one. `scene report` has the
@@ -625,6 +641,186 @@ void report_env_element(fb::EnvElement e) {
 //
 // `env status` is unchanged and remains the readable report. Two audiences, two
 // formats.
+// --- The CH02 Traveler pilot reports ----------------------------------
+
+const char* kFaceName[4] = {"down", "left", "right", "up"};
+
+void report_traveler_status() {
+    const TravStats& ts = trav_stats();
+    const CharacterWalk& w = trav_walk();
+    const fb::EnvStats& es = fb::env_stats();
+    std::printf("CH02 Traveler pilot - M1-A, one production character\n");
+    std::printf("  mode        %s\n", visual_current() == VisualMode::kTraveler
+                                          ? "ACTIVE (paced)" : "not selected");
+    std::printf("  artwork     %s\n", trav_available()
+                                          ? "linked: 128x432, 32x48 frames, 4 dirs, 9 rows"
+                                          : "NOT LINKED INTO THIS BUILD");
+    std::printf("  route       %s  %s\n", trav_route_id(trav_current()),
+                trav_route_name(trav_current()));
+    std::printf("  segment     %d of %d   laps %lu   idle periods %lu\n",
+                trav_segment() + 1, trav_segment_count(),
+                static_cast<unsigned long>(ts.laps),
+                static_cast<unsigned long>(ts.idle_periods));
+    std::printf("\nThe character now\n");
+    std::printf("  facing      %s (atlas column %d)\n",
+                kFaceName[static_cast<int>(w.facing())],
+                static_cast<int>(w.facing()));
+    std::printf("  atlas row   %d   %s\n", w.row(),
+                w.walking() ? "walking" : "IDLE");
+    std::printf("  gait phase  %d of %d\n", w.walk_phase(), kWalkRows);
+    std::printf("  anchor      %d,%d  (+%d/256, +%d/256 sub-pixel)\n",
+                w.px(), w.py(), static_cast<int>(w.x() & (kObjOne - 1)),
+                static_cast<int>(w.y() & (kObjOne - 1)));
+    std::printf("  distance    %lu px walked\n",
+                static_cast<unsigned long>(ts.distance_px));
+    std::printf("  animated elements under the SPRITE: %d\n",
+                trav_elements_under_sprite());
+    std::printf("\nCalibration - NONE of this touches the approved artwork\n");
+    std::printf("  cycle       %lu ms\n",
+                static_cast<unsigned long>(trav_cycle_ms()));
+    std::printf("  stride      down %d  left %d  right %d  up %d px/cycle\n",
+                trav_stride(Facing::kDown), trav_stride(Facing::kLeft),
+                trav_stride(Facing::kRight), trav_stride(Facing::kUp));
+    std::printf("  speed       down %d  left %d  right %d  up %d px/s\n",
+                static_cast<int>(w.reference_speed(Facing::kDown) >> 8),
+                static_cast<int>(w.reference_speed(Facing::kLeft) >> 8),
+                static_cast<int>(w.reference_speed(Facing::kRight) >> 8),
+                static_cast<int>(w.reference_speed(Facing::kUp) >> 8));
+    std::printf("  hysteresis  %d px of ground before the facing turns\n",
+                trav_hysteresis_px());
+    std::printf("  worst slide %d.%02d px per frame horizontally"
+                " (stride/8; NOT zero)\n",
+                static_cast<int>(w.max_slide_q8(Facing::kRight) >> 8),
+                static_cast<int>(((w.max_slide_q8(Facing::kRight) & 0xFF) * 100) / 256));
+    std::printf("  the artwork implies 32-38 px/cycle for left/right, so at a\n");
+    std::printf("  40 px stride the residual slide is about 0.63 px/frame.\n");
+    std::printf("\nGait accounting\n");
+    std::printf("  advances %lu  skipped %lu  turns %lu  turns suppressed %lu\n",
+                static_cast<unsigned long>(ts.gait_advances),
+                static_cast<unsigned long>(ts.gait_skipped),
+                static_cast<unsigned long>(ts.facing_changes),
+                static_cast<unsigned long>(ts.facing_suppressed));
+    std::printf("\nPacing - THIS MODE ENFORCES ITS DEADLINE\n");
+    std::printf("  requested   %lu FPS   budget %lu us\n",
+                static_cast<unsigned long>(ts.requested_fps),
+                static_cast<unsigned long>(ts.requested_fps > 0
+                                               ? 1000000u / ts.requested_fps : 0));
+    std::printf("  achieved    %lu.%02lu/s    drawn %lu.%02lu/s\n",
+                static_cast<unsigned long>(ts.achieved_centi_fps / 100u),
+                static_cast<unsigned long>(ts.achieved_centi_fps % 100u),
+                static_cast<unsigned long>(ts.committed_centi_fps / 100u),
+                static_cast<unsigned long>(ts.committed_centi_fps % 100u));
+    std::printf("  missed      %lu deadline(s), worst %lu us late\n",
+                static_cast<unsigned long>(ts.missed_deadlines),
+                static_cast<unsigned long>(ts.worst_overrun_us));
+    std::printf("  update      last %lu worst %lu mean %lu us\n",
+                static_cast<unsigned long>(ts.last_update_us),
+                static_cast<unsigned long>(ts.max_update_us),
+                static_cast<unsigned long>(ts.steps > 0
+                                               ? ts.update_us_sum / ts.steps : 0));
+    std::printf("\nThe shared dirty list and the framebuffer\n");
+    std::printf("  regions     last %lu worst %lu committed, worst %lu contributed,"
+                " limit %d\n",
+                static_cast<unsigned long>(ts.last_regions),
+                static_cast<unsigned long>(ts.max_regions),
+                static_cast<unsigned long>(ts.max_regions_before_merge),
+                kMaxDirtyRegions);
+    std::printf("  area        last %lu worst %lu px of 230400\n",
+                static_cast<unsigned long>(ts.last_dirty_px),
+                static_cast<unsigned long>(ts.max_dirty_px));
+    std::printf("  overflows   %lu   disjoint %s\n",
+                static_cast<unsigned long>(ts.overflows),
+                es.dirty_not_disjoint == 0 ? "yes" : "NO");
+    std::printf("  fb write    band %lu region %lu sum %lu us, blanking %lu us\n",
+                static_cast<unsigned long>(es.max_band_commit_us),
+                static_cast<unsigned long>(es.max_region_commit_us),
+                static_cast<unsigned long>(es.max_commit_us),
+                static_cast<unsigned long>(hal::scanout_timing().vblank_micros()));
+    std::printf("  env skipped poses this run: %lu\n",
+                static_cast<unsigned long>(ts.env_skipped_poses));
+    std::printf("\nFOREGROUND OCCLUSION IS NOT IMPLEMENTED: the Traveler draws in\n");
+    std::printf("FRONT of all scenery. Both routes avoid occluders by design.\n");
+}
+
+// Compact, capturable, terminated by END - risk R47's mechanism reused.
+void report_traveler_brief() {
+    const TravStats& ts = trav_stats();
+    const CharacterWalk& w = trav_walk();
+    const fb::EnvStats& es = fb::env_stats();
+    const std::uint32_t vb = hal::scanout_timing().vblank_micros();
+    std::printf("TRAVBRIEF rt %s seg %d/%d up %lus\n",
+                trav_route_id(trav_current()), trav_segment() + 1,
+                trav_segment_count(),
+                static_cast<unsigned long>(hal::uptime_us() / 1000000ull));
+    std::printf("char face %d row %d phase %d/%d at %d,%d dist %lu els %d\n",
+                static_cast<int>(w.facing()), w.row(), w.walk_phase(), kWalkRows,
+                w.px(), w.py(), static_cast<unsigned long>(ts.distance_px),
+                trav_elements_under_sprite());
+    std::printf("cal cycle %lu stride %d/%d/%d/%d hyst %d\n",
+                static_cast<unsigned long>(trav_cycle_ms()),
+                trav_stride(Facing::kDown), trav_stride(Facing::kLeft),
+                trav_stride(Facing::kRight), trav_stride(Facing::kUp),
+                trav_hysteresis_px());
+    std::printf("gait adv %lu skip %lu turn %lu supp %lu laps %lu idle %lu\n",
+                static_cast<unsigned long>(ts.gait_advances),
+                static_cast<unsigned long>(ts.gait_skipped),
+                static_cast<unsigned long>(ts.facing_changes),
+                static_cast<unsigned long>(ts.facing_suppressed),
+                static_cast<unsigned long>(ts.laps),
+                static_cast<unsigned long>(ts.idle_periods));
+    std::printf("paced yes req %lu ach %lu.%02lu drawn %lu.%02lu\n",
+                static_cast<unsigned long>(ts.requested_fps),
+                static_cast<unsigned long>(ts.achieved_centi_fps / 100u),
+                static_cast<unsigned long>(ts.achieved_centi_fps % 100u),
+                static_cast<unsigned long>(ts.committed_centi_fps / 100u),
+                static_cast<unsigned long>(ts.committed_centi_fps % 100u));
+    std::printf("steps %lu cmt %lu miss %lu late %luus\n",
+                static_cast<unsigned long>(ts.steps),
+                static_cast<unsigned long>(ts.steps_committed),
+                static_cast<unsigned long>(ts.missed_deadlines),
+                static_cast<unsigned long>(ts.worst_overrun_us));
+    std::printf("upd last %luus worst %luus mean %luus budget %luus\n",
+                static_cast<unsigned long>(ts.last_update_us),
+                static_cast<unsigned long>(ts.max_update_us),
+                static_cast<unsigned long>(ts.steps > 0
+                                               ? ts.update_us_sum / ts.steps : 0),
+                static_cast<unsigned long>(ts.requested_fps > 0
+                                               ? 1000000u / ts.requested_fps : 0));
+    std::printf("reg last %lu post %lu pre %lu lim %d ovf %lu ndj %lu\n",
+                static_cast<unsigned long>(ts.last_regions),
+                static_cast<unsigned long>(ts.max_regions),
+                static_cast<unsigned long>(ts.max_regions_before_merge),
+                kMaxDirtyRegions, static_cast<unsigned long>(ts.overflows),
+                static_cast<unsigned long>(es.dirty_not_disjoint));
+    std::printf("px last %lu worst %lu of 230400\n",
+                static_cast<unsigned long>(ts.last_dirty_px),
+                static_cast<unsigned long>(ts.max_dirty_px));
+    std::printf("fbw band %luus region %luus sum %luus blank %luus\n",
+                static_cast<unsigned long>(es.max_band_commit_us),
+                static_cast<unsigned long>(es.max_region_commit_us),
+                static_cast<unsigned long>(es.max_commit_us),
+                static_cast<unsigned long>(vb));
+    std::printf("bandfits %s SUMISNOTCONTAINMENT\n",
+                es.max_band_commit_us <= vb ? "yes" : "NO");
+    std::printf("beam n %lu band %luus upd %luus\n",
+                static_cast<unsigned long>(es.beam_waits),
+                static_cast<unsigned long>(es.max_beam_wait_us),
+                static_cast<unsigned long>(es.max_update_beam_wait_us));
+    std::printf("envskip %lu dmaerr %lu stall %lu\n",
+                static_cast<unsigned long>(ts.env_skipped_poses),
+                static_cast<unsigned long>(hal::scanout_dma_errors()),
+                static_cast<unsigned long>(hal::scanout_stall_recoveries()));
+    const std::uint32_t hfree = static_cast<std::uint32_t>(hal::heap_free_bytes());
+    std::printf("mem static %lu stack %lu/%lu heapfree %lu resv %lu\n",
+                static_cast<unsigned long>(hal::static_used_bytes()),
+                static_cast<unsigned long>(hal::core0_stack_used_bytes()),
+                static_cast<unsigned long>(hal::core0_stack_total_bytes()),
+                static_cast<unsigned long>(hfree),
+                static_cast<unsigned long>(hfree > 16384u ? hfree - 16384u : 0u));
+    std::printf("occlusion NOTIMPLEMENTED artwork LOCKED36\n");
+    std::printf("END\n");
+}
+
 // --- The moving-object reports - E06-B.1 §14 ---------------------------
 
 void report_scene_list() {
@@ -1402,6 +1598,20 @@ void print_help() {
     std::printf("  visual path legacy | staged how a localized update reaches the panel\n");
     std::printf("  visual beam on | off        staged commits wait for the scanout\n");
     print_rule();
+    std::printf("CH02 TRAVELER PILOT (M1-A) - PACED, ONE PRODUCTION CHARACTER\n");
+    std::printf("  trav A                      4 directions, clear of animated rects\n");
+    std::printf("  trav B                      sprite over the flowers and pool\n");
+    std::printf("  trav off                    remove the Traveler, restore the scene\n");
+    std::printf("  trav fps <n>                requested rate, ENFORCED; 0 = unpaced\n");
+    std::printf("  trav cycle <ms>             walk cycle, approved reference 1200\n");
+    std::printf("  trav stride <dir> <px>      per-cycle stride; artwork implies 32-38\n");
+    std::printf("  trav hyst <px>              ground before the facing turns\n");
+    std::printf("  trav defaults               back to 1200 ms and 14/40/40/12\n");
+    std::printf("  trav reset                  re-seed and zero the statistics\n");
+    std::printf("  trav status | trav report    readable | capturable, END marker\n");
+    std::printf("  Calibration NEVER modifies the approved 36-frame artwork.\n");
+    std::printf("  Occlusion is NOT implemented: the Traveler draws in front.\n");
+    print_rule();
     std::printf("SHARED MOVING-OBJECT RENDERING (M1-A E06-B.1) - PACED\n");
     std::printf("  scene list                  the twelve scenarios and what each proves\n");
     std::printf("  scene <A..L>                select one; selects the paced mode too\n");
@@ -1954,6 +2164,140 @@ bool dispatch(const Tokens& t) {
                     "reset%s\n", c0,
                     (all || el == fb::EnvElement::kE01Wheel)
                         ? "|slow|moderate|fast" : "");
+        return true;
+    }
+
+    // --- THE CH02 TRAVELER PILOT -----------------------------------------
+    if (iequals(c0, "trav") || iequals(c0, "traveler")) {
+        const char* c1 = t.arg(1);
+        if (c1 == nullptr || iequals(c1, "status")) {
+            report_traveler_status();
+            return true;
+        }
+        if (iequals(c1, "report") || iequals(c1, "brief")) {
+            report_traveler_brief();
+            return true;
+        }
+        if (iequals(c1, "reset")) {
+            trav_reset();
+            std::printf("trav OK route %s re-seeded, statistics zeroed\n",
+                        trav_route_id(trav_current()));
+            return true;
+        }
+        if (iequals(c1, "off") || iequals(c1, "none")) {
+            trav_select(TravRoute::kNone);
+            std::printf("trav OK the Traveler is removed and its rectangle "
+                        "restored; the environment is untouched\n");
+            return true;
+        }
+        if (iequals(c1, "fps")) {
+            const char* c2 = t.arg(2);
+            if (c2 == nullptr) {
+                std::printf("trav ERROR expected a frame rate, 0 for unpaced\n");
+                return true;
+            }
+            const int fps = std::atoi(c2);
+            if (fps < 0 || fps > 120) {
+                std::printf("trav ERROR frame rate out of range 0..120\n");
+                return true;
+            }
+            trav_set_fps(fps);
+            std::printf("trav OK requesting %d FPS%s\n", fps,
+                        fps == 0 ? " - UNPACED, comparison only" : ", ENFORCED");
+            return true;
+        }
+        if (iequals(c1, "cycle")) {
+            const char* c2 = t.arg(2);
+            const int ms = (c2 == nullptr) ? 0 : std::atoi(c2);
+            if (ms < 200 || ms > 5000) {
+                std::printf("trav ERROR cycle must be 200..5000 ms "
+                            "(approved reference 1200)\n");
+                return true;
+            }
+            trav_set_cycle_ms(static_cast<std::uint32_t>(ms));
+            std::printf("trav OK cycle %d ms. THE ARTWORK IS UNCHANGED - this "
+                        "only alters how fast the world moves per cycle\n", ms);
+            return true;
+        }
+        if (iequals(c1, "stride")) {
+            const char* c2 = t.arg(2);
+            const char* c3 = t.arg(3);
+            if (c2 == nullptr || c3 == nullptr) {
+                std::printf("trav ERROR usage: trav stride down|left|right|up <px>\n");
+                return true;
+            }
+            Facing f = Facing::kDown;
+            if (iequals(c2, "down")) {
+                f = Facing::kDown;
+            } else if (iequals(c2, "left")) {
+                f = Facing::kLeft;
+            } else if (iequals(c2, "right")) {
+                f = Facing::kRight;
+            } else if (iequals(c2, "up")) {
+                f = Facing::kUp;
+            } else {
+                std::printf("trav ERROR '%s' is not a direction\n", c2);
+                return true;
+            }
+            const int px = std::atoi(c3);
+            if (px < 1 || px > 120) {
+                std::printf("trav ERROR stride must be 1..120 px per cycle\n");
+                return true;
+            }
+            trav_set_stride(f, px);
+            std::printf("trav OK %s stride %d px/cycle -> %d px/s, worst slide "
+                        "%d.%02d px/frame\n", c2, px,
+                        static_cast<int>(trav_walk().reference_speed(f) >> 8),
+                        static_cast<int>(trav_walk().max_slide_q8(f) >> 8),
+                        static_cast<int>(((trav_walk().max_slide_q8(f) & 0xFF)
+                                          * 100) / 256));
+            std::printf("  the artwork implies 32-38 px/cycle for left/right\n");
+            return true;
+        }
+        if (iequals(c1, "hyst")) {
+            const char* c2 = t.arg(2);
+            const int px = (c2 == nullptr) ? -1 : std::atoi(c2);
+            if (px < 0 || px > 40) {
+                std::printf("trav ERROR hysteresis must be 0..40 px of ground\n");
+                return true;
+            }
+            trav_set_hysteresis_px(px);
+            std::printf("trav OK %d px of ground before the facing turns\n", px);
+            return true;
+        }
+        if (iequals(c1, "defaults")) {
+            trav_restore_projected();
+            std::printf("trav OK restored the projected reference: 1200 ms "
+                        "cycle, stride 14/40/40/12\n");
+            return true;
+        }
+        const TravRoute rt = trav_route_from_letter(c1[0]);
+        if (c1[1] != '\0' || rt == TravRoute::kNone) {
+            std::printf("trav ERROR expected A, B, off, status, report, reset, "
+                        "fps, cycle, stride, hyst or defaults\n");
+            return true;
+        }
+        if (!trav_available()) {
+            std::printf("trav ERROR the CH02 artwork is not linked into this build\n");
+            return true;
+        }
+        if (visual_current() != VisualMode::kTraveler) {
+            if (!visual_select_traveler()) {
+                std::printf("trav ERROR candidate B artwork is not linked into "
+                            "this build\n");
+                return true;
+            }
+            std::printf("trav NOTE selected the paced Traveler mode and laid "
+                        "down candidate B\n");
+        }
+        trav_select(rt);
+        std::printf("trav OK route %s - %s\n", trav_route_id(rt),
+                    trav_route_name(rt));
+        std::printf("  %s\n", trav_route_purpose(rt));
+        std::printf("  %d segments, requesting %d FPS, PACED\n",
+                    trav_segment_count(), trav_fps());
+        std::printf("  ONE production Traveler. No schedule, no task, no "
+                    "autonomous behaviour.\n");
         return true;
     }
 

@@ -60,8 +60,12 @@ Rect compose_region(Surface& dst, const Rect& region, const SceneState& st) {
             if (o.atlas == nullptr || clip(o.cur, target).empty()) {
                 continue;
             }
+            // COLUMN as well as row. A directions-across sheet selects the
+            // facing with the column and the gait with the row; hardcoding
+            // column 0 here would have rendered every character facing down.
             draw_asset_frame(dst, *o.atlas,
-                             Rect{0, o.frame * o.frame_h, o.frame_w, o.frame_h},
+                             Rect{o.col * o.frame_w, o.frame * o.frame_h,
+                                  o.frame_w, o.frame_h},
                              o.cur.x, o.cur.y);
         }
     }

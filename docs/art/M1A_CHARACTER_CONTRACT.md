@@ -1,5 +1,25 @@
 # M1-A Character Animation Contract
 
+> **SUPERSEDED IN PART, 2026-12-04.** This contract describes a **20-frame**
+> character and an "anchor on the lowest drawn row" rule. Both are out of date:
+>
+> | This document | The approved CH02 delivery |
+> |---|---|
+> | 20 frames | **36** — 4 directions x (1 idle + 8 walks) |
+> | anchor on the lowest drawn row | **a FIXED anchor at [16, 46]**; 18 of 36 frames reach it and none draws below it |
+> | "a four-direction sheet cannot be drawn by either" | **closed.** `MovingObject::col` and `compose_region()` now select the atlas column |
+> | importer compatibility uncertain | **certified**: 36 of 36 frames reconstruct exactly from the built blob |
+>
+> What still holds: four directions in the order down, left, right, up;
+> directions across and frames down; independently authored left and right
+> artwork with mirroring excluded; one sheet and one palette per character; the
+> ground-plane anchor used for placement, depth sorting and shadows with the
+> raster bounding box used for nothing; and no dynamic perspective scaling.
+>
+> Current records: `docs/art/M1A_CH02_ARTWORK_PROVENANCE.md` (the delivery and
+> its acceptance), `docs/art/M1A_CH02_PILOT.md` (integration, locomotion,
+> navigation), `docs/art/M1A_CH02_OCCLUSION_CONTRACT.md`.
+
 **The technical asset and rendering contract for directional character
 animation.** Agreed before production sprite sheets are commissioned, so that
 finished work cannot be invalidated by a format change.

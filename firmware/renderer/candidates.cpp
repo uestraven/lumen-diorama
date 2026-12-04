@@ -84,10 +84,11 @@ static_assert(assets::candidate_a::kEntryCount == 1 &&
                   assets::candidate_c::kEntryCount == 1,
               "candidates A and C are background-only; no environmental artwork "
               "has been supplied for them");
-static_assert(assets::candidate_b::kEntryCount == 15,
+static_assert(assets::candidate_b::kEntryCount == 16,
               "candidate B carries its background, E01, E02-A/B, the five E03 "
               "water elements, E04 chimney smoke, the E05 willow and flowers, "
-              "and the three E06-A passing-breeze canopy regions");
+              "the three E06-A passing-breeze canopy regions, and the CH02 "
+              "Traveler sprite sheet");
 static_assert(assets::candidate_b::kEntries[0].frames == 1,
               "candidate B's first entry must still be the single-frame background");
 

@@ -13,6 +13,7 @@ add_library(lumen_engine STATIC
     src/color.cpp
     src/command.cpp
     src/diag_sequence.cpp
+    src/character_walk.cpp
     src/dirty.cpp
     src/moving_object.cpp
     src/scene_compositor.cpp

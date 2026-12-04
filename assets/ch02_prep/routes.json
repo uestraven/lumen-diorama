@@ -1,0 +1,98 @@
+{
+ "routes": {
+  "A": [
+   [
+    "down",
+    [
+     270,
+     281
+    ],
+    [
+     275,
+     295
+    ]
+   ],
+   [
+    "right",
+    [
+     275,
+     295
+    ],
+    [
+     315,
+     309
+    ]
+   ],
+   [
+    "left",
+    [
+     315,
+     309
+    ],
+    [
+     275,
+     295
+    ]
+   ],
+   [
+    "up",
+    [
+     275,
+     295
+    ],
+    [
+     270,
+     283
+    ]
+   ]
+  ],
+  "B": [
+   [
+    "right",
+    [
+     129,
+     434
+    ],
+    [
+     199,
+     434
+    ]
+   ],
+   [
+    "left",
+    [
+     199,
+     434
+    ],
+    [
+     129,
+     434
+    ]
+   ]
+  ]
+ },
+ "verification": {
+  "A": {
+   "anchor_positions": 110,
+   "hard_exclusions": {},
+   "sprite_off_panel": 0,
+   "animated_overlaps": {}
+  },
+  "B": {
+   "anchor_positions": 142,
+   "hard_exclusions": {},
+   "sprite_off_panel": 0,
+   "animated_overlaps": {
+    "e03_c_pool": 116,
+    "e05_flowers": 142
+   }
+  }
+ },
+ "class_counts": {
+  "vegetation": 40019,
+  "structure": 55051,
+  "other": 67678,
+  "water": 36480,
+  "path": 31172
+ }
+}

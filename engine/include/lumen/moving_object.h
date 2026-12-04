@@ -66,9 +66,20 @@ struct MovingObject {
     std::int32_t y = 0;
 
     const AssetImage* atlas = nullptr;
-    int frame = 0;
+    int frame = 0;      // atlas ROW
     int frame_w = 0;
     int frame_h = 0;
+
+    // Atlas COLUMN. Zero for a single-column atlas, which is every sprite the
+    // diagnostics use.
+    //
+    // WHY THIS HAD TO BE ADDED. The compositor drew `Rect{0, frame * frame_h,
+    // frame_w, frame_h}` - column 0, always - so a DIRECTIONS-ACROSS sheet
+    // could not be drawn at all: a character facing left would have rendered
+    // facing down. The CH02 Traveler atlas is 4 columns x 9 rows, and this is
+    // the one field that makes it addressable. `draw_asset_frame()` already
+    // took a source rectangle; only the caller was fixed to column zero.
+    int col = 0;
 
     // The pivot's offset inside the frame. The object's (x, y) places THIS
     // point, so a hovering sprite can pivot about its body.
@@ -145,6 +156,9 @@ class MovingObjectPool {
     // redraw only when its INTEGER bounds actually move.
     void set_position(int slot, std::int32_t x88, std::int32_t y88);
     void set_frame(int slot, int frame);
+    // Atlas row AND column, for a directions-across sheet. Marks the object for
+    // redraw only when either actually changes.
+    void set_cell(int slot, int col, int frame);
     void set_visible(int slot, bool on);
 
     // Does this object need its rectangles recomposed this update? True from a
