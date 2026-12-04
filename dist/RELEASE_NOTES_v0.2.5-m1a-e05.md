@@ -8,8 +8,8 @@ continuous chimney smoke, and **three vegetation elements that rest**.
 | | |
 |---|---|
 | **Artifact** | `lumen-m0.uf2`, **3,657,216 bytes** |
-| **SHA-256** | `fe56ae13293b4368818edd0ac0e7cc19bde2ae9821adf5d850b85f73c0023011` |
-| **Built from** | `48c5af8` |
+| **SHA-256** | `4df7d3f9159d109a7891ac2fce1760a8c86b5af905553c9bdc69615327758d85` |
+| **Built from** | `7faa972` |
 | **Procedure** | `docs/milestones/M1A_E05_PHYSICAL_VALIDATION.md` |
 
 **Owner authorisation:** *"this iteration is approved for integration. i think
