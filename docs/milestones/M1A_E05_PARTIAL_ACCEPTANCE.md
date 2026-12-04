@@ -49,16 +49,26 @@ is what it should have done: it corrected a counter, not a timing.
 
 | Check | Status |
 |---|---|
-| **Canopy animation visible and functioning** | **UNCONFIRMED** |
+| **Canopy animation visible and functioning** | **FUNCTION CONFIRMED by telemetry; visibility NOT CONFIRMED** |
 | **Thirty-minute soak** | **UNCONFIRMED** |
 
-**Neither is a failure and neither is a pass.** They have no result, and nothing
-in this project may cite one.
+**Updated 2026-12-04.** The owner subsequently supplied quantitative telemetry
+(`M1A_E05_TELEMETRY.md`), which answers half of the canopy row:
+
+| | |
+|---|---|
+| **Canopy frame changes** | **795, with 0 skipped**, against 797 predicted over the implied counted interval |
+| **So the canopy animation is running correctly** | Its clock, its sequence, its resting hold and its dirty-marking all behave as designed |
+| **What is still unconfirmed** | That it is **visible at native size** — which the owner's artistic verdict says it is not |
+| **The conclusion** | **The canopy is too subtle, not broken.** That was the open question below, and it is settled in favour of an artistic finding |
+
+**The soak remains UNCONFIRMED.** The telemetry session ran **733 s — 12.2
+minutes.** That is not a soak and must not be cited as one.
 
 | | |
 |---|---|
 | **Why the canopy check is unconfirmed rather than failed** | The owner reports its *intensity* is too subtle (§3). Whether it is nevertheless *functioning* — correct frames, correct cycle, correct rest — was not separately confirmed, and "too subtle to judge" and "not working" are different findings. The canopy's moving footprint is **195 px, 0.085% of the panel**, which is small enough that the two are genuinely hard to distinguish by eye |
-| **What is known about the canopy** | Every build-time property holds: 14 → 6 frames, zero stationary-pixel violations, resting frame proven against the background, 6,180 ms cycle. **Those are proofs about the data, not observations of the panel** |
+| **What is known about the canopy** | Every build-time property holds: 14 → 6 frames, zero stationary-pixel violations, resting frame proven against the background, 6,180 ms cycle. **And now a run-time one: 795 frame changes, 0 skipped.** The data and the clock are both correct |
 | **Why the soak matters** | It is the third 30-minute soak this project would have, and the only one that would cover the sequence mechanism, the resting holds and the twelve-element workload. **Long-run behaviour of the new mechanism is therefore unproven** |
 
 ---
@@ -101,8 +111,10 @@ finding, and it is what the canopy refinement proposal is built on.
 
 ## 4. No quantitative telemetry
 
-**The owner's results are visual observations and one checksum comparison.
-Nothing quantitative was supplied, and the soak has no result at all.**
+**At the time of the review, the owner's results were visual observations and
+one checksum comparison.** Quantitative telemetry arrived separately the same
+day — `M1A_E05_TELEMETRY.md` — and closed most of the right-hand column below.
+**The soak still has no result at all.**
 
 | Supplied | Not supplied |
 |---|---|
@@ -121,10 +133,11 @@ Nothing quantitative was supplied, and the soak has no result at all.**
 | | Remaining SRAM reserve, measured |
 | | **Any soak result** |
 
-> **The avoided-redraw counts are the loss that matters most here.** The whole
-> sequence mechanism rests on the claim that a resting element writes nothing,
-> and that claim is still supported only by arithmetic and host tests. One
-> `env status` would settle it.
+> **The avoided-redraw counts were the loss that mattered most here, and they
+> were supplied.** 1,699 against 1,703 predicted — 0.2%. The claim that a
+> resting element writes nothing is now confirmed on hardware, not just in
+> arithmetic. **What remains missing is the application rate (R25) and four
+> simultaneity counters** — `M1A_E05_TELEMETRY.md` §7.
 
 ---
 
@@ -170,10 +183,10 @@ Nothing quantitative was supplied, and the soak has no result at all.**
 | E01 waterwheel, E02-A/B, E03 ×5, E04 smoke | **Accepted** 2026-12-03 / 2026-12-04 |
 | **E05-A willow** | **ACCEPTED**, functionally and artistically |
 | **E05-C flowers** | **ACCEPTED**, functionally and artistically |
-| **E05-B canopy** | **Functionally UNCONFIRMED; artistically REJECTED as too subtle** |
+| **E05-B canopy** | **Functionally CONFIRMED by telemetry (795 changes, 0 skipped); artistically REJECTED as too subtle.** Visibility at native size still unconfirmed |
 | **E05 as a milestone** | **PARTIALLY ACCEPTED** |
-| 30-minute soak on the twelve-element build | **UNCONFIRMED** |
-| Quantitative telemetry | **NOT SUPPLIED** — `M1A_OUTSTANDING_VALIDATION.md` |
+| 30-minute soak on the twelve-element build | **UNCONFIRMED.** 733 s is not a soak |
+| **Quantitative telemetry** | **SUBSTANTIALLY SUPPLIED** — `M1A_E05_TELEMETRY.md`. Risk R26 **closed**; R25 still open |
 | **E06-A canopy refinement** | **PREPARED, not commissioned** — `docs/art/M1A_E06A_CANOPY_REFINEMENT.md` |
 | **E06-B…E** wildlife, leaves, aquatic life | **EXPLORATORY, awaiting scope approval** — `docs/art/M1A_E06_SCOPE.md` |
 | All three artistic candidates | **PRESERVED** |

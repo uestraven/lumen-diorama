@@ -2,7 +2,8 @@
 
 **PROPOSED, not in force. The owner's to approve, amend or reject.**
 
-**Updated 2026-12-04**, after the owner's **partial** E05 review.
+**Updated 2026-12-04**, after the owner's **partial** E05 review and the first
+substantial quantitative telemetry session (`M1A_E05_TELEMETRY.md`).
 
 Nine environmental animations are physically accepted and **three more are
 integrated and awaiting physical validation**. E05 was the final planned
@@ -44,14 +45,17 @@ The gate is not attempted until all of these hold.
 | 5 | Frame-0 rest identity proven for every vegetation element | **MET** — 3/3, and the final logical phase too, over the whole rectangle |
 | 6 | Host tests, sanitizers, zero firmware warnings, importer self-test, hygiene | **MET** on every build |
 | 7 | 16 KiB SRAM reserve preserved, measured in the build report | **MET** — 35,472 B free |
-| 8 | **One telemetry session completed on hardware** | **NOT MET.** §3 |
+| 8 | **One telemetry session completed on hardware** | **SUBSTANTIALLY MET 2026-12-04** — `M1A_E05_TELEMETRY.md`. Every metric in §3 below has a measured value except the application rate and four simultaneity counters |
 | 9 | **E05 physically validated** | **PARTLY MET.** Nine checks passed; the **canopy's functional check and the 30-minute soak are UNCONFIRMED** — `M1A_E05_PARTIAL_ACCEPTANCE.md` |
 | 10 | **Movement intensity artistically accepted** | **NOT MET, and now specific.** Willow **appropriate**, flowers **appropriate**, **canopy TOO SUBTLE**, overall **more life needed**. E06-A exists to close this row — `docs/art/M1A_E06A_CANOPY_REFINEMENT.md` |
-| 11 | **A soak covering the sequence mechanism** | **NOT MET.** Three soaks have run on this project; none covered the resting holds, the deduplicated atlases or the twelve-element workload |
+| 11 | **A soak covering the sequence mechanism** | **NOT MET.** The twelve-element build has run **733 s — 12.2 minutes.** That is not a soak, and 0 DMA errors over 42,312 frames does not make it one |
 
-> **Condition 8 is the one that has slipped six times**, and it is the only
-> condition that cannot be satisfied by a coding session. It needs three
-> commands and three minutes on the board.
+> **Condition 8 slipped six times and is now substantially met.** It took three
+> commands and twelve minutes on the board, and it closed risk R26 outright,
+> confirmed the sequence mechanism to within 0.2%, and settled whether the
+> canopy was broken or merely too subtle. **The remaining gap is the
+> application rate (R25) and four simultaneity counters** — one more
+> `env status` block.
 >
 > **Condition 10 is why this gate is not simply "E05 passed".** A clean
 > telemetry block and a stable soak would say nothing about whether the
@@ -70,23 +74,26 @@ The gate is not attempted until all of these hold.
 **All of these come from one session:** `env on`, `env defaults`, `env reset`,
 wait three minutes, then `env status`, `visual status`, `memory`.
 
-| Metric | Proposed requirement | Why that threshold |
-|---|---|---|
-| **Skipped phases, every element** | **0** | A skipped pose is the one symptom of the renderer falling behind that no observer can see. Non-zero is a finding, not a tolerance. **Counts displayed poses, not logical phases** — and the first advance after an element is switched on no longer charges the clock's distance as skips, a defect fixed in `v0.2.5` |
-| **Avoided redraws, each vegetation element** | **non-zero** | The only direct evidence that resting costs nothing on real hardware. Zero would mean the sequence mechanism is not doing what the arithmetic says |
-| **Worst framebuffer write** | **inside 986 µs** | The blanking interval. This is the number the staged architecture exists to protect; last measured at 668 µs on a build with no animation |
-| **`worst write fits in blanking`** | **yes** | |
-| **DMA errors** | **0** | |
-| **Stall recoveries** | **0** | |
-| Worst dirty area | **matches the compile-time constant** | If the measured figure exceeds `worst_dirty_px()`, dirty-region merging or overflow is widening regions and every other measurement is suspect |
-| `most in one update` | up to **12** | Confirms the alignment arithmetic on hardware. All twelve coinciding is **rare** — simulated once per hour — so a three-minute window may legitimately never see it |
-| `combined pattern` | **951,720,000 ms** | Computed from the twelve loops, not written down |
-| Application update rate | **reported** — no threshold | The provisional 30 FPS target is a target. R25 |
-| Heap used | **0 bytes** | No dynamic allocation after init |
-| **Heap base and limit** | **reported** | Closes R26's two unexplained discrepancies, 116 B and 8 B |
-| Core 0 stack high water | **under 8,192 B**, and reported | `kMaxDirtyRegions` 40 lives on the stack |
-| Remaining SRAM reserve | **≥ 16,384 B**, measured | |
-| Combined pattern | matches the computed LCM | |
+| Metric | Requirement | **Measured 2026-12-04** | Why that threshold |
+|---|---|---|---|
+| **Skipped poses, every element** | **0** | **0 for the three vegetation elements; NOT SUPPLIED for E01–E04** | The one symptom of the renderer falling behind that no observer can see. Non-zero is a finding, not a tolerance. Counts displayed poses, not logical phases |
+| **Avoided redraws, each vegetation element** | **non-zero** | **1,699 total, against 1,703 predicted — 0.2%** | The only direct evidence that resting costs nothing on hardware. **Settled** |
+| **Worst framebuffer write** | **inside 986 µs** | **873 µs** | Inside by duration — but it is a **sum across up to twelve beam-synchronised commits**, so it is **not** proof of containment. The telemetry record §3d explains why |
+| **`worst write fits in blanking`** | **yes** | reported as yes | See above: the comparison is weaker than it looks |
+| **DMA errors** | **0** | **0** over 42,312 frames | |
+| **Stall recoveries** | **0** | **0** | |
+| Worst dirty area | **matches the compile-time constant** | **36,308 px — exactly the constant** | If it exceeded `worst_dirty_px()`, merging or overflow would be widening regions and every other figure would be suspect |
+| `most in one update` | up to **12** | **NOT SUPPLIED** | Without it, the 36,308 px observation cannot be attributed to a natural alignment rather than to `env on`, which forces all twelve to commit |
+| `env updates` / `with a redraw` | reported | **NOT SUPPLIED** | Without it the per-element counts are not rates |
+| Dirty-list overflow flag | **never set** | **NOT SUPPLIED** | Twelve regions against 40 makes it very unlikely, but it is reported |
+| `combined pattern` | the computed LCM | **951,720,000 ms, as computed** | |
+| **Application update rate** | **reported** — no threshold | **NOT SUPPLIED** | The provisional 30 FPS target is a target, not a result. **R25 remains open** |
+| Panel refresh | reported | **57.7244 Hz** against 57.726 computed — 0.003% | Third independent confirmation of the timing arithmetic |
+| Worst total update | reported | **15,565 µs** — 46.70% of the 30 FPS budget, **89.8% of one panel frame** | Both denominators matter; neither establishes the application frame rate |
+| Heap used | **0 bytes** | **0** | No dynamic allocation after init |
+| **Heap base and limit** | reported | **NOT SUPPLIED** | **R26 is closed anyway**, from the linker map — the 2,040 B discrepancy is `.heap` counted as static minus 8 B of inter-section padding |
+| Core 0 stack high water | **under 8,192 B** | **2,240 B — 27.3%** | +220 B over E01's single-element 2,020. Raising `kMaxDirtyRegions` to 64 projects 2,624 B (32.0%) from a measurement |
+| Remaining SRAM reserve | **≥ 16,384 B** | **21,128 B above the reserve** | |
 
 **And after a 30-minute soak, the same block again**, with: all elements still
 animating, DMA errors and stall recoveries still 0, skipped phases still 0, heap

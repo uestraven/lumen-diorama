@@ -728,12 +728,44 @@ cannot cite a figure that was never taken.
 
 ---
 
-## R26 — 116 bytes of free heap are unaccounted for
+## R26 — Free heap figures disagree between the linker map and the firmware
 
 | | |
 |---|---|
 | **Severity** | Low — no conclusion depends on it, and the reserve is untouched |
-| **Status** | Open, unexplained |
+| **Status** | **CLOSED 2026-12-04.** Explained exactly, from the twelve-element telemetry plus the linker map |
+
+### The explanation
+
+At twelve elements the discrepancy is **2,040 B**, and the arithmetic is exact:
+
+| | |
+|---|---|
+| `scripts/check_memory.py`, "total static" | **488,816 B** — the **sum of section sizes** placed in the main 512 KiB region: `.bss` 477,880 + `.data` 8,616 + **`.heap` 2,048** + `.ram_vector_table` 272 |
+| Firmware, "static below heap" | **486,776 B** — `__end__ − 0x20000000`, from the linker symbol at run time |
+| **Difference** | **2,040 B** |
+
+And `__end__` = `__bss_end__` = **`0x20076D78`**, which is **exactly where the
+`.heap` section begins**.
+
+> **`+2,048 − 8 = 2,040`.**
+>
+> The script counts the SDK's **2,048-byte `.heap` section as static**, because
+> it is a section placed in the RAM region. The firmware measures to `__end__`,
+> which sits **below** `.heap`, so it does not count it.
+>
+> In the other direction, the firmware's address arithmetic includes **8 bytes
+> of inter-section alignment padding** that summing section sizes misses. **That
+> 8 B is the recurring discrepancy first seen at E01.**
+
+| | |
+|---|---|
+| **Is either figure wrong?** | **No.** They answer different questions — "how much is reserved" and "how much lies below the heap" |
+| Which is conservative | **The script's**, by 2,040 B, so the safety-margin gate errs on the safe side. That is the right direction for a budget check |
+| The original 116 B | A different section layout at M1-A static; the **mechanism** is the same, and the 8 B component recurs exactly |
+| What was never needed | The heap base and limit addresses the firmware prints. **They were not supplied and the risk closed without them** |
+
+### The original entry, kept for the record
 
 `M1A_STATIC_COMPARISON.md` §7 predicted 38,384 B free in the heap region, from
 the linked image. The owner measured **38,268 B** — 116 bytes less.
@@ -1183,7 +1215,7 @@ not. That doubling is the whole of the overrun.
 
 | Fix | |
 |---|---|
-| **Raise to 64** | `DirtyList` grows 648 -> 1,032 B, **+384 B of STACK** (a local in the tick function, not static SRAM) |
+| **Raise to 64** | `DirtyList` grows 648 -> 1,032 B, **+384 B of STACK** (a local in the tick function, not static SRAM). **Now supported by measurement:** core-0 stack high-water is **2,240 B of 8,192** at twelve elements, so the raise projects **2,624 B - 32.0%**. The earlier projection rested on M0-F's 1,776 B |
 | **Bound the object pool** | With 14 environmental regions and ten inhabitants at 34 rectangles, only **3 concurrent moving objects** fit under 40. **The bound is derived from the list, not guessed** |
 | **Recommendation** | **Both**, so the limit is never the thing that silently absorbs a design change |
 
@@ -1234,7 +1266,31 @@ silently become wrong again as elements are added.
 | | |
 |---|---|
 | **Severity** | Medium — it is the first worst case in this project to coincide with a limit |
-| **Status** | Open, **still unmeasured.** Twice partly closed by observation: the owner looked for the alignment artefact at **eight** elements (12.32%) and at **nine** (13.22%) and did not see it. **No quantitative figure has ever been supplied** |
+| **Status** | **CLOSED ON THE VALUE, OPEN ON THE FREQUENCY**, 2026-12-04 |
+
+### Measured at last
+
+**36,308 px was observed on hardware** — exactly the compile-time worst case,
+and reachable only when all twelve elements commit in one update.
+
+| | |
+|---|---|
+| Pixels written in that update | **72,616 B**, at **83.2 MB/s** of framebuffer write |
+| Worst framebuffer write | **873 µs**, inside the 986 µs blanking interval by duration |
+| Worst composition | **12,434 µs** |
+| Worst total update | **15,565 µs** — 46.70% of the 30 FPS budget, 89.8% of one panel frame |
+| **DMA errors / stall recoveries** | **0 / 0** over 42,312 frames |
+
+**So the worst case is affordable**, which is what this risk existed to
+establish. Three successive owner reviews also looked for the alignment
+artefact at eight, nine and twelve elements and did not see it.
+
+**What is still open:** `every element changed` and `most in one update` were
+not supplied, and `env on` forces all twelve to commit at once - so whether a
+**natural** twelve-way alignment occurred, and how often, is unknown.
+Simulation puts it at about once an hour.
+
+### The earlier analysis
 
 ### Where the projection stands after E04, 2026-12-04
 
@@ -1625,3 +1681,35 @@ because under a shared commit something else can make its rectangle dirty.
 | **Deferrable until** | The first moving object. Not past it |
 
 `docs/architecture/MOVING_OBJECTS.md` §1 and §5.
+
+---
+
+## R46 — "Worst framebuffer write" is a sum, not a per-region duration
+
+| | |
+|---|---|
+| **Severity** | Low for correctness, **medium for how the figure gets cited** |
+| **Status** | Open. Identified 2026-12-04 while interpreting the first real telemetry |
+
+`EnvStats::max_commit_us` is the **sum** of framebuffer-write time across every
+commit in one update — up to twelve separate regions. Each of those regions is
+**independently beam-synchronised**: it waits for a safe window, writes, and the
+next one waits again. The twelve-element session measured **4,065 beam waits
+with a worst of 1,874 µs**, and a worst total update of 15,565 µs, so the
+commits in a busy update are spread across most of a panel frame.
+
+**Therefore comparing the 873 µs sum against one 986 µs blanking interval
+compares two different things.** The sum fitting inside one interval is neither
+necessary nor sufficient for every write to land inside its own window.
+
+| | |
+|---|---|
+| Why it matters | **"Worst framebuffer write 873 µs, blanking 986 µs, fits"** is the single most quotable line in the telemetry, and it says less than it appears to |
+| What would be sufficient | A **per-region** maximum, so each write can be compared against the window it actually used |
+| What can never be measured here | Direct detection of writing during active scanout. **The panel has no tearing-effect output**; the only vsync signal is the scanout DMA completion interrupt (see the `PIO has no TX-underrun status bit` note in CLAUDE.md for the same class of limitation) |
+| **Fix** | Track `max_region_commit_us` alongside the per-update sum. A few bytes of statistics and one comparison; no behavioural change |
+| Until then | Blanking containment is supported by **the architecture and the absence of visible tearing across four owner reviews**, not by this number. Say it that way |
+
+**This does not weaken any conclusion already drawn** — the staged architecture
+exists precisely so that a region write is short and atomic, and no tearing has
+ever been reported. It bounds what the measurement proves.

@@ -128,7 +128,7 @@ features, it is **one renderer change plus four small behaviours**.
 
 | | Worst dirty | Share | Flash read at 30 FPS |
 |---|---|---|---|
-| **Twelve elements, today — MEASURED** | **36,308 px** | **15.76%** | **2.18 MB/s** |
+| **Twelve elements, today — MEASURED ON HARDWARE** | **36,308 px** | **15.76%** | **2.18 MB/s** |
 | + E06-A canopy refinement, full | 44,456 px | 19.30% | 2.67 MB/s |
 | + E06-B/C/D wildlife and leaves | 47,000 px | 20.40% | 2.90 MB/s |
 | **+ ten future inhabitants** | **64,680 px** | **28.07%** | **4.49 MB/s** |
@@ -141,9 +141,20 @@ features, it is **one renderer change plus four small behaviours**.
 | Flash for all of E06-B/C/D | **under 10 KB** of sprites. Negligible against 10.85% used |
 | `DirtyList` at 64 entries | +384 B of **stack** |
 
-**Nothing in E06 is constrained by memory.** The constraints are the
-dirty-region list, the worst-case dirty area, and — far more than either — the
-**artistic risk of making a peaceful scene busy.**
+**Nothing in E06 is constrained by memory**, and the measured baseline confirms
+it: **21,128 B free above the 16 KiB reserve**, **0 B of heap used**, and
+**2,240 B of 8,192** stack in use.
+
+The constraints are the dirty-region list (R38, reopened), the worst-case dirty
+area, and — far more than either — the **artistic risk of making a peaceful
+scene busy**.
+
+> **One measured caution for the moving-object steps.** The twelve-element worst
+> case cost 15,565 µs of total update, of which composition was 12,434 µs — and
+> the session recorded **4,065 beam waits with a worst of 1,874 µs**. Each
+> region pays its own beam wait, so **adding objects adds waiting as well as
+> pixels**, and cost will not scale linearly with area.
+> `docs/architecture/MOVING_OBJECTS.md` §7.
 
 ---
 
@@ -151,7 +162,8 @@ dirty-region list, the worst-case dirty area, and — far more than either — t
 
 | | | Why here |
 |---|---|---|
-| **1** | **The outstanding E05 telemetry and soak** | Two checks are unconfirmed and no quantitative figure has ever been supplied. **Measuring before adding is the whole point of having asked five times** |
+| ~~1~~ | ~~The outstanding E05 telemetry~~ | **DONE 2026-12-04** — `M1A_E05_TELEMETRY.md`. Closed R26, confirmed the sequence mechanism to 0.2%, and settled that the canopy works and is merely too subtle |
+| **1b** | **The 30-minute soak, and four missing counters** | The soak is **still unconfirmed** — the session ran 733 s. And the application rate (R25) plus the simultaneity counters were not supplied |
 | **2** | **E06-A canopy refinement, A1 alone, as a selectable variant** | Fixes the rejected element, needs **no new mechanism**, and settles the amplitude question by A/B on the panel |
 | **3** | Measure again | 15.76% → 17.10%. The first measurement-against-measurement comparison this project would have |
 | **4** | E06-A A2, then A3 if wanted | Cheap, incremental, same mechanism |

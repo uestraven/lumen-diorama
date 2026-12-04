@@ -239,7 +239,7 @@ calculated, not measured.**
 
 | | Dirty px | Share | Flash read at 30 FPS |
 |---|---|---|---|
-| **Twelve elements, today — MEASURED** | **36,308** | **15.76%** | **2.18 MB/s** |
+| **Twelve elements, today — MEASURED ON HARDWARE** | **36,308** | **15.76%** | **2.18 MB/s** |
 | + canopy refinement, full | 44,456 | 19.30% | 2.67 MB/s |
 | + wildlife and leaves | 47,000 | 20.40% | 2.90 MB/s |
 | **+ ten inhabitants** | **64,680** | **28.07%** | **4.49 MB/s** |
@@ -254,6 +254,21 @@ characters costs more bandwidth per pixel than adding 8,148 px of canopy.
 | | SRAM traffic (6 B/px) | Plus the scanout |
 |---|---|---|
 | Full workload, worst | **11.64 MB/s** | 26.6 MB/s |
+
+### What the measured baseline adds
+
+**The twelve-element worst case is no longer a projection**
+(`M1A_E05_TELEMETRY.md`): 36,308 px was reached on hardware and cost
+**15,565 µs** of total update, **873 µs** of framebuffer write, **12,434 µs** of
+composition, with **0 DMA errors** and **0 stall recoveries**.
+
+| | |
+|---|---|
+| **Cost per dirty pixel, measured** | 15,565 µs / 36,308 px = **0.429 µs/px** of total update, and **0.024 µs/px** of framebuffer write |
+| **What that licenses, crudely** | The full 64,680 px projection scales to ≈ **27.7 ms** of total update if cost is linear in area — **83% of the 33,333 µs budget at 30 FPS** |
+| **Why that is a warning, not a number** | Cost is **not** linear in area. Moving objects read 3 B/px against a tile's 2, they add regions rather than enlarging one, and the per-region beam wait is paid per region: **4,065 beam waits with a worst of 1,874 µs** already dominate the 12,434 µs worst composition. **More regions costs more waiting, not just more pixels** |
+| **The honest conclusion** | **The full moving-object workload has no measured headroom claim.** 46.7% of the budget at twelve static-rectangle elements does not establish that ten characters and twelve wildlife objects fit, and the linear extrapolation above is offered as the *optimistic* bound rather than an estimate |
+| What would settle it | The staged increments in `M1A_E06_SCOPE.md` §9 — measure at each step rather than extrapolating across all of them |
 
 **The full workload sits 30% above the last costed point**, which is a planning
 figure rather than a limit — and the architecture's saving grace is unchanged:

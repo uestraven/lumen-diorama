@@ -301,7 +301,10 @@ alternatives rejected. The existing ones:
 | **Evidence supplied or not supplied; nothing is marked passed because a later review went well** | `docs/milestones/M1A_OUTSTANDING_VALIDATION.md` |
 | **Each element has its OWN clock.** With nine elements the combined pattern repeated at 4,800 ms; with twelve it is **951,720,000 ms - 11.0 days**, because no vegetation cycle divides 4,800 and 6,180 contributes a factor of 103. A shared clock would make the water pulse in time with the wheel | `firmware/renderer/environment.h` |
 | **Skipped poses are counted, modulo-aware** - a pose passed over without being drawn is a stutter the average rate hides | `engine/include/lumen/anim_phase.h` |
-| **The heap report prints base and limit, not only the free total** | `firmware/diagnostics/console.cpp`, risk R26 |
+| **The heap report prints base and limit, not only the free total** | `firmware/diagnostics/console.cpp`, risk R26 **closed** |
+| **The budget script and the firmware disagree about static SRAM by design** - the script sums section sizes and so counts the SDK's 2,048-byte `.heap` section; the firmware measures to `__end__`, which sits below it. Plus 8 B of inter-section padding the sum misses. **+2,048 - 8 = 2,040 B.** Both are right; the script's is conservative | `docs/milestones/M1A_E05_TELEMETRY.md` §4, risk R26 |
+| **`fb write, worst` is a SUM across every commit in an update, not a per-region duration** - each region is independently beam-synchronised, so comparing the sum against one 986 us blanking interval compares two different things. Blanking containment rests on the architecture and on no tearing being reported, not on that number | risk R46 |
+| **The measured twelve-element baseline is the reference for all future comparison** - 36,308 px worst dirty, 15,565 us worst update, 873 us worst fb write, 0 DMA errors, 2,240 B stack, 21,128 B free above the reserve | `M1A_E05_TELEMETRY.md` |
 | **E03 is CALM river motion, not turbulence** - E02's tailrace is the only agitated water Willowbrook gets. Eddies are NOT REQUIRED, not deferred | `docs/art/M1A_E03_CONTRACT.md` §1 |
 | **Pool reflections are an OPTIONAL reviewable test, separable from the locked E03 scope** - rejecting them must need no change to the other three | `M1A_E03_CONTRACT.md` §8 |
 | **Period choice is a design lever: 280 ms adds a factor of 7 and stretches the combined pattern from 4.8 s to 33.6 s** | `M1A_E03_CONTRACT.md` §5 |
@@ -482,6 +485,10 @@ When you make a new one, add a row and write the rationale next to the code.
 - **Anything composed directly into the framebuffer is visible half-finished.**
   There is no moment when the scanout is not reading it. Compose into staging
   and copy the finished region in.
+- **The application update rate has never been measured** (risk R25). 42,312
+  *panel* frames in 733 s gives 57.7244 Hz, which is the **LCD refresh rate** -
+  a different number from the application render rate by design. Do not quote
+  one as the other, and do not claim an FPS figure: none has been supplied.
 - **`time_us_32()` wraps every ~71.6 minutes**, uncomfortably close to the
   30-minute soak. Use `time_us_64()` for anything cumulative.
 - **The Pico SDK ships its sources as INTERFACE libraries**, so SDK `.c` files
