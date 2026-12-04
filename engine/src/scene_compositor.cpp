@@ -63,10 +63,18 @@ Rect compose_region(Surface& dst, const Rect& region, const SceneState& st) {
             // COLUMN as well as row. A directions-across sheet selects the
             // facing with the column and the gait with the row; hardcoding
             // column 0 here would have rendered every character facing down.
-            draw_asset_frame(dst, *o.atlas,
-                             Rect{o.col * o.frame_w, o.frame * o.frame_h,
-                                  o.frame_w, o.frame_h},
-                             o.cur.x, o.cur.y);
+            const Rect src{o.col * o.frame_w, o.frame * o.frame_h,
+                           o.frame_w, o.frame_h};
+            if (o.dest_w > 0 && o.dest_h > 0 &&
+                (o.dest_w != o.frame_w || o.dest_h != o.frame_h)) {
+                // PERSPECTIVE. `o.cur` already holds the scaled bounds,
+                // positioned around the pivot, so the destination rectangle is
+                // simply the object's bounds - and the clip established above
+                // means a staging band samples only its own slice.
+                draw_asset_frame_scaled(dst, *o.atlas, src, o.cur);
+            } else {
+                draw_asset_frame(dst, *o.atlas, src, o.cur.x, o.cur.y);
+            }
         }
     }
 

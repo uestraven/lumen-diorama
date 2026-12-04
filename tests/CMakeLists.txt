@@ -22,6 +22,7 @@ add_executable(lumen_tests
     test_raster.cpp
     test_scanout_timing.cpp
     test_moving_object.cpp
+    test_perspective.cpp
     test_scene.cpp
     test_scene_compositor.cpp
     test_stats.cpp

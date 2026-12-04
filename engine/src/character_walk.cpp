@@ -153,14 +153,28 @@ void CharacterWalk::update_facing(std::int32_t dx88, std::int32_t dy88) {
     }
 }
 
+void CharacterWalk::set_perspective_scale(std::int32_t scale_q8) {
+    // A zero or negative scale would stop the character dead and divide by zero
+    // in the phase. Refused; the previous scale stands.
+    if (scale_q8 <= 0) {
+        return;
+    }
+    scale_q8_ = scale_q8;
+}
+
 void CharacterWalk::accumulate_phase(std::uint64_t moved_q8) {
     // DISTANCE-DRIVEN. One walk row per (stride / kWalkRows) of ground, using
     // the stride of the CURRENT facing, so turning a corner does not jump the
     // gait: the per-direction strides differ precisely so that the cadence does
     // not.
-    const std::uint64_t per_row =
+    std::uint64_t per_row =
         (static_cast<std::uint64_t>(cfg_.stride_px[static_cast<int>(facing_)]) * kObjOne)
         / kWalkRows;
+    if (scale_q8_ != kObjOne) {
+        // The stride in SCREEN pixels shrinks with distance exactly as the
+        // sprite does, so the phase still advances once per world stride.
+        per_row = (per_row * static_cast<std::uint64_t>(scale_q8_)) / kObjOne;
+    }
     if (per_row == 0) {
         return;
     }
@@ -195,8 +209,16 @@ void CharacterWalk::advance(std::uint32_t dt_us) {
     // The remainder is carried, so a thousand 33 ms updates cover exactly the
     // distance one 33 s update would - truncating each step would lose up to a
     // pixel per second at this scale.
-    xr_ += static_cast<std::int64_t>(vx_) * dt_us;
-    yr_ += static_cast<std::int64_t>(vy_) * dt_us;
+    if (scale_q8_ == kObjOne) {
+        xr_ += static_cast<std::int64_t>(vx_) * dt_us;
+        yr_ += static_cast<std::int64_t>(vy_) * dt_us;
+    } else {
+        // Scaled SCREEN velocity. The remainder carry is applied after the
+        // scaling, so a distant character's sub-pixel motion is not lost to
+        // truncation either.
+        xr_ += (static_cast<std::int64_t>(vx_) * scale_q8_ / kObjOne) * dt_us;
+        yr_ += (static_cast<std::int64_t>(vy_) * scale_q8_ / kObjOne) * dt_us;
+    }
     const std::int64_t kUsPerS = 1000000;
     std::int64_t dx = xr_ / kUsPerS;
     std::int64_t dy = yr_ / kUsPerS;

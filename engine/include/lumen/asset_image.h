@@ -124,6 +124,25 @@ Rect draw_asset(Surface& dst, const AssetImage& img);
 Rect draw_asset_frame(Surface& dst, const AssetImage& img, const Rect& src,
                       int dst_x, int dst_y, bool mirror = false);
 
+// Draw `src` of `img` into the destination RECTANGLE, nearest-neighbour.
+//
+// APPROACH A for character perspective: the source stays the single approved
+// atlas in flash and the destination size is chosen per draw. Nothing is
+// pre-scaled, nothing is allocated, and a clipped region samples only the part
+// it needs - which is what makes this usable inside a 480x12 staging band.
+//
+// NEAREST NEIGHBOUR, DELIBERATELY. Bilinear filtering and partial alpha are
+// both forbidden for character artwork: the sprite is indexed with a
+// transparency key, so a blended pixel would either invent a colour that is not
+// in the palette or blend the magenta key into the character's edge. Point
+// sampling keeps every output pixel a pixel the artist chose.
+//
+// `dest` may be any size; the mapping is src_x = dx * src_w / dest_w. Equal
+// sizes produce exactly the unscaled result, which is asserted by the tests
+// rather than assumed.
+Rect draw_asset_frame_scaled(Surface& dst, const AssetImage& img, const Rect& src,
+                             const Rect& dest, bool mirror = false);
+
 }  // namespace lumen
 
 #endif  // LUMEN_ASSET_IMAGE_H

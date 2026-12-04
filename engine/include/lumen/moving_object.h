@@ -70,6 +70,18 @@ struct MovingObject {
     int frame_w = 0;
     int frame_h = 0;
 
+    // DESTINATION size in physical pixels. Zero means "the authored size",
+    // which is what every unscaled sprite leaves it at - so the perspective
+    // engine is opt-in per object and the unscaled path is bit-identical to
+    // what it was.
+    //
+    // The sprite is scaled around its PIVOT, so `cur` is derived from the
+    // scaled pivot offset rather than from the authored one. That is the whole
+    // of anchor preservation: the ground-contact pixel lands on the same screen
+    // pixel whatever the height, and the character does not bob as it walks.
+    int dest_w = 0;
+    int dest_h = 0;
+
     // Atlas COLUMN. Zero for a single-column atlas, which is every sprite the
     // diagnostics use.
     //
@@ -159,6 +171,12 @@ class MovingObjectPool {
     // Atlas row AND column, for a directions-across sheet. Marks the object for
     // redraw only when either actually changes.
     void set_cell(int slot, int col, int frame);
+
+    // DESTINATION size in physical pixels; 0,0 restores the authored size.
+    // Recomputes the bounds around the PIVOT, and marks the object for redraw
+    // only when the displayed size actually changes - so a character standing
+    // still at one depth costs nothing even with perspective enabled.
+    void set_dest_size(int slot, int dest_w, int dest_h);
     void set_visible(int slot, bool on);
 
     // Does this object need its rectangles recomposed this update? True from a

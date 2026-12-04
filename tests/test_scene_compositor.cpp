@@ -23,6 +23,7 @@
 
 #include "lumen/character_walk.h"
 #include "lumen/dirty.h"
+#include "lumen/perspective.h"
 #include "lumen/moving_object.h"
 #include "lumen/scene_compositor.h"
 #include "lumen_test.h"
@@ -1461,4 +1462,303 @@ LUMEN_TEST(scene_compositor, the_character_workload_fits_the_region_budget) {
     // And the full projected population still binds on the POOL, not the list.
     CHECK(14 + 2 * 10 <= kMaxDirtyRegions);
     CHECK_EQ(kMaxMovingObjects, 16);
+}
+
+// --- CH02-P2: scaled destination bounds through the shared compositor ----
+
+LUMEN_TEST(scene_compositor, a_scale_change_alone_is_restored_exactly) {
+    // "Correct restoration when a sprite changes size" - with the anchor
+    // stationary, so the only thing moving is the size.
+    Scene sc;
+    Sheet sh(32, 48, 4, 9);
+    Frame f;
+    render_full(f, sc);
+    Frame before = f;
+
+    const int s = sc.objects.spawn(&sh.img, 32, 48, ObjLayer::kCharacter,
+                                   fx(240), fx(300), 16, 46, 46);
+    sc.objects.set_cell(s, 0, 0);
+    DirtyList d0;
+    d0.add(sc.objects.at(s).cur);
+    render_incremental_and_check(f, sc, d0, "spawn");
+
+    // Grow one pixel at a time, then shrink back. Every step is checked
+    // against a full reference render.
+    for (int h = 48; h <= 54; ++h) {
+        sc.objects.begin_update();
+        sc.objects.set_dest_size(s, perspective_width_for(h), h);
+        DirtyList d;
+        d.add(sc.objects.at(s).prev);
+        d.add(sc.objects.at(s).cur);
+        render_incremental_and_check(f, sc, d, "growing");
+    }
+    for (int h = 54; h >= 42; --h) {
+        sc.objects.begin_update();
+        sc.objects.set_dest_size(s, perspective_width_for(h), h);
+        DirtyList d;
+        d.add(sc.objects.at(s).prev);
+        d.add(sc.objects.at(s).cur);
+        render_incremental_and_check(f, sc, d, "shrinking");
+    }
+
+    // The anchor never moved.
+    CHECK_EQ(sc.objects.at(s).px(), 240);
+    CHECK_EQ(sc.objects.at(s).py(), 300);
+
+    sc.objects.begin_update();
+    sc.objects.despawn(s);
+    DirtyList g;
+    for (int i = 0; i < sc.objects.despawned_count(); ++i) {
+        g.add(sc.objects.despawned_bounds(i));
+    }
+    render_incremental_and_check(f, sc, g, "removed");
+    CHECK(f == before);
+}
+
+LUMEN_TEST(scene_compositor, moving_and_resizing_in_the_same_update_restores_exactly) {
+    // The adversarial case §10 names: position and size change together, so
+    // the previous bounds differ from the current ones in BOTH origin and
+    // extent. Over animated elements, so the restore has to be composed from
+    // their current frames too.
+    Scene sc;
+    Sheet sh(32, 48, 4, 9);
+    Frame f;
+    render_full(f, sc);
+    Frame before = f;
+
+    const int s = sc.objects.spawn(&sh.img, 32, 48, ObjLayer::kCharacter,
+                                   fx(120), fx(434), 16, 46, 46);
+    sc.objects.set_dest_size(s, perspective_width_for(42), 42);
+    DirtyList d0;
+    d0.add(sc.objects.at(s).cur);
+    render_incremental_and_check(f, sc, d0, "spawn small");
+
+    bool grew = false;
+    bool over_element = false;
+    for (int step = 0; step < 60; ++step) {
+        sc.objects.begin_update();
+        // Walk right AND grow, one height per five steps.
+        const int h = 42 + step / 5;
+        sc.objects.set_position(s, fx(120 + step * 2), fx(434));
+        sc.objects.set_dest_size(s, perspective_width_for(h), h);
+        sc.objects.set_cell(s, 2, 1 + (step % 8));
+        if (h > 42) {
+            grew = true;
+        }
+        DirtyList d;
+        for (int e = 0; e < 3; ++e) {
+            if ((step + e) % 3 == 0) {
+                sc.env[e].frame = (sc.env[e].frame + 1) % 8;
+                d.add(sc.env[e].rect);
+            }
+        }
+        d.add(sc.objects.at(s).prev);
+        d.add(sc.objects.at(s).cur);
+        render_incremental_and_check(f, sc, d, "moving and resizing");
+        if (!clip(sc.objects.at(s).cur, sc.env[0].rect).empty()) {
+            over_element = true;
+        }
+    }
+    CHECK(grew);
+    CHECK(over_element);
+
+    sc.objects.begin_update();
+    sc.objects.despawn(s);
+    DirtyList g;
+    for (int i = 0; i < sc.objects.despawned_count(); ++i) {
+        g.add(sc.objects.despawned_bounds(i));
+    }
+    for (int e = 0; e < 3; ++e) {
+        sc.env[e].frame = 0;
+        g.add(sc.env[e].rect);
+    }
+    render_incremental_and_check(f, sc, g, "removed");
+    CHECK(f == before);
+}
+
+LUMEN_TEST(scene_compositor, two_characters_at_different_scales_compose_correctly) {
+    // "Correct overlapping character composition" with perspective: the nearer
+    // one is larger AND must be drawn in front, by DEPTH - not by size.
+    Scene sc;
+    Sheet sh(32, 48, 4, 9);
+    Frame f;
+    render_full(f, sc);
+    Frame before = f;
+
+    // Far: higher on screen, smaller. Near: lower, larger.
+    const int far_c = sc.objects.spawn(&sh.img, 32, 48, ObjLayer::kCharacter,
+                                       fx(250), fx(300), 16, 46, 46);
+    const int near_c = sc.objects.spawn(&sh.img, 32, 48, ObjLayer::kCharacter,
+                                        fx(250), fx(320), 16, 46, 46);
+    sc.objects.set_dest_size(far_c, perspective_width_for(42), 42);
+    sc.objects.set_dest_size(near_c, perspective_width_for(54), 54);
+    sc.objects.set_cell(far_c, 0, 0);
+    sc.objects.set_cell(near_c, 1, 0);
+
+    DirtyList d0;
+    d0.add(sc.objects.at(far_c).cur);
+    d0.add(sc.objects.at(near_c).cur);
+    render_incremental_and_check(f, sc, d0, "two scales");
+
+    // Depth decides: the nearer anchor sorts later and draws on top.
+    int order[kMaxMovingObjects];
+    const int n = sc.objects.draw_order(order, kMaxMovingObjects);
+    CHECK_EQ(n, 2);
+    CHECK_EQ(order[0], far_c);
+    CHECK_EQ(order[1], near_c);
+
+    // And SIZE alone must not reorder them: make the far one the larger and
+    // the order must be unchanged, because its anchor is still further away.
+    sc.objects.begin_update();
+    sc.objects.set_dest_size(far_c, perspective_width_for(54), 54);
+    sc.objects.set_dest_size(near_c, perspective_width_for(42), 42);
+    const int m = sc.objects.draw_order(order, kMaxMovingObjects);
+    CHECK_EQ(m, 2);
+    CHECK_EQ(order[0], far_c);
+    CHECK_EQ(order[1], near_c);
+    DirtyList d;
+    d.add(sc.objects.at(far_c).prev);
+    d.add(sc.objects.at(far_c).cur);
+    d.add(sc.objects.at(near_c).prev);
+    d.add(sc.objects.at(near_c).cur);
+    render_incremental_and_check(f, sc, d, "swapped sizes");
+
+    sc.objects.begin_update();
+    sc.objects.despawn(far_c);
+    sc.objects.despawn(near_c);
+    DirtyList g;
+    for (int i = 0; i < sc.objects.despawned_count(); ++i) {
+        g.add(sc.objects.despawned_bounds(i));
+    }
+    render_incremental_and_check(f, sc, g, "both removed");
+    CHECK(f == before);
+}
+
+LUMEN_TEST(scene_compositor, a_scaled_sprite_clipped_at_the_panel_edge_is_exact) {
+    Scene sc;
+    Sheet sh(32, 48, 4, 9);
+    Frame f;
+    render_full(f, sc);
+    Frame before = f;
+
+    const int s = sc.objects.spawn(&sh.img, 32, 48, ObjLayer::kCharacter,
+                                   fx(-10), fx(300), 16, 46, 46);
+    sc.objects.set_dest_size(s, perspective_width_for(54), 54);
+    DirtyList d0;
+    d0.add(sc.objects.at(s).cur);
+    render_incremental_and_check(f, sc, d0, "spawn off-edge");
+    for (int x = -10; x <= 490; x += 7) {
+        sc.objects.begin_update();
+        sc.objects.set_position(s, fx(x), fx(300));
+        DirtyList d;
+        d.add(sc.objects.at(s).prev);
+        d.add(sc.objects.at(s).cur);
+        render_incremental_and_check(f, sc, d, "scaled edge crossing");
+    }
+    sc.objects.begin_update();
+    sc.objects.despawn(s);
+    DirtyList g;
+    for (int i = 0; i < sc.objects.despawned_count(); ++i) {
+        g.add(sc.objects.despawned_bounds(i));
+    }
+    render_incremental_and_check(f, sc, g, "removed");
+    CHECK(f == before);
+}
+
+LUMEN_TEST(scene_compositor, the_perspective_sweep_is_reference_exact_end_to_end) {
+    // The pilot's demonstration route, in miniature: walk from the far end of
+    // the walkable span to the near end, taking the perspective height from
+    // the engine at every step, with the environment animating throughout.
+    Scene sc;
+    Sheet sh(32, 48, 4, 9);
+    Frame f;
+    render_full(f, sc);
+    Frame before = f;
+
+    Perspective persp;
+    PerspectiveConfig pc;
+    pc.enabled = true;
+    persp.configure(pc);
+
+    CharacterWalk w;
+    WalkConfig wc;
+    wc.stride_px[0] = 14;
+    wc.stride_px[1] = 40;
+    wc.stride_px[2] = 40;
+    wc.stride_px[3] = 12;
+    w.configure(wc);
+    w.reset(fx(240), fx(kWalkableFarY), Facing::kDown);
+
+    const int s = sc.objects.spawn(&sh.img, 32, 48, ObjLayer::kCharacter,
+                                   w.pool_x(), w.pool_y(), 16, 46, 46);
+    DirtyList d0;
+    d0.add(sc.objects.at(s).cur);
+    render_incremental_and_check(f, sc, d0, "spawn");
+
+    int smallest = 999;
+    int largest = 0;
+    w.set_speed_along(Facing::kDown, w.reference_speed(Facing::kDown) * 4);
+    for (int step = 0; step < 240; ++step) {
+        sc.objects.begin_update();
+        const int h = persp.displayed_height(w.py());
+        w.set_perspective_scale((h * kObjOne) / kCharSrcHeight);
+        w.advance(33333);
+        sc.objects.set_position(s, w.pool_x(), w.pool_y());
+        sc.objects.set_cell(s, static_cast<int>(w.facing()), w.row());
+        sc.objects.set_dest_size(s, perspective_width_for(h), h);
+        if (h < smallest) {
+            smallest = h;
+        }
+        if (h > largest) {
+            largest = h;
+        }
+        DirtyList d;
+        for (int e = 0; e < 3; ++e) {
+            if ((step + e) % 5 == 0) {
+                sc.env[e].frame = (sc.env[e].frame + 1) % 8;
+                d.add(sc.env[e].rect);
+            }
+        }
+        if (sc.objects.needs_redraw(s)) {
+            d.add(sc.objects.at(s).prev);
+            d.add(sc.objects.at(s).cur);
+        }
+        render_incremental_and_check(f, sc, d, "perspective sweep");
+    }
+    // The sweep really did change size, across most of the range.
+    CHECK_EQ(smallest, 42);
+    CHECK(largest >= 50);
+
+    sc.objects.begin_update();
+    sc.objects.despawn(s);
+    DirtyList g;
+    for (int i = 0; i < sc.objects.despawned_count(); ++i) {
+        g.add(sc.objects.despawned_bounds(i));
+    }
+    for (int e = 0; e < 3; ++e) {
+        sc.env[e].frame = 0;
+        g.add(sc.env[e].rect);
+    }
+    render_incremental_and_check(f, sc, g, "removed");
+    CHECK(f == before);
+}
+
+LUMEN_TEST(scene_compositor, the_scaled_workload_stays_inside_the_budgets) {
+    // Larger destination rectangles cost more dirty pixels. The figures, so
+    // the handoff quotes measurements rather than guesses.
+    const int unscaled = 32 * 48;
+    const int largest = perspective_width_for(54) * 54;
+    const int smallest = perspective_width_for(42) * 42;
+    CHECK_EQ(unscaled, 1536);
+    CHECK_EQ(largest, 36 * 54);
+    CHECK_EQ(largest, 1944);
+    CHECK_EQ(smallest, 28 * 42);
+    CHECK_EQ(smallest, 1176);
+    // Worst case is +26.6% of one sprite's area, and two rectangles per object.
+    CHECK(largest * 100 / unscaled == 126);
+    // Even at the largest size, ten characters are 38,880 px - 16.9% of the
+    // panel before merging, and the region count is unchanged by scaling.
+    CHECK_EQ(largest * 2 * 10, 38880);
+    CHECK(largest * 2 * 10 < 480 * 480);
+    CHECK_LE(14 + 2 * 10, kMaxDirtyRegions);
 }

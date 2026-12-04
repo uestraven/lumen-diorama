@@ -738,6 +738,36 @@ void report_traveler_status() {
                 static_cast<unsigned long>(hal::scanout_timing().vblank_micros()));
     std::printf("  env skipped poses this run: %lu\n",
                 static_cast<unsigned long>(ts.env_skipped_poses));
+    std::printf("\nPerspective - CH02-P2\n");
+    std::printf("  state       %s%s\n",
+                trav_perspective_on() ? "ENABLED" : "disabled",
+                trav_fixed_height() > 0 ? "  (overridden by a FIXED height)" : "");
+    std::printf("  displayed   %dx%d px  (%d%% of the authored 32x48)\n",
+                trav_displayed_width(), trav_displayed_height(),
+                trav_displayed_percent());
+    std::printf("  height range %d..%d px  = %d%%..%d%% of authored\n",
+                trav_min_height(), trav_max_height(),
+                trav_perspective().percent_of_authored(trav_min_height()),
+                trav_perspective().percent_of_authored(trav_max_height()));
+    std::printf("  depth points far y=%d  near y=%d  UNITY y=%d\n",
+                trav_far_y(), trav_near_y(), trav_unity_y());
+    std::printf("  unity y=%d is MEASURED: the cottage door is 54 px tall for\n",
+                trav_unity_y());
+    std::printf("  a ~1.9 m door = 28.4 px/m, and the character's own scale is\n");
+    std::printf("  48 px / 1.7 m = 28.2 px/m. They agree within 1%%.\n");
+    std::printf("  THE GRADIENT IS NOT MEASURED - it is the provisional range.\n");
+    std::printf("  steps       %d distinct heights, about %d ground rows each\n",
+                trav_perspective().height_steps(),
+                trav_perspective().rows_per_step());
+    std::printf("  hysteresis  %d ground rows before the size changes\n",
+                trav_scale_hysteresis());
+    std::printf("  fixed       %d  (0 = follow the depth mapping)\n",
+                trav_fixed_height());
+    std::printf("  changes %lu  suppressed %lu  heights seen %lu..%lu\n",
+                static_cast<unsigned long>(ts.scale_changes),
+                static_cast<unsigned long>(ts.scale_suppressed),
+                static_cast<unsigned long>(ts.min_height_seen),
+                static_cast<unsigned long>(ts.max_height_seen));
     std::printf("\nFOREGROUND OCCLUSION IS NOT IMPLEMENTED: the Traveler draws in\n");
     std::printf("FRONT of all scenery. Both routes avoid occluders by design.\n");
 }
@@ -817,6 +847,19 @@ void report_traveler_brief() {
                 static_cast<unsigned long>(hal::core0_stack_total_bytes()),
                 static_cast<unsigned long>(hfree),
                 static_cast<unsigned long>(hfree > 16384u ? hfree - 16384u : 0u));
+    std::printf("persp %s fixed %d disp %dx%d pct %d\n",
+                trav_perspective_on() ? "on" : "off", trav_fixed_height(),
+                trav_displayed_width(), trav_displayed_height(),
+                trav_displayed_percent());
+    std::printf("pcal range %d-%d far %d near %d unity %d hyst %d steps %d\n",
+                trav_min_height(), trav_max_height(), trav_far_y(),
+                trav_near_y(), trav_unity_y(), trav_scale_hysteresis(),
+                trav_perspective().height_steps());
+    std::printf("pscale chg %lu supp %lu seen %lu-%lu\n",
+                static_cast<unsigned long>(ts.scale_changes),
+                static_cast<unsigned long>(ts.scale_suppressed),
+                static_cast<unsigned long>(ts.min_height_seen),
+                static_cast<unsigned long>(ts.max_height_seen));
     std::printf("occlusion NOTIMPLEMENTED artwork LOCKED36\n");
     std::printf("END\n");
 }
@@ -1600,6 +1643,15 @@ void print_help() {
     print_rule();
     std::printf("CH02 TRAVELER PILOT (M1-A) - PACED, ONE PRODUCTION CHARACTER\n");
     std::printf("  trav A                      4 directions, clear of animated rects\n");
+    std::printf("  trav C                      DEPTH SWEEP, far to near, 261 rows\n");
+    std::printf("  trav S                      four standing depths, for comparison\n");
+    std::printf("  trav persp on | off         character depth perspective\n");
+    std::printf("  trav persp status           scale, range, depth points\n");
+    std::printf("  trav persp range <lo> <hi>  destination heights in px, 42 54\n");
+    std::printf("  trav persp depth <f> <n> <u>  far, near and UNITY ground rows\n");
+    std::printf("  trav persp hyst <rows>      ground before the size changes\n");
+    std::printf("  trav persp fixed <h>        hold one size; 0 = follow depth\n");
+    std::printf("  trav persp defaults         perspective off, 42..54, unity 243\n");
     std::printf("  trav B                      sprite over the flowers and pool\n");
     std::printf("  trav off                    remove the Traveler, restore the scene\n");
     std::printf("  trav fps <n>                requested rate, ENFORCED; 0 = unpaced\n");
@@ -2265,6 +2317,111 @@ bool dispatch(const Tokens& t) {
             std::printf("trav OK %d px of ground before the facing turns\n", px);
             return true;
         }
+        if (iequals(c1, "persp")) {
+            const char* c2 = t.arg(2);
+            if (c2 == nullptr || iequals(c2, "status")) {
+                std::printf("trav persp %s  displayed %dx%d (%d%%)  range %d..%d"
+                            "  far %d near %d unity %d  hyst %d  fixed %d\n",
+                            trav_perspective_on() ? "ENABLED" : "disabled",
+                            trav_displayed_width(), trav_displayed_height(),
+                            trav_displayed_percent(), trav_min_height(),
+                            trav_max_height(), trav_far_y(), trav_near_y(),
+                            trav_unity_y(), trav_scale_hysteresis(),
+                            trav_fixed_height());
+                return true;
+            }
+            if (iequals(c2, "on") || iequals(c2, "off")) {
+                trav_perspective_enable(iequals(c2, "on"));
+                std::printf("trav OK perspective %s%s\n",
+                            trav_perspective_on() ? "ENABLED" : "disabled",
+                            trav_perspective_on()
+                                ? ", heights 42..54 px over y 193..436"
+                                : ", the character is drawn at its authored 32x48");
+                return true;
+            }
+            if (iequals(c2, "range")) {
+                const char* a = t.arg(3);
+                const char* b = t.arg(4);
+                if (a == nullptr || b == nullptr) {
+                    std::printf("trav ERROR usage: trav persp range <min_h> <max_h>"
+                                "  (heights in px; 42 54 is the default)\n");
+                    return true;
+                }
+                const int lo = std::atoi(a);
+                const int hi = std::atoi(b);
+                trav_set_height_range(lo, hi);
+                if (trav_min_height() != lo || trav_max_height() != hi) {
+                    std::printf("trav ERROR rejected; need 8 <= min <= max <= 96\n");
+                    return true;
+                }
+                std::printf("trav OK heights %d..%d px = %d%%..%d%% of authored,"
+                            " %d distinct steps\n", lo, hi,
+                            trav_perspective().percent_of_authored(lo),
+                            trav_perspective().percent_of_authored(hi),
+                            trav_perspective().height_steps());
+                return true;
+            }
+            if (iequals(c2, "depth")) {
+                const char* a = t.arg(3);
+                const char* b = t.arg(4);
+                const char* c = t.arg(5);
+                if (a == nullptr || b == nullptr || c == nullptr) {
+                    std::printf("trav ERROR usage: trav persp depth <far_y> "
+                                "<near_y> <unity_y>   (193 436 243 is default;"
+                                " unity 243 is MEASURED from the cottage door)\n");
+                    return true;
+                }
+                trav_set_depth_points(std::atoi(a), std::atoi(b), std::atoi(c));
+                std::printf("trav OK far y=%d near y=%d unity y=%d, about %d"
+                            " ground rows per height step\n", trav_far_y(),
+                            trav_near_y(), trav_unity_y(),
+                            trav_perspective().rows_per_step());
+                if (trav_unity_y() != kMeasuredUnityY) {
+                    std::printf("  NOTE unity moved off the measured door"
+                                " threshold (%d)\n", kMeasuredUnityY);
+                }
+                return true;
+            }
+            if (iequals(c2, "hyst")) {
+                const char* a = t.arg(3);
+                const int rows = (a == nullptr) ? -1 : std::atoi(a);
+                if (rows < 0 || rows > 40) {
+                    std::printf("trav ERROR hysteresis must be 0..40 ground rows\n");
+                    return true;
+                }
+                trav_set_scale_hysteresis(rows);
+                std::printf("trav OK %d ground rows before the displayed size"
+                            " changes\n", rows);
+                return true;
+            }
+            if (iequals(c2, "fixed")) {
+                const char* a = t.arg(3);
+                const int h = (a == nullptr) ? -1 : std::atoi(a);
+                if (h != 0 && (h < 8 || h > 96)) {
+                    std::printf("trav ERROR fixed height must be 0 (follow the"
+                                " depth mapping) or 8..96 px\n");
+                    return true;
+                }
+                trav_set_fixed_height(h);
+                if (h == 0) {
+                    std::printf("trav OK following the depth mapping again\n");
+                } else {
+                    std::printf("trav OK held at %dx%d px (%d%%) - walk the same"
+                                " route and compare\n", perspective_width_for(h),
+                                h, trav_perspective().percent_of_authored(h));
+                }
+                return true;
+            }
+            if (iequals(c2, "defaults")) {
+                trav_perspective_defaults();
+                std::printf("trav OK perspective restored to its defaults:"
+                            " DISABLED, 42..54 px over y 193..436, unity 243\n");
+                return true;
+            }
+            std::printf("trav ERROR expected on, off, status, range, depth,"
+                        " hyst, fixed or defaults\n");
+            return true;
+        }
         if (iequals(c1, "defaults")) {
             trav_restore_projected();
             std::printf("trav OK restored the projected reference: 1200 ms "
@@ -2273,8 +2430,8 @@ bool dispatch(const Tokens& t) {
         }
         const TravRoute rt = trav_route_from_letter(c1[0]);
         if (c1[1] != '\0' || rt == TravRoute::kNone) {
-            std::printf("trav ERROR expected A, B, off, status, report, reset, "
-                        "fps, cycle, stride, hyst or defaults\n");
+            std::printf("trav ERROR expected A, B, C, S, off, status, report, "
+                        "reset, fps, cycle, stride, hyst, persp or defaults\n");
             return true;
         }
         if (!trav_available()) {

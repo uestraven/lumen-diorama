@@ -23,6 +23,8 @@ WalkConfig approved() {
 // One 30 FPS update.
 constexpr std::uint32_t kTick = 33333;
 
+constexpr std::int32_t fx_i(int px) { return px * kObjOne; }
+
 }  // namespace
 
 LUMEN_TEST(character_walk, the_atlas_geometry_matches_the_approved_delivery) {
@@ -529,4 +531,109 @@ LUMEN_TEST(character_walk, a_four_segment_route_walks_every_direction_determinis
     CHECK_EQ(again.walk_phase(), w.walk_phase());
     CHECK_EQ(static_cast<int>(again.facing()), static_cast<int>(w.facing()));
     CHECK_EQ(again.distance_q8(), w.distance_q8());
+}
+
+// --- CH02-P2: perspective-aware locomotion ------------------------------
+
+LUMEN_TEST(character_walk, the_perspective_scale_is_applied_ONCE_so_the_cadence_holds) {
+    // THE requirement of §9: apply the local scale to apparent screen speed,
+    // to the projected stride and to the distance-driven phase - and do not
+    // double-apply. The test of "once" is that the CADENCE is invariant while
+    // the SCREEN DISTANCE scales.
+    const std::int32_t half = kObjOne / 2;      // 50%
+    CharacterWalk full, small;
+    full.configure(approved());
+    small.configure(approved());
+    full.reset(0, 0, Facing::kRight);
+    small.reset(0, 0, Facing::kRight);
+    small.set_perspective_scale(half);
+    full.set_speed_along(Facing::kRight, full.reference_speed(Facing::kRight));
+    small.set_speed_along(Facing::kRight, small.reference_speed(Facing::kRight));
+
+    for (int i = 0; i < 1200; ++i) {
+        full.advance(1000);
+        small.advance(1000);
+    }
+    // Half the screen distance...
+    const std::uint64_t fd = full.distance_q8();
+    const std::uint64_t sd = small.distance_q8();
+    CHECK(sd * 2 >= fd - 4 && sd * 2 <= fd + 4);
+    // ...and the SAME number of gait advances. That is the whole point.
+    CHECK_EQ(small.walk_phase(), full.walk_phase());
+    CHECK_EQ(small.phase_advances(), full.phase_advances());
+    CHECK_EQ(small.skipped_poses(), full.skipped_poses());
+}
+
+LUMEN_TEST(character_walk, a_unity_scale_is_bit_identical_to_no_perspective) {
+    // "Preserve the existing unscaled locomotion behaviour when perspective is
+    // disabled." Asserted at the bit level, because a multiply-and-divide that
+    // merely rounds to the same answer most of the time is not the same thing.
+    CharacterWalk a, b;
+    a.configure(approved());
+    b.configure(approved());
+    a.reset(fx_i(100), fx_i(200), Facing::kRight);
+    b.reset(fx_i(100), fx_i(200), Facing::kRight);
+    b.set_perspective_scale(kObjOne);
+    CHECK_EQ(b.perspective_scale(), kObjOne);
+
+    const Facing order[4] = {Facing::kRight, Facing::kDown, Facing::kLeft, Facing::kUp};
+    for (int seg = 0; seg < 4; ++seg) {
+        a.set_speed_along(order[seg], a.reference_speed(order[seg]));
+        b.set_speed_along(order[seg], b.reference_speed(order[seg]));
+        for (int i = 0; i < 97; ++i) {
+            a.advance(kTick);
+            b.advance(kTick);
+        }
+        a.set_velocity(0, 0);
+        b.set_velocity(0, 0);
+        for (int i = 0; i < 11; ++i) {
+            a.advance(kTick);
+            b.advance(kTick);
+        }
+    }
+    CHECK_EQ(a.x(), b.x());
+    CHECK_EQ(a.y(), b.y());
+    CHECK_EQ(a.distance_q8(), b.distance_q8());
+    CHECK_EQ(a.walk_phase(), b.walk_phase());
+    CHECK_EQ(a.phase_advances(), b.phase_advances());
+    CHECK_EQ(a.skipped_poses(), b.skipped_poses());
+    CHECK_EQ(a.facing_changes(), b.facing_changes());
+    CHECK_EQ(static_cast<int>(a.facing()), static_cast<int>(b.facing()));
+}
+
+LUMEN_TEST(character_walk, directional_stride_calibration_survives_perspective) {
+    // "Retain independent directional stride calibration." The per-direction
+    // ratios must be preserved under scaling, not flattened by it.
+    WalkConfig cfg = approved();
+    cfg.stride_px[2] = 35;            // the 35 px sideways candidate
+    CharacterWalk w;
+    w.configure(cfg);
+    const std::int32_t r100 = w.reference_speed(Facing::kRight);
+    const std::int32_t d100 = w.reference_speed(Facing::kDown);
+    CHECK_EQ(r100, (35 * 256 * 1000) / 1200);
+    // The reference speed is a property of the stride and cycle, NOT of the
+    // perspective scale - the scale is applied when the velocity is
+    // integrated, so the calibration figures stay readable.
+    w.set_perspective_scale(kObjOne / 2);
+    CHECK_EQ(w.reference_speed(Facing::kRight), r100);
+    CHECK_EQ(w.reference_speed(Facing::kDown), d100);
+    CHECK(r100 > d100);               // 35 px vs 14 px per cycle
+}
+
+LUMEN_TEST(character_walk, a_rejected_perspective_scale_leaves_the_previous_one) {
+    CharacterWalk w;
+    w.configure(approved());
+    w.set_perspective_scale(kObjOne / 2);
+    w.set_perspective_scale(0);       // would stop the character dead
+    CHECK_EQ(w.perspective_scale(), kObjOne / 2);
+    w.set_perspective_scale(-100);
+    CHECK_EQ(w.perspective_scale(), kObjOne / 2);
+    // And it still walks.
+    w.reset(0, 0, Facing::kRight);
+    w.set_speed_along(Facing::kRight, w.reference_speed(Facing::kRight));
+    for (int i = 0; i < 60; ++i) {
+        w.advance(kTick);
+    }
+    CHECK(w.walking());
+    CHECK(w.distance_q8() > 0u);
 }

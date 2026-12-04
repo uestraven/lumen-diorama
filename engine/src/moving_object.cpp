@@ -1,12 +1,26 @@
 // SPDX-License-Identifier: MIT
 #include "lumen/moving_object.h"
 
+#include "lumen/perspective.h"
+
 namespace lumen {
 
 void MovingObjectPool::recompute_bounds(int slot) {
     MovingObject& o = obj_[slot];
     const Rect was = o.cur;
-    o.cur = Rect{o.px() - o.pivot_x, o.py() - o.pivot_y, o.frame_w, o.frame_h};
+    // SCALED AROUND THE PIVOT. The pivot's offset inside the tile is scaled by
+    // the same ratio as the tile, so subtracting it from the object's position
+    // leaves the pivot on the same screen pixel at every size. Rounding uses
+    // the one shared convention in perspective.h - two different roundings
+    // would make the character drift sideways or bob as it resized.
+    if (o.dest_w > 0 && o.dest_h > 0 &&
+        (o.dest_w != o.frame_w || o.dest_h != o.frame_h)) {
+        const int ax = perspective_anchor_x_for(o.dest_w, o.pivot_x);
+        const int ay = perspective_anchor_y_for(o.dest_h, o.pivot_y);
+        o.cur = Rect{o.px() - ax, o.py() - ay, o.dest_w, o.dest_h};
+    } else {
+        o.cur = Rect{o.px() - o.pivot_x, o.py() - o.pivot_y, o.frame_w, o.frame_h};
+    }
     if (!(o.cur == was)) {
         o.needs_redraw = true;
     }
@@ -104,6 +118,21 @@ void MovingObjectPool::set_cell(int slot, int col, int frame) {
         obj_[slot].frame = f;
         obj_[slot].needs_redraw = true;
     }
+}
+
+void MovingObjectPool::set_dest_size(int slot, int dest_w, int dest_h) {
+    if (!slot_active(slot)) {
+        return;
+    }
+    const int w = dest_w < 0 ? 0 : dest_w;
+    const int h = dest_h < 0 ? 0 : dest_h;
+    if (obj_[slot].dest_w == w && obj_[slot].dest_h == h) {
+        return;   // the displayed size did not change: no redraw
+    }
+    obj_[slot].dest_w = w;
+    obj_[slot].dest_h = h;
+    recompute_bounds(slot);   // sets needs_redraw if the bounds moved
+    obj_[slot].needs_redraw = true;
 }
 
 void MovingObjectPool::set_visible(int slot, bool on) {

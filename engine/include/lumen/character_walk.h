@@ -132,6 +132,29 @@ class CharacterWalk {
     // This is the speed that makes the cadence correct for that direction.
     std::int32_t reference_speed(Facing face) const;
 
+    // THE LOCAL PERSPECTIVE SCALE, 8.8 fixed point; kObjOne means 100%.
+    //
+    // APPLIED ONCE, TO TWO THINGS AT THE SAME TIME, which is what stops it
+    // being double-applied:
+    //
+    //   the SCREEN velocity is multiplied by it - a character further away
+    //   covers fewer screen pixels per second for the same walk;
+    //
+    //   the stride the gait phase is measured against is multiplied by it too -
+    //   so the phase advances per unit of WORLD distance, not screen distance.
+    //
+    // The two cancel in the cadence: screen_speed / (stride * scale) ==
+    // reference_speed / stride. A character walking away therefore slows down
+    // on screen and keeps the same number of steps per second, which is what
+    // perspective looks like. Scaling only one of them would either make
+    // distant characters mince or make them glide.
+    //
+    // At exactly kObjOne the unscaled code paths are taken verbatim, so
+    // behaviour with perspective disabled is bit-identical to before this
+    // existed - asserted by the tests rather than assumed.
+    void set_perspective_scale(std::int32_t scale_q8);
+    std::int32_t perspective_scale() const { return scale_q8_; }
+
     // Advance the simulation by a real elapsed interval.
     //
     // PACED INDEPENDENTLY OF THE DISPLAY. The caller passes the measured
@@ -209,6 +232,7 @@ class CharacterWalk {
     std::uint32_t skipped_ = 0;
     std::uint32_t facing_changes_ = 0;
     std::uint32_t facing_suppressed_ = 0;
+    std::int32_t scale_q8_ = kObjOne;
 };
 
 // The atlas row/column for a facing and row index, as a frame index into a

@@ -16,6 +16,7 @@ add_library(lumen_engine STATIC
     src/character_walk.cpp
     src/dirty.cpp
     src/moving_object.cpp
+    src/perspective.cpp
     src/scene_compositor.cpp
     src/font.cpp
     src/geometry.cpp

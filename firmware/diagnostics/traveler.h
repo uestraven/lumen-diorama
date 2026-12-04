@@ -38,6 +38,7 @@
 #include <cstdint>
 
 #include "lumen/character_walk.h"
+#include "lumen/perspective.h"
 #include "lumen/moving_object.h"
 
 namespace lumen {
@@ -47,6 +48,13 @@ enum class TravRoute : int {
     kNone = 0,
     kA,       // four directions, clear of every animated rectangle
     kB,       // sprite over the flowers and the pool - the restore test
+    kC,       // CH02-P2: the DEPTH SWEEP. 16 verified waypoints spanning
+              // y 210..470 - 261 rows, 11 of the 13 perspective heights -
+              // with zero hard exclusions under the anchor at any of the
+              // three extreme sizes. The perspective demonstration route.
+    kShowcase,  // four verified standing positions: far, the cottage door
+                // (the MEASURED unity depth), middle and near. Cycles between
+                // them so the sizes can be compared directly.
 };
 
 const char* trav_route_id(TravRoute r);        // "-", "A", "B"
@@ -86,6 +94,44 @@ std::uint32_t trav_cycle_ms();
 void trav_set_hysteresis_px(int px);
 int trav_hysteresis_px();
 void trav_restore_projected();     // back to 1200 ms and 14/40/40/12
+
+// --- CH02-P2 perspective -------------------------------------------------
+//
+// Enabled is OFF by default, so the shipped behaviour is the CH02 pilot the
+// owner is already running and the comparison is a single command.
+void trav_perspective_enable(bool on);
+bool trav_perspective_on();
+
+// Scale limits, as DESTINATION HEIGHTS in whole pixels. 42..54 is the owner's
+// provisional 87.5%..112.5% of the authored 48.
+void trav_set_height_range(int min_h, int max_h);
+int trav_min_height();
+int trav_max_height();
+
+// Depth calibration points. `unity_y` defaults to 243 - the cottage door's
+// threshold, the one MEASURED point.
+void trav_set_depth_points(int far_y, int near_y, int unity_y);
+int trav_far_y();
+int trav_near_y();
+int trav_unity_y();
+
+void trav_set_scale_hysteresis(int rows);
+int trav_scale_hysteresis();
+
+// FIXED-SCALE COMPARISON. A non-zero height overrides the depth mapping, so
+// the owner can hold the character at one size and walk the same route.
+// Zero returns to the depth mapping.
+void trav_set_fixed_height(int h);
+int trav_fixed_height();
+
+void trav_perspective_defaults();
+
+const Perspective& trav_perspective();
+
+// The displayed size right now, and the scale as a percentage of authored.
+int trav_displayed_width();
+int trav_displayed_height();
+int trav_displayed_percent();
 
 const CharacterWalk& trav_walk();
 const MovingObjectPool& trav_pool();
@@ -128,6 +174,12 @@ struct TravStats {
     std::uint32_t env_skipped_poses = 0;
     std::uint32_t idle_periods = 0;
     std::uint32_t distance_px = 0;       // whole pixels walked
+
+    // CH02-P2.
+    std::uint32_t scale_changes = 0;         // displayed height changes
+    std::uint32_t scale_suppressed = 0;      // suppressed by hysteresis
+    std::uint32_t min_height_seen = 0;
+    std::uint32_t max_height_seen = 0;
 };
 
 const TravStats& trav_stats();

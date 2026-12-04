@@ -116,8 +116,58 @@ constexpr Segment kRouteB[] = {
     {199, 434, 129, 434, 800},
 };
 
+// Route C - CH02-P2's DEPTH SWEEP. Extracted by breadth-first search over
+// anchor positions that are clean at ALL THREE extreme sprite sizes, then
+// simplified by line-of-sight until no waypoint could be removed without the
+// bypass crossing something. Every one is load-bearing: the route threads a
+// narrow corridor from the cottage down across the village to the foreground.
+//
+// Verified: 392 anchor positions, ZERO on water, vegetation or dark structure,
+// nothing off-panel at 42, 48 or 54 px tall, y 210..470 - 261 rows, which the
+// provisional curve maps to 44..54 px and 11 of the 13 distinct heights.
+//
+// The sprite overlaps `e05_flowers` for 14 positions near the end, which is
+// welcome: it means the restore is exercised at a NON-UNITY scale.
+constexpr Segment kRouteC[] = {
+    {300, 210, 305, 250, 250}, {305, 250, 322, 277, 250},
+    {322, 277, 325, 292, 200}, {325, 292, 325, 295, 150},
+    {325, 295, 324, 299, 150}, {324, 299, 361, 342, 250},
+    {361, 342, 319, 346, 250}, {319, 346, 318, 347, 150},
+    {318, 347, 306, 351, 200}, {306, 351, 235, 368, 250},
+    {235, 368, 234, 369, 150}, {234, 369, 212, 387, 250},
+    {212, 387, 211, 394, 200}, {211, 394, 199, 436, 250},
+    {199, 436, 246, 470, 600},
+    // and back, so the sweep repeats without a teleport
+    {246, 470, 199, 436, 250}, {199, 436, 211, 394, 250},
+    {211, 394, 212, 387, 200}, {212, 387, 234, 369, 250},
+    {234, 369, 235, 368, 150}, {235, 368, 306, 351, 250},
+    {306, 351, 318, 347, 200}, {318, 347, 319, 346, 150},
+    {319, 346, 361, 342, 250}, {361, 342, 324, 299, 250},
+    {324, 299, 325, 295, 150}, {325, 295, 325, 292, 150},
+    {325, 292, 322, 277, 200}, {322, 277, 305, 250, 250},
+    {305, 250, 300, 210, 600},
+};
+
+// The showcase: four VERIFIED standing positions at representative depths,
+// cycled with a long dwell so the sizes can be compared directly. Each one's
+// sprite is clear of every animated rectangle at every size, so nothing in the
+// comparison is moving except the character's own idle pose.
+//
+//   far    (307, 209)  the upper path  -> 43 px
+//   door   (282, 246)  the MEASURED unity depth -> 48 px, the authored size
+//   middle (327, 348)  the village path -> 51 px
+//   near   (213, 464)  the foreground path -> 54 px
+constexpr Segment kShowcase[] = {
+    {307, 209, 307, 209, 2500},
+    {282, 246, 282, 246, 2500},
+    {327, 348, 327, 348, 2500},
+    {213, 464, 213, 464, 2500},
+};
+
 constexpr int kRouteACount = static_cast<int>(sizeof(kRouteA) / sizeof(kRouteA[0]));
 constexpr int kRouteBCount = static_cast<int>(sizeof(kRouteB) / sizeof(kRouteB[0]));
+constexpr int kRouteCCount = static_cast<int>(sizeof(kRouteC) / sizeof(kRouteC[0]));
+constexpr int kShowcaseCount = static_cast<int>(sizeof(kShowcase) / sizeof(kShowcase[0]));
 
 MovingObjectPool g_pool;
 CharacterWalk g_walk;
@@ -135,11 +185,16 @@ std::uint32_t g_overflow_base = 0;
 bool g_init = false;
 
 WalkConfig g_cfg{};
+Perspective g_persp;
+PerspectiveConfig g_pcfg{};
+int g_fixed_h = 0;
 
 const Segment* route_table(TravRoute r, int* n) {
     switch (r) {
         case TravRoute::kA: *n = kRouteACount; return kRouteA;
         case TravRoute::kB: *n = kRouteBCount; return kRouteB;
+        case TravRoute::kC: *n = kRouteCCount; return kRouteC;
+        case TravRoute::kShowcase: *n = kShowcaseCount; return kShowcase;
         case TravRoute::kNone: break;
     }
     *n = 0;
@@ -173,6 +228,12 @@ void ensure_init() {
     g_cfg.stride_px[static_cast<int>(Facing::kUp)] = 12;
     g_cfg.hysteresis_q8 = 3 * kObjOne;
     apply_config();
+    // Perspective OFF by default: the shipped behaviour is the CH02 pilot the
+    // owner is already running, and the comparison is one command away.
+    g_pcfg = PerspectiveConfig{};
+    g_pcfg.enabled = false;
+    g_persp.configure(g_pcfg);
+    g_fixed_h = 0;
     g_init = true;
 }
 
@@ -252,6 +313,8 @@ const char* trav_route_id(TravRoute r) {
         case TravRoute::kNone: return "-";
         case TravRoute::kA: return "A";
         case TravRoute::kB: return "B";
+        case TravRoute::kC: return "C";
+        case TravRoute::kShowcase: return "S";
     }
     return "?";
 }
@@ -261,6 +324,8 @@ const char* trav_route_name(TravRoute r) {
         case TravRoute::kNone: return "no Traveler";
         case TravRoute::kA: return "four directions, clear of every animated rectangle";
         case TravRoute::kB: return "sprite over the flowers and the pool";
+        case TravRoute::kC: return "DEPTH SWEEP - far to near and back, 261 rows";
+        case TravRoute::kShowcase: return "four standing depths: far, door, middle, near";
     }
     return "unknown";
 }
@@ -279,6 +344,17 @@ const char* trav_route_purpose(TravRoute r) {
                    "e03_c_pool at most of them - so a frozen flower or pool "
                    "patch would be visible, and the sprite rectangle is plainly "
                    "not the ground footprint";
+        case TravRoute::kC:
+            return "THE PERSPECTIVE DEMONSTRATION. 16 verified waypoints from "
+                   "y 210 to y 470 - 261 rows of depth, 11 of the 13 distinct "
+                   "heights - with ZERO anchor positions on water, vegetation "
+                   "or dark structure at any of the three extreme sizes. Walk "
+                   "it with `trav persp off` and again with it on";
+        case TravRoute::kShowcase:
+            return "four VERIFIED standing depths, cycled with a long dwell so "
+                   "the sizes can be compared directly. The second is the "
+                   "cottage door's threshold - the one MEASURED calibration "
+                   "point, where the character is drawn at its authored 32x48";
     }
     return "";
 }
@@ -289,6 +365,12 @@ TravRoute trav_route_from_letter(char c) {
     }
     if (c == 'b' || c == 'B') {
         return TravRoute::kB;
+    }
+    if (c == 'c' || c == 'C') {
+        return TravRoute::kC;
+    }
+    if (c == 's' || c == 'S') {
+        return TravRoute::kShowcase;
     }
     return TravRoute::kNone;
 }
@@ -320,6 +402,7 @@ void trav_select(TravRoute r) {
 
     // Attached unconditionally, including for kNone: a detached pool and an
     // empty one must produce the identical scene.
+    g_persp.reset();
     fb::env_attach_objects(&g_pool);
     seed_route();
     if (g_slot >= 0) {
@@ -386,6 +469,91 @@ void trav_restore_projected() {
     g_cfg.stride_px[static_cast<int>(Facing::kUp)] = 12;
     g_cfg.hysteresis_q8 = 3 * kObjOne;
     apply_config();
+}
+
+void trav_perspective_enable(bool on) {
+    ensure_init();
+    g_pcfg.enabled = on;
+    g_persp.configure(g_pcfg);
+    g_fixed_h = 0;
+}
+bool trav_perspective_on() {
+    ensure_init();
+    return g_pcfg.enabled;
+}
+
+void trav_set_height_range(int min_h, int max_h) {
+    ensure_init();
+    if (min_h < 8 || max_h < min_h || max_h > 96) {
+        return;
+    }
+    g_pcfg.min_height = min_h;
+    g_pcfg.max_height = max_h;
+    g_persp.configure(g_pcfg);
+}
+int trav_min_height() { ensure_init(); return g_pcfg.min_height; }
+int trav_max_height() { ensure_init(); return g_pcfg.max_height; }
+
+void trav_set_depth_points(int far_y, int near_y, int unity_y) {
+    ensure_init();
+    if (near_y <= far_y || far_y < 0 || near_y > 479) {
+        return;
+    }
+    g_pcfg.far_y = far_y;
+    g_pcfg.near_y = near_y;
+    g_pcfg.unity_y = unity_y;
+    g_persp.configure(g_pcfg);
+}
+int trav_far_y() { ensure_init(); return g_pcfg.far_y; }
+int trav_near_y() { ensure_init(); return g_pcfg.near_y; }
+int trav_unity_y() { ensure_init(); return g_pcfg.unity_y; }
+
+void trav_set_scale_hysteresis(int rows) {
+    ensure_init();
+    if (rows < 0 || rows > 40) {
+        return;
+    }
+    g_pcfg.hysteresis_rows = rows;
+    g_persp.configure(g_pcfg);
+}
+int trav_scale_hysteresis() { ensure_init(); return g_pcfg.hysteresis_rows; }
+
+void trav_set_fixed_height(int h) {
+    ensure_init();
+    if (h != 0 && (h < 8 || h > 96)) {
+        return;
+    }
+    g_fixed_h = h;
+}
+int trav_fixed_height() { ensure_init(); return g_fixed_h; }
+
+void trav_perspective_defaults() {
+    ensure_init();
+    g_pcfg = PerspectiveConfig{};
+    g_pcfg.enabled = false;
+    g_persp.configure(g_pcfg);
+    g_fixed_h = 0;
+}
+
+const Perspective& trav_perspective() { ensure_init(); return g_persp; }
+
+int trav_displayed_height() {
+    ensure_init();
+    if (g_slot >= 0 && g_pool.at(g_slot).dest_h > 0) {
+        return g_pool.at(g_slot).dest_h;
+    }
+    return kCharSrcHeight;
+}
+int trav_displayed_width() {
+    ensure_init();
+    if (g_slot >= 0 && g_pool.at(g_slot).dest_w > 0) {
+        return g_pool.at(g_slot).dest_w;
+    }
+    return kCharSrcWidth;
+}
+int trav_displayed_percent() {
+    ensure_init();
+    return g_persp.percent_of_authored(trav_displayed_height());
 }
 
 const CharacterWalk& trav_walk() { return g_walk; }
@@ -463,10 +631,33 @@ int trav_step(std::uint64_t now_us) {
     g_pool.begin_update();
     g_walk.advance(dt_us);
 
-    // 3. The pool follows. Column is the facing, row is the gait: one idle row
-    //    and eight walk rows, exactly as the atlas is authored.
+    // 3. PERSPECTIVE. The displayed height comes from the ground-contact Y,
+    //    and the SAME scale is handed to locomotion - once - so the screen
+    //    speed shrinks with distance while the cadence does not.
+    //
+    //    The order matters: the scale is applied to the walk BEFORE advancing
+    //    it, which happened in step 2, so it is read here from the position the
+    //    character is at NOW and used for the NEXT advance. Using it both ways
+    //    in one update would double-apply it.
+    int dest_h = kCharSrcHeight;
+    if (g_fixed_h > 0) {
+        // FIXED-SCALE COMPARISON: hold one size and walk the same route.
+        dest_h = g_fixed_h;
+    } else if (g_pcfg.enabled) {
+        dest_h = g_persp.displayed_height(g_walk.py());
+    }
+    const int dest_w = perspective_width_for(dest_h);
+    g_walk.set_perspective_scale((dest_h * kObjOne) / kCharSrcHeight);
+
     g_pool.set_position(g_slot, g_walk.pool_x(), g_walk.pool_y());
     g_pool.set_cell(g_slot, static_cast<int>(g_walk.facing()), g_walk.row());
+    if (dest_h == kCharSrcHeight && dest_w == kCharSrcWidth) {
+        // The authored size: 0,0 takes the UNSCALED draw path, so perspective
+        // disabled is bit-identical to the CH02 pilot.
+        g_pool.set_dest_size(g_slot, 0, 0);
+    } else {
+        g_pool.set_dest_size(g_slot, dest_w, dest_h);
+    }
 
     // 4. ONE shared update: the elements advance from their own clocks, every
     //    changed element rectangle and the character's previous and current
@@ -506,6 +697,15 @@ int trav_step(std::uint64_t now_us) {
     g_stats.gait_advances = g_walk.phase_advances();
     g_stats.gait_skipped = g_walk.skipped_poses();
     g_stats.distance_px = static_cast<std::uint32_t>(g_walk.distance_q8() >> kObjShift);
+    g_stats.scale_changes = g_persp.height_changes();
+    g_stats.scale_suppressed = g_persp.changes_suppressed();
+    const std::uint32_t dh = static_cast<std::uint32_t>(trav_displayed_height());
+    if (g_stats.min_height_seen == 0 || dh < g_stats.min_height_seen) {
+        g_stats.min_height_seen = dh;
+    }
+    if (dh > g_stats.max_height_seen) {
+        g_stats.max_height_seen = dh;
+    }
     const std::uint32_t sk = total_env_skips();
     g_stats.env_skipped_poses = (sk >= g_env_skip_base) ? sk - g_env_skip_base : 0;
 
