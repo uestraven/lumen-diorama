@@ -678,3 +678,351 @@ LUMEN_TEST(anim_phase, smoke_runs_on_its_own_clock_not_the_wheels) {
     CHECK_EQ(current.frame(), phase_at(AnimPhase{200, 8}, 2968));
     CHECK_NE(smoke.frame(), current.frame());
 }
+
+// --- E05: sequences, resting holds and cycle offsets -----------------------
+//
+// Vegetation separates five quantities that were one thing for E01-E04: logical
+// phase, phase duration, runtime frame, resting hold and displayed frame. Every
+// test below exists because conflating two of them produces a defect that is
+// either invisible on the panel (a rest that redraws) or impossible to express
+// (a hold that is not a whole number of phases).
+
+namespace {
+
+// The approved E05 artwork, exactly as delivered and integrated.
+constexpr std::uint8_t kWillowSeq[] = {0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 0, 8, 0, 0};
+constexpr std::uint8_t kCanopySeq[] = {0, 0, 0, 1, 2, 3, 4, 2, 5, 0, 0, 0, 0, 0};
+constexpr std::uint8_t kFlowersSeq[] = {0, 0, 1, 2, 3, 4, 5, 6, 7, 0, 8, 0, 0};
+
+AnimPhase willow() {
+    AnimPhase a{};
+    a.period_ms = 200;
+    a.frames = 9;
+    a.sequence = kWillowSeq;
+    a.steps = 14;
+    a.rest_hold_ms = 2200;
+    return a;
+}
+
+AnimPhase canopy() {
+    AnimPhase a{};
+    a.period_ms = 220;
+    a.frames = 6;
+    a.sequence = kCanopySeq;
+    a.steps = 14;
+    a.rest_hold_ms = 3100;
+    a.offset_ms = 440;
+    return a;
+}
+
+AnimPhase flowers() {
+    AnimPhase a{};
+    a.period_ms = 220;
+    a.frames = 9;
+    a.sequence = kFlowersSeq;
+    a.steps = 13;
+    a.rest_hold_ms = 3300;
+    a.offset_ms = 880;
+    return a;
+}
+
+}  // namespace
+
+LUMEN_TEST(anim_phase, the_three_approved_cycles_are_exactly_as_delivered) {
+    // 14 x 200 + 2,200 = 5,000; 14 x 220 + 3,100 = 6,180; 13 x 220 + 3,300 =
+    // 6,160. Written as the arithmetic rather than the answer, so a changed
+    // phase duration cannot keep a stale cycle length.
+    CHECK_EQ(static_cast<int>(willow().gust_ms()), 2800);
+    CHECK_EQ(static_cast<int>(willow().loop_ms()), 5000);
+    CHECK_EQ(static_cast<int>(canopy().gust_ms()), 3080);
+    CHECK_EQ(static_cast<int>(canopy().loop_ms()), 6180);
+    CHECK_EQ(static_cast<int>(flowers().gust_ms()), 2860);
+    CHECK_EQ(static_cast<int>(flowers().loop_ms()), 6160);
+}
+
+LUMEN_TEST(anim_phase, a_resting_hold_need_not_be_a_whole_number_of_phases) {
+    // THE REASON rest_hold_ms EXISTS. The canopy holds for 3,100 ms at a 220 ms
+    // phase: 14.09 phases. Expressed as repeated atlas frames it is
+    // inexpressible without rounding the owner's approved timing, which is why
+    // the hold is a duration rather than a frame count.
+    CHECK_NE(0u, canopy().rest_hold_ms % canopy().period_ms);
+    // The willow's and the flowers' holds happen to divide their phase
+    // durations exactly - 2,200/200 = 11 and 3,300/220 = 15 - and must behave
+    // identically to the canopy's. The mechanism is not a special case for one
+    // element; it is what makes all three expressible in the same table.
+    CHECK_EQ(0u, willow().rest_hold_ms % willow().period_ms);
+    CHECK_EQ(0u, flowers().rest_hold_ms % flowers().period_ms);
+
+    // Through the hold, the logical phase stays on the last step and the
+    // displayed frame stays at rest - to the last millisecond.
+    const AnimPhase c = canopy();
+    for (std::uint64_t t = 3080; t < 6180; ++t) {
+        // offset 440 means the cycle starts 440 ms "early", so subtract it.
+        const std::uint64_t e = t - c.offset_ms;
+        CHECK_EQ(phase_at(c, e), 13);
+        CHECK_EQ(frame_at(c, e), 0);
+    }
+    // And the instant the cycle wraps, phase 0 - which is also rest.
+    CHECK_EQ(phase_at(c, 6180 - c.offset_ms), 0);
+}
+
+LUMEN_TEST(anim_phase, the_logical_phase_and_the_displayed_frame_are_different) {
+    // The willow's 14 logical phases show only 9 distinct images, and six of
+    // those phases (0, 1, 2, 10, 12, 13) all show the resting frame. A
+    // diagnostic or a dirty test that read only one of these two numbers could
+    // not tell "resting" from "stuck".
+    const AnimPhase w = willow();
+    for (int p = 0; p < 14; ++p) {
+        CHECK_EQ(phase_at(w, static_cast<std::uint64_t>(p) * 200), p);
+        CHECK_EQ(frame_at(w, static_cast<std::uint64_t>(p) * 200),
+                 static_cast<int>(kWillowSeq[p]));
+    }
+    int rest_phases = 0;
+    for (int p = 0; p < 14; ++p) {
+        if (kWillowSeq[p] == 0) {
+            ++rest_phases;
+        }
+    }
+    CHECK_EQ(rest_phases, 6);
+    // Every runtime frame is reachable, or the atlas carries dead flash.
+    for (int f = 0; f < 9; ++f) {
+        bool found = false;
+        for (int p = 0; p < 14; ++p) {
+            if (kWillowSeq[p] == f) {
+                found = true;
+            }
+        }
+        CHECK(found);
+    }
+}
+
+LUMEN_TEST(anim_phase, every_sequence_ends_at_the_resting_frame) {
+    // What lets the hold be implemented as "keep showing the last step" with no
+    // extra state - and what the importer proves against the background.
+    CHECK_EQ(static_cast<int>(kWillowSeq[13]), 0);
+    CHECK_EQ(static_cast<int>(kCanopySeq[13]), 0);
+    CHECK_EQ(static_cast<int>(kFlowersSeq[12]), 0);
+}
+
+LUMEN_TEST(anim_phase, a_phase_change_that_keeps_the_frame_marks_nothing_dirty) {
+    // THE PROPERTY THE WHOLE MECHANISM EXISTS FOR. The willow's phases 0, 1 and
+    // 2 all show the resting frame; advancing across them must report no
+    // change, because a dirty region there would recompose 3,139 px to produce
+    // an identical result.
+    PhaseTracker t;
+    t.configure(willow());
+    CHECK_FALSE(t.advance(0));        // already where the clock is: nothing to do
+    CHECK_EQ(t.frame(), 0);
+    CHECK_EQ(t.phase(), 0);
+    CHECK_EQ(static_cast<int>(t.avoided()), 0);
+
+    CHECK_FALSE(t.advance(200));      // phase 0 -> 1, frame 0 -> 0
+    CHECK_EQ(t.phase(), 1);
+    CHECK_EQ(static_cast<int>(t.avoided()), 1);
+
+    CHECK_FALSE(t.advance(400));      // phase 1 -> 2, still resting
+    CHECK_EQ(t.phase(), 2);
+    CHECK_EQ(static_cast<int>(t.avoided()), 2);
+
+    CHECK(t.advance(600));            // phase 2 -> 3, frame 0 -> 1: a redraw
+    CHECK_EQ(t.frame(), 1);
+    CHECK_EQ(static_cast<int>(t.avoided()), 2);
+    CHECK_EQ(static_cast<int>(t.changes()), 1);
+}
+
+LUMEN_TEST(anim_phase, resting_vegetation_writes_nothing_for_the_whole_hold) {
+    // Across the 2,200 ms hold at 30 FPS - 66 updates - the willow must report
+    // exactly zero changes. Not "few". Zero.
+    PhaseTracker t;
+    t.configure(willow());
+    t.advance(2600);                       // phase 13, the final resting step
+    CHECK_EQ(t.frame(), 0);
+    const std::uint32_t changes_before = t.changes();
+    int redraws = 0;
+    for (std::uint64_t ms = 2800; ms < 5000; ms += 33) {
+        if (t.advance(ms)) {
+            ++redraws;
+        }
+    }
+    CHECK_EQ(redraws, 0);
+    CHECK_EQ(t.changes(), changes_before);
+    CHECK_EQ(t.frame(), 0);
+}
+
+LUMEN_TEST(anim_phase, one_cycle_costs_ten_seven_and_ten_redraws) {
+    // The measured return of the sequence mechanism, pinned so it cannot drift.
+    // A naive uniform-period atlas would need 25.00, 28.09 and 28.00 phases per
+    // cycle respectively, redrawing on every one of them.
+    struct Case {
+        AnimPhase a;
+        int expect_redraws;
+        int expect_avoided;
+    };
+    const Case cases[] = {{willow(), 10, 4}, {canopy(), 7, 7}, {flowers(), 10, 3}};
+    for (const Case& c : cases) {
+        PhaseTracker t(c.a);
+        const std::uint64_t cycle = c.a.loop_ms();
+        // Start at this element's own cycle boundary, so an offset does not
+        // shift which phases fall inside the window being counted.
+        const std::uint64_t start = cycle - c.a.offset_ms;
+        t.advance(start);
+        CHECK_EQ(t.phase(), 0);
+        CHECK_EQ(t.frame(), 0);
+        const int avoided_before = static_cast<int>(t.avoided());
+        int redraws = 0;
+        // Sample at 1 ms so no transition can be missed, and run exactly one
+        // cycle.
+        for (std::uint64_t ms = start + 1; ms <= start + cycle; ++ms) {
+            if (t.advance(ms)) {
+                ++redraws;
+            }
+        }
+        CHECK_EQ(redraws, c.expect_redraws);
+        CHECK_EQ(static_cast<int>(t.avoided()) - avoided_before, c.expect_avoided);
+        CHECK_EQ(static_cast<int>(t.skips()), 0);
+        // Back at rest where it started: no residue, by construction.
+        CHECK_EQ(t.frame(), 0);
+        CHECK_EQ(t.phase(), 0);
+    }
+}
+
+LUMEN_TEST(anim_phase, skips_count_displayed_poses_not_logical_phases) {
+    // Three logical phases that all show the resting frame are not three
+    // dropped poses - they are one pose nobody missed. Counting phases would
+    // overstate the skip rate by more than 2x on this artwork, and a
+    // overstated skip count is exactly the figure the acceptance gate reads.
+    PhaseTracker t;
+    t.configure(willow());
+    t.advance(0);
+    // Jump from phase 0 straight to phase 4: phases 1 and 2 are rest (frame 0,
+    // no new pose), phase 3 is frame 1 - one pose genuinely missed.
+    CHECK(t.advance(800));
+    CHECK_EQ(t.phase(), 4);
+    CHECK_EQ(t.frame(), 2);
+    CHECK_EQ(static_cast<int>(t.skips()), 1);
+}
+
+LUMEN_TEST(anim_phase, a_cycle_offset_desynchronises_without_drifting) {
+    // The canopy and the flowers share a 220 ms phase. Offsets of 440 and
+    // 880 ms keep them from moving in step, and because the offset is added
+    // before the modulo there is no state to drift.
+    const AnimPhase c = canopy();
+    const AnimPhase f = flowers();
+    CHECK_EQ(static_cast<int>(c.offset_ms), 440);
+    CHECK_EQ(static_cast<int>(f.offset_ms), 880);
+    // At t = 0 the canopy is already two phases into its cycle.
+    CHECK_EQ(phase_at(c, 0), 2);
+    CHECK_EQ(phase_at(f, 0), 4);
+    // An offset shifts, it does not stretch: the cycle length is unchanged and
+    // the phase at t equals the phase at t + cycle, for every t.
+    for (std::uint64_t t = 0; t < 6180; t += 7) {
+        CHECK_EQ(phase_at(c, t), phase_at(c, t + 6180));
+        CHECK_EQ(frame_at(c, t), frame_at(c, t + 6180));
+    }
+}
+
+LUMEN_TEST(anim_phase, sequenced_elements_survive_a_32_bit_millisecond_rollover) {
+    // The firmware uses time_us_64(), but the phase arithmetic is the one place
+    // a 32-bit wrap would show as a visible jump rather than an error. Checked
+    // across the 2^32 ms boundary for all three cycles.
+    const AnimPhase els[] = {willow(), canopy(), flowers()};
+    for (const AnimPhase& a : els) {
+        const std::uint64_t wrap = 0x1'0000'0000ull;
+        for (std::uint64_t d = 0; d < 400; ++d) {
+            const std::uint64_t t = wrap - 200 + d;
+            const int p = phase_at(a, t);
+            CHECK_LE(0, p);
+            CHECK_LT(p, a.logical_steps());
+            const int fr = frame_at(a, t);
+            CHECK_LE(0, fr);
+            CHECK_LT(fr, a.frames);
+            // Periodic across the wrap, which is the property that matters.
+            CHECK_EQ(p, phase_at(a, t + a.loop_ms()));
+        }
+    }
+}
+
+LUMEN_TEST(anim_phase, remaining_time_never_spins_and_never_overshoots_the_cycle) {
+    const AnimPhase els[] = {willow(), canopy(), flowers()};
+    for (const AnimPhase& a : els) {
+        for (std::uint64_t t = 0; t < a.loop_ms() * 2; t += 3) {
+            const std::uint32_t r = phase_remaining_ms(a, t);
+            CHECK_LT(0u, r);
+            CHECK_LE(r, a.period_ms + a.rest_hold_ms);
+            // The phase at t + r must differ from the phase at t, and the phase
+            // at t + r - 1 must not: r is exactly the distance to the boundary.
+            CHECK_NE(phase_at(a, t), phase_at(a, t + r));
+            if (r > 1) {
+                CHECK_EQ(phase_at(a, t), phase_at(a, t + r - 1));
+            }
+        }
+    }
+}
+
+LUMEN_TEST(anim_phase, the_identity_case_is_untouched_by_the_sequence_machinery) {
+    // E01-E04 must behave exactly as before: no sequence, no hold, no offset.
+    // Asserted against the raw arithmetic rather than against the old code.
+    const AnimPhase w = wheel();
+    CHECK_EQ(w.logical_steps(), kFrames);
+    CHECK_EQ(static_cast<int>(w.loop_ms()), static_cast<int>(kLoopMs));
+    for (std::uint64_t t = 0; t < kLoopMs * 3; t += 11) {
+        const int expect = static_cast<int>((t / kPeriodMs) % kFrames);
+        CHECK_EQ(phase_at(w, t), expect);
+        CHECK_EQ(frame_at(w, t), expect);
+        CHECK_EQ(w.frame_of(phase_at(w, t)), expect);
+    }
+    // And a tracker over it never avoids a redraw, because no two phases share
+    // a frame.
+    PhaseTracker t(w);
+    for (std::uint64_t ms = 0; ms < kLoopMs * 2; ms += 33) {
+        t.advance(ms);
+    }
+    CHECK_EQ(static_cast<int>(t.avoided()), 0);
+}
+
+LUMEN_TEST(anim_phase, twelve_elements_align_far_more_rarely_than_nine) {
+    // The nine accepted elements all cross a phase boundary every 2,400 ms,
+    // which the owner has twice looked for and not seen. The three vegetation
+    // cycles - 5,000, 6,180 and 6,160 ms - share no factor with that, so the
+    // twelve-element coincidence is rare rather than regular. Simulated at
+    // 30 FPS over ten minutes.
+    PhaseTracker t[12];
+    const std::uint32_t per[9] = {150, 120, 160, 200, 200, 200, 300, 600, 200};
+    const int fr[9] = {16, 8, 10, 8, 8, 8, 8, 8, 8};
+    for (int i = 0; i < 9; ++i) {
+        t[i].configure(AnimPhase{per[i], fr[i]});
+    }
+    t[9].configure(willow());
+    t[10].configure(canopy());
+    t[11].configure(flowers());
+
+    int most = 0, all_nine = 0, all_twelve = 0;
+    for (std::uint64_t ms = 0; ms < 600000; ms += 33) {
+        int n = 0, legacy = 0;
+        for (int i = 0; i < 12; ++i) {
+            if (t[i].advance(ms)) {
+                ++n;
+                if (i < 9) {
+                    ++legacy;
+                }
+            }
+        }
+        if (n > most) {
+            most = n;
+        }
+        if (legacy == 9) {
+            ++all_nine;
+            if (n == 12) {
+                ++all_twelve;
+            }
+        }
+    }
+    // The nine still align about every 2.4 s: 250 times in ten minutes.
+    CHECK_LT(240, all_nine);
+    CHECK_LT(all_twelve * 20, all_nine);
+    // No element is dropping poses at the application rate.
+    for (int i = 0; i < 12; ++i) {
+        CHECK_EQ(static_cast<int>(t[i].skips()), 0);
+    }
+    CHECK_LE(most, 12);
+}

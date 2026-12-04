@@ -1,0 +1,88 @@
+{
+  "regions": {
+    "willow": {
+      "rect": [
+        405,
+        83,
+        43,
+        73
+      ],
+      "frames": 14,
+      "phase_ms": 200,
+      "rest_hold_ms": 2200,
+      "cycle_ms": 5000,
+      "rectangle_pixels": 3139,
+      "allowed_pixels": 1559,
+      "moving_rgb_pixels": 884,
+      "moving_rgb565_pixels": 875,
+      "unique_rgb565_frames": 9,
+      "raw_rgb565_bytes": 87892,
+      "rest_matches_original": true,
+      "unauthorized_changes": 0,
+      "max_tip_displacement_px": 2.65
+    },
+    "canopy": {
+      "rect": [
+        159,
+        35,
+        40,
+        33
+      ],
+      "frames": 14,
+      "phase_ms": 220,
+      "rest_hold_ms": 3100,
+      "cycle_ms": 6180,
+      "rectangle_pixels": 1320,
+      "allowed_pixels": 328,
+      "moving_rgb_pixels": 233,
+      "moving_rgb565_pixels": 195,
+      "unique_rgb565_frames": 6,
+      "raw_rgb565_bytes": 36960,
+      "rest_matches_original": true,
+      "unauthorized_changes": 0,
+      "max_tip_displacement_px": 1.95
+    },
+    "flowers": {
+      "rect": [
+        144,
+        432,
+        40,
+        35
+      ],
+      "frames": 13,
+      "phase_ms": 220,
+      "rest_hold_ms": 3300,
+      "cycle_ms": 6160,
+      "rectangle_pixels": 1400,
+      "allowed_pixels": 596,
+      "moving_rgb_pixels": 410,
+      "moving_rgb565_pixels": 404,
+      "unique_rgb565_frames": 9,
+      "raw_rgb565_bytes": 36400,
+      "rest_matches_original": true,
+      "unauthorized_changes": 0,
+      "max_tip_displacement_px": 2.05
+    }
+  },
+  "prior_frames_verified": 82,
+  "prior_atlases_verified": 9,
+  "prior_hashes_verified_from_archive": true,
+  "prior_rectangles_overlap": 0,
+  "new_rectangles_overlap": 0,
+  "unauthorized_full_scene_pixels": 0,
+  "full_scene_lossless_samples_verified": 192,
+  "preview_sampling_ms": 150,
+  "preview_duration_ms": 9600,
+  "background_sha256": "3ec4cc3ad187f227c6a9bcf515cfe7995ee6155c92bc05b91fcc6c577f9709c1",
+  "importer_validation": "not performed",
+  "physical_validation": "pending",
+  "previous_archive_file_hashes_verified": 91,
+  "native_png_frames_verified": 41,
+  "atlas_extraction_equivalent_frames": 41,
+  "editable_layers_reconstructed": 41,
+  "png_8bit_rgb_noninterlaced": true,
+  "stationary_scene_original_sha256_verified": true,
+  "total_permitted_pixels": 2483,
+  "total_moving_rgb565_pixels": 1474,
+  "total_raw_rgb565_bytes": 161252
+}

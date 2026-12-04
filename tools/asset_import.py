@@ -113,7 +113,17 @@ ENTRY_KEYS = frozenset({
     "origin", "opaque", "format", "permitted_change_mask", "background",
     "walk_frame_ms", "walk_cycle_px", "walk_phase_px", "period_ms",
     "palette_limit",
+    # E05 vegetation. `deduplicate` stores one copy of each distinct RGB565
+    # frame and DERIVES the logical-phase -> runtime-frame sequence from the
+    # pixels, so the mapping cannot disagree with the artwork. `rest_hold_ms`
+    # extends the cycle's last phase; `phase_offset_ms` shifts the whole cycle.
+    "deduplicate", "rest_hold_ms", "phase_offset_ms", "element_class",
 })
+
+# What kind of thing an overlay animates. Not an identity label - it selects the
+# validation calibration, because a threshold calibrated on water flags correct
+# smoke, and one calibrated on smoke flags correct vegetation.
+ELEMENT_CLASSES = ("water", "smoke", "vegetation", "mechanism")
 
 # Minimum clear rows above a chimney for smoke to rise through, in AUTHORED
 # pixels of that asset. Candidate A's background has about 19 and the suggested
@@ -490,8 +500,37 @@ def validate_asset(entry: dict, png: Png, root: str) -> list[str]:
                      f"phase shorter than a frame period cannot be seen, and one "
                      f"longer than ten seconds is not an animation")
 
+        cls = entry.get("element_class")
+        if cls is not None:
+            _require(cls in ELEMENT_CLASSES,
+                     f"{name}: element_class {cls!r} must be one of "
+                     f"{ELEMENT_CLASSES}")
+
+        if "rest_hold_ms" in entry:
+            rh = int(entry["rest_hold_ms"])
+            _require(0 <= rh <= 60000,
+                     f"{name}: rest_hold_ms {rh} must be between 0 and 60000")
+            _require("period_ms" in entry,
+                     f"{name}: rest_hold_ms needs period_ms - a hold is defined "
+                     f"as time beyond the last phase's own duration")
+        if "phase_offset_ms" in entry:
+            po = int(entry["phase_offset_ms"])
+            _require(0 <= po <= 60000,
+                     f"{name}: phase_offset_ms {po} must be between 0 and 60000")
+        if entry.get("deduplicate"):
+            _require(fmt == "rgb565",
+                     f"{name}: deduplicate needs format \"rgb565\". Deduplication "
+                     f"compares frames in the RUNTIME representation, and an "
+                     f"indexed frame's identity depends on a palette built from "
+                     f"the whole atlas")
+            _require(frames >= 2,
+                     f"{name}: deduplicate needs at least two frames")
+
         notes += _validate_permitted_change(entry, png, root, fw, fh, frames,
                                             ox, oy, name)
+        if cls == "vegetation":
+            notes += _validate_rest_frames(entry, png, root, fw, fh, frames,
+                                           ox, oy, name)
 
     elif kind == KIND_OCCLUSION_MASK:
         _require((w, h) == (PHYSICAL_W, PHYSICAL_H),
@@ -657,6 +696,105 @@ def _validate_permitted_change(entry: dict, png: "Png", root: str,
             f"{bbox}, against a permitted mask of {n_permitted} px - "
             f"{n_permitted - n_changed} permitted pixels never change")
     return notes
+
+
+def _validate_rest_frames(entry: dict, png: "Png", root: str,
+                          fw: int, fh: int, frames: int,
+                          ox: int, oy: int, name: str) -> list[str]:
+    """Prove a vegetation element starts and ends at the approved background.
+
+    WHY THIS IS STRONGER THAN THE PERMITTED-CHANGE CHECK, AND WHY ONLY HERE
+
+    _validate_permitted_change() proves every frame equals the background
+    OUTSIDE a mask. This proves two particular frames equal the background
+    EVERYWHERE, inside the mask as well.
+
+    Water and smoke cannot satisfy it and must not be asked to: they have no
+    resting state, so frame 0 is a motion phase and disabling an element has to
+    restore the background rather than draw frame 0. Vegetation does rest, and
+    that changes what can be proven:
+
+      - the scene at rest IS the approved artwork, pixel for pixel, not "very
+        close to" it;
+      - the cycle's last phase returns to exactly where it started, so a sway
+        cannot leave a residue however many times it repeats;
+      - turning the element off and drawing its resting frame are the same
+        image, so restoration is exact by construction rather than by care.
+
+    It also underwrites the renderer's cheapest property: if the resting frame
+    is the background, a resting element contributes nothing at all.
+    """
+    notes: list[str] = []
+    bg_file = entry.get("background")
+    _require(bg_file is not None,
+             f"{name}: element_class \"vegetation\" needs \"background\" naming "
+             f"the authoritative background its resting frame must match")
+    bg_path = os.path.join(root, bg_file)
+    _require(os.path.isfile(bg_path),
+             f"{name}: background references missing file {bg_path}")
+    bg = read_png(bg_path)
+
+    bg565 = [[to_rgb565(*bg.pixel(ox + x, oy + y)[:3]) for x in range(fw)]
+             for y in range(fh)]
+
+    for label, f in (("resting frame 0", 0), ("final phase", frames - 1)):
+        base = f * fh
+        diff = 0
+        first: tuple[int, int, int, int] | None = None
+        for y in range(fh):
+            row = bg565[y]
+            for x in range(fw):
+                c = to_rgb565(*png.pixel(x, base + y)[:3])
+                if c != row[x]:
+                    diff += 1
+                    if first is None:
+                        first = (x, y, c, row[x])
+        if diff:
+            assert first is not None
+            x, y, got, want = first
+            _require(False,
+                     f"{name}: {label} (frame {f}) differs from the approved "
+                     f"background in {diff} pixel(s). First at ({x}, {y}) - "
+                     f"background ({ox + x}, {oy + y}) - is 0x{got:04X} but the "
+                     f"background there is 0x{want:04X}. Vegetation must rest at "
+                     f"the approved artwork exactly: it is what makes return-to-"
+                     f"rest residue-free and restoration exact")
+    notes.append(f"{name}: resting frame 0 and final phase {frames - 1} are both "
+                 f"byte-identical to the approved background over the whole "
+                 f"{fw}x{fh} rectangle")
+    return notes
+
+
+def dedup_rgb565_frames(png: "Png", fw: int, fh: int,
+                        frames: int) -> tuple[list[int], list[int]]:
+    """Map source frames onto distinct RGB565 frames, deterministically.
+
+    Returns (keep, sequence): `keep` lists the source frame indices retained, in
+    first-occurrence order, and `sequence[i]` is the index into `keep` that
+    source frame i resolves to.
+
+    DETERMINISM IS THE REQUIREMENT, not compression. First-occurrence order
+    means the mapping is a pure function of the atlas, so two builds of the same
+    artwork produce the same blob, the same table and the same checksum - and
+    frame 0 stays frame 0, which the resting-frame proof depends on.
+
+    Comparison is in RGB565, the runtime representation, because two source
+    pixels that differ in RGB888 and convert to the same RGB565 value ARE the
+    same frame on this panel. Comparing in RGB888 would keep frames the hardware
+    cannot distinguish.
+    """
+    seen: dict[tuple, int] = {}
+    keep: list[int] = []
+    sequence: list[int] = []
+    for f in range(frames):
+        base = f * fh
+        key = tuple(to_rgb565(*png.pixel(x, base + y)[:3])
+                    for y in range(fh) for x in range(fw))
+        if key not in seen:
+            seen[key] = len(keep)
+            keep.append(f)
+        sequence.append(seen[key])
+    return keep, sequence
 
 
 REGION_KINDS = ("water", "smoke", "walkable", "occlusion", "animated")
@@ -858,11 +996,32 @@ def build(manifest: dict, root: str, out_dir: str) -> dict:
             # performs, so a stationary pixel stored here equals the same pixel
             # stored in an rgb565 background. That equality is the whole point:
             # see _validate_permitted_change().
-            for y in range(png.height):
-                for x in range(png.width):
-                    r, g, b, _ = png.pixel(x, y)
-                    blob += struct.pack("<H", to_rgb565(r, g, b))
-            payload = {"format": "rgb565", "palette": []}
+            fw_e = int(entry.get("frame_width", png.width))
+            fh_e = int(entry.get("frame_height", png.height))
+            n_src = int(entry.get("frames", 1))
+            if entry.get("deduplicate"):
+                keep, sequence = dedup_rgb565_frames(png, fw_e, fh_e, n_src)
+                for f in keep:
+                    base = f * fh_e
+                    for y in range(fh_e):
+                        for x in range(fw_e):
+                            r, g, b, _ = png.pixel(x, base + y)
+                            blob += struct.pack("<H", to_rgb565(r, g, b))
+                saved = (n_src - len(keep)) * fw_e * fh_e * 2
+                notes.append(
+                    f'{entry["name"]}: {n_src} source frames -> '
+                    f'{len(keep)} distinct runtime frames, sequence length '
+                    f'{len(sequence)}, {saved} B saved '
+                    f'({100.0 * saved / (n_src * fw_e * fh_e * 2):.1f}%); '
+                    f'mapping {sequence}')
+                payload = {"format": "rgb565", "palette": [],
+                           "_dedup": {"keep": keep, "sequence": sequence}}
+            else:
+                for y in range(png.height):
+                    for x in range(png.width):
+                        r, g, b, _ = png.pixel(x, y)
+                        blob += struct.pack("<H", to_rgb565(r, g, b))
+                payload = {"format": "rgb565", "palette": []}
 
         else:
             palette, indices = quantise_palette(png, limit)
@@ -872,17 +1031,32 @@ def build(manifest: dict, root: str, out_dir: str) -> dict:
         while len(blob) % 4:
             blob.append(0)
 
+        dedup = payload.pop("_dedup", None)
+        src_frames = int(entry.get("frames", 1))
+        # `frames` means FRAMES IN THE BLOB, because that is what indexes the
+        # atlas at run time. With deduplication the source count survives
+        # separately as `source_frames` - conflating them would make the
+        # renderer read past the payload.
+        run_frames = len(dedup["keep"]) if dedup else src_frames
+        atlas_h = (len(dedup["keep"]) * int(entry.get("frame_height", png.height))
+                   if dedup else png.height)
+
         records.append({
             "name": entry["name"],
             "kind": kind,
             "width": png.width,
-            "height": png.height,
+            "height": atlas_h,
             "offset": offset,
             "bytes": len(blob) - start,
             "logical_scale": int(entry.get("logical_scale", 1)),
             "frame_width": int(entry.get("frame_width", png.width)),
             "frame_height": int(entry.get("frame_height", png.height)),
-            "frames": int(entry.get("frames", 1)),
+            "frames": run_frames,
+            "source_frames": src_frames,
+            "sequence": dedup["sequence"] if dedup else [],
+            "rest_hold_ms": int(entry.get("rest_hold_ms", 0)),
+            "phase_offset_ms": int(entry.get("phase_offset_ms", 0)),
+            "element_class": entry.get("element_class", ""),
             "directions": int(entry.get("directions", 1)),
             "mirror_left_from_right": bool(entry.get("mirror_left_from_right", False)),
             "origin": entry.get("origin", [0, 0]),
@@ -932,6 +1106,11 @@ def _candidate_suffix(index: dict) -> str:
     return str(index["candidate"]).lower()
 
 
+def _sym(name: str) -> str:
+    """An asset name as a C++ identifier fragment: e05_willow -> E05Willow."""
+    return name.title().replace("_", "")
+
+
 def _write_header(path: str, index: dict) -> None:
     suffix = _candidate_suffix(index)
     lines = [
@@ -978,8 +1157,25 @@ def _write_header(path: str, index: dict) -> None:
         "    std::uint8_t opaque;         // overlays: fills its rectangle",
         "    std::uint8_t is_rgb565;      // 1 = raw RGB565 payload, 0 = indexed8",
         "    std::uint16_t period_ms;     // overlays: phase duration, 0 if unset",
+        "    // E05: five quantities that are one thing for water and smoke.",
+        "    // `frames` above is the RUNTIME count - frames present in the blob.",
+        "    std::uint16_t source_frames;    // frames the artwork was authored as",
+        "    std::uint16_t steps;            // logical phases; 0 = identity mapping",
+        "    std::uint16_t rest_hold_ms;     // extra hold on the last phase",
+        "    std::uint16_t phase_offset_ms;  // shifts this element's cycle",
+        "    const std::uint8_t* sequence;   // logical phase -> runtime frame",
         "};",
         "",
+    ]
+    # Sequence tables come before kEntries because the entries point at them.
+    for a in index["assets"]:
+        if a.get("sequence"):
+            vals = ", ".join(str(v) for v in a["sequence"])
+            lines.append(
+                f'constexpr std::uint8_t k{_sym(a["name"])}Sequence[] = {{{vals}}};')
+    if any(a.get("sequence") for a in index["assets"]):
+        lines.append("")
+    lines += [
         f'constexpr int kEntryCount = {len(index["assets"])};',
         "constexpr Entry kEntries[kEntryCount] = {",
     ]
@@ -995,17 +1191,22 @@ def _write_header(path: str, index: dict) -> None:
             f'{origin[0]}, {origin[1]}, '
             f'{1 if a.get("opaque", True) else 0}, '
             f'{1 if a.get("format") == "rgb565" else 0}, '
-            f'{a.get("period_ms", 0)}}},')
+            f'{a.get("period_ms", 0)}, '
+            f'{a.get("source_frames", a["frames"])}, '
+            f'{len(a.get("sequence") or [])}, '
+            f'{a.get("rest_hold_ms", 0)}, '
+            f'{a.get("phase_offset_ms", 0)}, '
+            f'{("k" + _sym(a["name"]) + "Sequence") if a.get("sequence") else "nullptr"}}},')
     lines += ["};", ""]
 
     for a in index["assets"]:
         if a["palette"]:
             lines.append(
-                f'constexpr int k{a["name"].title().replace("_", "")}PaletteSize '
+                f'constexpr int k{_sym(a["name"])}PaletteSize '
                 f'= {len(a["palette"])};')
             vals = ", ".join(f"0x{v:04X}" for v in a["palette"])
             lines.append(
-                f'constexpr std::uint16_t k{a["name"].title().replace("_", "")}'
+                f'constexpr std::uint16_t k{_sym(a["name"])}'
                 f"Palette[] = {{{vals}}};")
             lines.append("")
 
@@ -1698,6 +1899,138 @@ def self_test() -> int:
             check(False, "a truncated PNG is refused")
         except (AssetError, zlib.error):
             check(True, "a truncated PNG is refused")
+
+        # --- E05: dedup, sequences, resting holds -------------------------
+        #
+        # The mechanism's whole value is that the mapping is DERIVED from the
+        # pixels, so these checks are about determinism and about refusing
+        # artwork that cannot rest.
+        veg_w, veg_h, veg_n = 12, 9, 7
+        veg_bg = os.path.join(tmp, "veg_bg.png")
+        bgpx = [(((x * 7 + y * 13) & 0xFF), (x & 0xFF), (y & 0xFF), 255)
+                for y in range(64) for x in range(64)]
+        write_png(veg_bg, 64, 64, bgpx)
+
+        def veg_frames(moving: bool, rest_last: bool = True):
+            """Frame 0 and the last frame are the background crop; the middle
+            frames differ inside a band. Frames 1 and 2 are deliberately
+            IDENTICAL, so dedup has something to collapse."""
+            out = []
+            for f in range(veg_n):
+                for y in range(veg_h):
+                    for x in range(veg_w):
+                        base = bgpx[(4 + y) * 64 + (4 + x)]
+                        at_rest = (f == 0) or (rest_last and f == veg_n - 1)
+                        in_band = 2 <= y < 7
+                        if at_rest or not in_band or not moving:
+                            out.append(base)
+                        else:
+                            k = 1 if f in (1, 2) else f
+                            out.append((((x * 3 + k * 11) & 0xFF), 200, 40, 255))
+            return out
+
+        veg_atlas = os.path.join(tmp, "veg.png")
+        write_png(veg_atlas, veg_w, veg_h * veg_n, veg_frames(True))
+        veg_mask = os.path.join(tmp, "veg_mask.png")
+        write_png(veg_mask, veg_w, veg_h,
+                  [(255, 255, 255, 255) if 2 <= y < 7 else (0, 0, 0, 255)
+                   for y in range(veg_h) for x in range(veg_w)])
+
+        veg_entry = {
+            "name": "veg", "kind": "animation_overlay",
+            "element_class": "vegetation",
+            "file": "veg.png", "_path": veg_atlas,
+            "frame_width": veg_w, "frame_height": veg_h, "frames": veg_n,
+            "origin": [4, 4], "opaque": True, "format": "rgb565",
+            "deduplicate": True, "period_ms": 200,
+            "rest_hold_ms": 1300, "phase_offset_ms": 440,
+            "permitted_change_mask": "veg_mask.png", "background": "veg_bg.png",
+            "logical_scale": 1,
+        }
+        notes = validate_asset(dict(veg_entry), read_png(veg_atlas), tmp)
+        check(any("resting frame 0 and final phase" in n for n in notes),
+              "a vegetation element's resting frame is proven against the background")
+
+        keep, seq = dedup_rgb565_frames(read_png(veg_atlas), veg_w, veg_h, veg_n)
+        check(seq == [0, 1, 1, 2, 3, 4, 0],
+              f"dedup collapses identical frames and keeps frame 0 first ({seq})")
+        check(len(keep) == 5, f"7 source frames become 5 runtime frames ({len(keep)})")
+        check(keep[0] == 0, "the resting frame stays frame 0 after dedup")
+        check(seq[-1] == 0, "the cycle ends at the resting frame")
+        keep2, seq2 = dedup_rgb565_frames(read_png(veg_atlas), veg_w, veg_h, veg_n)
+        check((keep, seq) == (keep2, seq2), "deduplication is deterministic")
+        check(sorted(set(seq)) == list(range(len(keep))),
+              "every runtime frame is reachable from the sequence")
+
+        # A cycle that does NOT return to rest must be refused: the hold is
+        # implemented as "keep showing the last step", so a last step that is
+        # not the resting pose would hold a gust pose for seconds.
+        veg_norest = os.path.join(tmp, "veg_norest.png")
+        write_png(veg_norest, veg_w, veg_h * veg_n, veg_frames(True, rest_last=False))
+        expect_error(
+            lambda: validate_asset(dict(veg_entry, file="veg_norest.png",
+                                        _path=veg_norest),
+                                   read_png(veg_norest), tmp),
+            "final phase",
+            "a vegetation cycle that does not return to rest is refused")
+
+        # And a resting frame that is merely close to the background is refused.
+        veg_offrest = os.path.join(tmp, "veg_offrest.png")
+        px = veg_frames(True)
+        px[veg_w * 3 + 5] = (0, 0, 0, 255)
+        write_png(veg_offrest, veg_w, veg_h * veg_n, px)
+        expect_error(
+            lambda: validate_asset(dict(veg_entry, file="veg_offrest.png",
+                                        _path=veg_offrest),
+                                   read_png(veg_offrest), tmp),
+            "resting frame 0",
+            "a resting frame that differs from the background is refused")
+
+        expect_error(
+            lambda: validate_asset(dict(veg_entry, format="indexed",
+                                        opaque=True),
+                                   read_png(veg_atlas), tmp),
+            "deduplicate needs format",
+            "deduplication of an indexed overlay is refused")
+        expect_error(
+            lambda: validate_asset(dict(veg_entry, element_class="shrubbery"),
+                                   read_png(veg_atlas), tmp),
+            "element_class",
+            "an unknown element_class is rejected")
+        no_period = dict(veg_entry)
+        del no_period["period_ms"]
+        expect_error(
+            lambda: validate_asset(no_period, read_png(veg_atlas), tmp),
+            "rest_hold_ms needs period_ms",
+            "a resting hold without a phase duration is rejected")
+        expect_error(
+            lambda: validate_asset(dict(veg_entry, rest_hold_ms=600000),
+                                   read_png(veg_atlas), tmp),
+            "rest_hold_ms",
+            "an absurd resting hold is rejected")
+
+        # The build must store only the distinct frames, and say so.
+        veg_manifest = {"schema": 1, "candidate": "T",
+                        "assets": [dict(veg_entry)],
+                        "regions": {"animated": [
+                            {"name": "veg", "rect": [4, 4, veg_w, veg_h]}]}}
+        out = build(veg_manifest, tmp, os.path.join(tmp, "vegout"))
+        rec = out["assets"][0]
+        check(rec["frames"] == 5 and rec["source_frames"] == veg_n,
+              "the built record separates runtime frames from source frames")
+        check(rec["bytes"] == 5 * veg_w * veg_h * 2,
+              f"only the distinct frames are stored ({rec['bytes']} B)")
+        check(rec["sequence"] == seq, "the sequence is emitted with the record")
+        check(rec["rest_hold_ms"] == 1300 and rec["phase_offset_ms"] == 440,
+              "the resting hold and cycle offset survive into the record")
+        check(any("source frames ->" in n and "saved" in n for n in out["_notes"]),
+              "the build reports source frames, runtime frames and bytes saved")
+        gen = open(os.path.join(tmp, "vegout", "assets_generated.h"),
+                   encoding="utf-8").read()
+        check("kVegSequence[] = {" in gen,
+              "the generated header carries the sequence table")
+        check("const std::uint8_t* sequence;" in gen,
+              "the generated Entry carries a sequence pointer")
 
     print()
     if failures:

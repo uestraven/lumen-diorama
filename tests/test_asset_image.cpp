@@ -1249,3 +1249,243 @@ LUMEN_TEST(asset_image, toggling_smoke_leaves_the_eight_water_elements_untouched
         }
     }
 }
+
+// --- E05: twelve elements, and a resting frame that IS the background ------
+
+namespace {
+
+// Source frame counts, not runtime: the willow's 14 authored frames carry only
+// 9 distinct images. Both numbers matter and they are different things.
+struct VegElement {
+    int x, y, w, h, source_frames, runtime_frames;
+};
+
+constexpr VegElement kE05Willow{405, 83, 43, 73, 14, 9};
+constexpr VegElement kE05Canopy{159, 35, 40, 33, 14, 6};
+constexpr VegElement kE05Flowers{144, 432, 40, 35, 13, 9};
+
+constexpr Element kTwelve[] = {
+    {78, 188, 82, 81, 16},    // E01    waterwheel
+    {86, 269, 61, 51, 8},     // E02-A  tailrace
+    {104, 320, 85, 16, 10},   // E02-B  wake
+    {45, 302, 41, 28, 8},     // E03-A1 approach
+    {64, 338, 114, 28, 8},    // E03-A2 middle
+    {348, 437, 131, 42, 8},   // E03-A3 outflow
+    {291, 380, 100, 55, 8},   // E03-B  bridge
+    {83, 368, 88, 22, 8},     // E03-C  pool
+    {318, 15, 42, 49, 8},     // E04    chimney smoke
+    {405, 83, 43, 73, 9},     // E05-A  willow      (runtime frames)
+    {159, 35, 40, 33, 6},     // E05-B  canopy
+    {144, 432, 40, 35, 9},    // E05-C  flowers
+};
+constexpr int kTwelveCount = 12;
+
+}  // namespace
+
+LUMEN_TEST(asset_image, all_sixty_six_rectangle_pairs_are_disjoint) {
+    int pairs = 0;
+    for (int i = 0; i < kTwelveCount; ++i) {
+        for (int j = i + 1; j < kTwelveCount; ++j) {
+            ++pairs;
+            CHECK_FALSE(overlaps(kTwelve[i], kTwelve[j]));
+        }
+    }
+    CHECK_EQ(pairs, 66);
+}
+
+LUMEN_TEST(asset_image, the_twelve_element_baseline_matches_the_approved_figures) {
+    int area = 0, runtime_frames = 0, payload = 0;
+    for (const Element& e : kTwelve) {
+        CHECK_LE(e.x + e.w, kPhysicalWidth);
+        CHECK_LE(e.y + e.h, kPhysicalHeight);
+        area += e.w * e.h;
+        runtime_frames += e.frames;
+        payload += e.w * e.h * 2 * e.frames;
+    }
+    CHECK_EQ(area, 36308);
+    CHECK_EQ(runtime_frames, 106);
+    CHECK_EQ(payload, 696438);
+    // 36,308 / 230,400 = 15.7587%. Truncated to hundredths that is 1575, and
+    // rounded it is 15.76% - which is the figure quoted everywhere else. Both
+    // are stated so the two conventions cannot be mistaken for a discrepancy.
+    CHECK_EQ(area * 10000 / (kPhysicalWidth * kPhysicalHeight), 1575);
+    CHECK_EQ((area * 10000 + (kPhysicalWidth * kPhysicalHeight) / 2) /
+                 (kPhysicalWidth * kPhysicalHeight), 1576);
+
+    // E05's own contribution, and the SOURCE frame count, which is the number
+    // the artwork was authored and reviewed as.
+    const int veg_area = kE05Willow.w * kE05Willow.h + kE05Canopy.w * kE05Canopy.h +
+                         kE05Flowers.w * kE05Flowers.h;
+    CHECK_EQ(veg_area, 5859);
+    CHECK_EQ(kE05Willow.w * kE05Willow.h, 3139);
+    CHECK_EQ(kE05Canopy.w * kE05Canopy.h, 1320);
+    CHECK_EQ(kE05Flowers.w * kE05Flowers.h, 1400);
+    CHECK_EQ(kE05Willow.source_frames + kE05Canopy.source_frames +
+                 kE05Flowers.source_frames, 41);
+    // 82 previously approved + 41 new = 123 approved source frames.
+    CHECK_EQ(82 + 41, 123);
+}
+
+LUMEN_TEST(asset_image, deduplication_saves_the_reported_bytes) {
+    // Reported separately from the payload, because "what the artwork is" and
+    // "what the firmware stores" are different numbers and conflating them
+    // would hide either the art's length or the flash cost.
+    const VegElement v[] = {kE05Willow, kE05Canopy, kE05Flowers};
+    int raw = 0, stored = 0;
+    for (const VegElement& e : v) {
+        CHECK_LT(e.runtime_frames, e.source_frames);
+        raw += e.w * e.h * 2 * e.source_frames;
+        stored += e.w * e.h * 2 * e.runtime_frames;
+    }
+    CHECK_EQ(raw, 161252);
+    CHECK_EQ(stored, 97542);
+    CHECK_EQ(raw - stored, 63710);
+    // 39.5% saved.
+    CHECK_EQ((raw - stored) * 1000 / raw, 395);
+}
+
+LUMEN_TEST(asset_image, vegetation_sits_clear_of_every_water_rectangle) {
+    // The E05 contract measured 444 foliage pixels already inside the nine
+    // accepted rectangles, all of them proven stationary there. The delivered
+    // rectangles avoid that collision entirely rather than contesting it: the
+    // flowers sit at y >= 432, below the pool's 389, and the willow and canopy
+    // are above the waterline.
+    CHECK_LE(kE05Flowers.y, kPhysicalHeight);
+    CHECK_LT(389, kE05Flowers.y);
+    CHECK_LT(kE05Willow.y + kE05Willow.h, 188);
+    CHECK_LT(kE05Canopy.y + kE05Canopy.h, 188);
+    // And clear of the smoke, which is the only other element above 188.
+    const Element smoke{318, 15, 42, 49, 8};
+    const Element willow{kE05Willow.x, kE05Willow.y, kE05Willow.w, kE05Willow.h, 9};
+    const Element canopy{kE05Canopy.x, kE05Canopy.y, kE05Canopy.w, kE05Canopy.h, 6};
+    CHECK_FALSE(overlaps(smoke, willow));
+    CHECK_FALSE(overlaps(smoke, canopy));
+}
+
+LUMEN_TEST(asset_image, a_resting_frame_equal_to_the_background_makes_rest_free) {
+    // THE PROPERTY E05 RESTS ON, as a unit test rather than an importer note.
+    //
+    // The importer proves frame 0 and the final logical phase are
+    // byte-identical to the approved background over the WHOLE rectangle, mask
+    // included. Two consequences are checked here: drawing the resting frame is
+    // indistinguishable from restoring the background, and a complete cycle
+    // that ends at rest leaves the framebuffer exactly as it found it.
+    constexpr int kW = kE05Willow.w, kH = kE05Willow.h, kFrames = 9;
+    BgFixture bg;
+
+    // Build an atlas whose frame 0 is the background crop, whose last used
+    // frame is the same image, and whose middle frames differ only inside a
+    // "mask" band.
+    std::vector<std::uint8_t> atlas(
+        static_cast<std::size_t>(kW) * kH * kFrames * 2);
+    auto put = [&](int f, int x, int y, Rgb565 v) {
+        const std::size_t i =
+            ((static_cast<std::size_t>(f) * kH + y) * kW + x) * 2;
+        atlas[i] = static_cast<std::uint8_t>(v & 0xFF);
+        atlas[i + 1] = static_cast<std::uint8_t>(v >> 8);
+    };
+    for (int f = 0; f < kFrames; ++f) {
+        for (int y = 0; y < kH; ++y) {
+            for (int x = 0; x < kW; ++x) {
+                const Rgb565 under =
+                    BgFixture::expected(kE05Willow.x + x, kE05Willow.y + y);
+                const bool in_mask = (y >= 23 && y < 67 && x >= 2 && x < 41);
+                put(f, x, y,
+                    (f == 0 || !in_mask)
+                        ? under
+                        : static_cast<Rgb565>(0x8000 | ((x * 3 + y + f * 5) & 0x7FFF)));
+            }
+        }
+    }
+    AssetImage img;
+    img.data = atlas.data();
+    img.width = kW;
+    img.height = kH * kFrames;
+    img.format = AssetFormat::kRgb565;
+    img.scale = 1;
+
+    // Lay down the background, then snapshot the rectangle.
+    Fb fb(kSentinel);
+    draw_asset_region(fb.s, bg.img, Rect{0, 0, kPhysicalWidth, kPhysicalHeight});
+    std::vector<Rgb565> before;
+    before.reserve(static_cast<std::size_t>(kW) * kH);
+    for (int y = 0; y < kH; ++y) {
+        for (int x = 0; x < kW; ++x) {
+            before.push_back(fb.at(kE05Willow.x + x, kE05Willow.y + y));
+        }
+    }
+
+    // 1. Drawing the resting frame changes NOTHING.
+    draw_asset_frame(fb.s, img, Rect{0, 0, kW, kH}, kE05Willow.x, kE05Willow.y);
+    std::size_t i = 0;
+    for (int y = 0; y < kH; ++y) {
+        for (int x = 0; x < kW; ++x, ++i) {
+            CHECK_EQ(static_cast<int>(fb.at(kE05Willow.x + x, kE05Willow.y + y)),
+                     static_cast<int>(before[i]));
+        }
+    }
+
+    // 2. A gust moves pixels, but only inside the mask band.
+    draw_asset_frame(fb.s, img, Rect{0, 4 * kH, kW, kH}, kE05Willow.x, kE05Willow.y);
+    int moved = 0;
+    i = 0;
+    for (int y = 0; y < kH; ++y) {
+        for (int x = 0; x < kW; ++x, ++i) {
+            const Rgb565 now = fb.at(kE05Willow.x + x, kE05Willow.y + y);
+            if (now != before[i]) {
+                ++moved;
+                CHECK(y >= 23 && y < 67 && x >= 2 && x < 41);
+            }
+        }
+    }
+    CHECK_LT(0, moved);
+
+    // 3. Returning to rest restores the approved artwork exactly - no residue,
+    //    and no separate restore step needed.
+    draw_asset_frame(fb.s, img, Rect{0, 0, kW, kH}, kE05Willow.x, kE05Willow.y);
+    i = 0;
+    for (int y = 0; y < kH; ++y) {
+        for (int x = 0; x < kW; ++x, ++i) {
+            CHECK_EQ(static_cast<int>(fb.at(kE05Willow.x + x, kE05Willow.y + y)),
+                     static_cast<int>(before[i]));
+        }
+    }
+
+    // 4. And nothing outside the rectangle was ever touched.
+    CHECK_EQ(static_cast<int>(fb.at(kE05Willow.x - 1, kE05Willow.y)),
+             static_cast<int>(BgFixture::expected(kE05Willow.x - 1, kE05Willow.y)));
+    CHECK_EQ(static_cast<int>(fb.at(kE05Willow.x + kW, kE05Willow.y)),
+             static_cast<int>(BgFixture::expected(kE05Willow.x + kW, kE05Willow.y)));
+}
+
+LUMEN_TEST(asset_image, each_vegetation_element_restores_independently) {
+    // "Can be disabled independently" - the owner's requirement - means
+    // restoring one rectangle must not disturb the other two, which follows
+    // from disjointness but is worth exercising rather than deducing.
+    BgFixture bg;
+    Fb fb(kSentinel);
+    draw_asset_region(fb.s, bg.img, Rect{0, 0, kPhysicalWidth, kPhysicalHeight});
+
+    const VegElement v[] = {kE05Willow, kE05Canopy, kE05Flowers};
+    // Scribble over all three rectangles.
+    for (const VegElement& e : v) {
+        for (int y = e.y; y < e.y + e.h; ++y) {
+            for (int x = e.x; x < e.x + e.w; ++x) {
+                fb.storage[static_cast<std::size_t>(y) * kPhysicalWidth +
+                           static_cast<std::size_t>(x)] = 0xDEAD;
+            }
+        }
+    }
+    // Restore only the canopy, from the background.
+    draw_asset_region(fb.s, bg.img,
+                      Rect{kE05Canopy.x, kE05Canopy.y, kE05Canopy.w, kE05Canopy.h});
+    for (int y = kE05Canopy.y; y < kE05Canopy.y + kE05Canopy.h; ++y) {
+        for (int x = kE05Canopy.x; x < kE05Canopy.x + kE05Canopy.w; ++x) {
+            CHECK_EQ(static_cast<int>(fb.at(x, y)),
+                     static_cast<int>(BgFixture::expected(x, y)));
+        }
+    }
+    // The willow and the flowers are untouched by that restore.
+    CHECK_EQ(static_cast<int>(fb.at(kE05Willow.x, kE05Willow.y)), 0xDEAD);
+    CHECK_EQ(static_cast<int>(fb.at(kE05Flowers.x, kE05Flowers.y)), 0xDEAD);
+}

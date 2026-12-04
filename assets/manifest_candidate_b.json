@@ -169,6 +169,72 @@
       "permitted_change_mask": "e04_smoke/e04_smoke_mask.png",
       "background": "m1a_review/assets/candidate_b/background.png",
       "logical_scale": 1
+    },
+    {
+      "name": "e05_willow",
+      "kind": "animation_overlay",
+      "element_class": "vegetation",
+      "file": "e05_vegetation/e05_willow.png",
+      "frame_width": 43,
+      "frame_height": 73,
+      "frames": 14,
+      "origin": [
+        405,
+        83
+      ],
+      "opaque": true,
+      "format": "rgb565",
+      "deduplicate": true,
+      "period_ms": 200,
+      "rest_hold_ms": 2200,
+      "phase_offset_ms": 0,
+      "permitted_change_mask": "e05_vegetation/e05_willow_mask.png",
+      "background": "m1a_review/assets/candidate_b/background.png",
+      "logical_scale": 1
+    },
+    {
+      "name": "e05_canopy",
+      "kind": "animation_overlay",
+      "element_class": "vegetation",
+      "file": "e05_vegetation/e05_canopy.png",
+      "frame_width": 40,
+      "frame_height": 33,
+      "frames": 14,
+      "origin": [
+        159,
+        35
+      ],
+      "opaque": true,
+      "format": "rgb565",
+      "deduplicate": true,
+      "period_ms": 220,
+      "rest_hold_ms": 3100,
+      "phase_offset_ms": 440,
+      "permitted_change_mask": "e05_vegetation/e05_canopy_mask.png",
+      "background": "m1a_review/assets/candidate_b/background.png",
+      "logical_scale": 1
+    },
+    {
+      "name": "e05_flowers",
+      "kind": "animation_overlay",
+      "element_class": "vegetation",
+      "file": "e05_vegetation/e05_flowers.png",
+      "frame_width": 40,
+      "frame_height": 35,
+      "frames": 13,
+      "origin": [
+        144,
+        432
+      ],
+      "opaque": true,
+      "format": "rgb565",
+      "deduplicate": true,
+      "period_ms": 220,
+      "rest_hold_ms": 3300,
+      "phase_offset_ms": 880,
+      "permitted_change_mask": "e05_vegetation/e05_flowers_mask.png",
+      "background": "m1a_review/assets/candidate_b/background.png",
+      "logical_scale": 1
     }
   ],
   "regions": {
@@ -252,6 +318,33 @@
           15,
           42,
           49
+        ]
+      },
+      {
+        "name": "e05_willow",
+        "rect": [
+          405,
+          83,
+          43,
+          73
+        ]
+      },
+      {
+        "name": "e05_canopy",
+        "rect": [
+          159,
+          35,
+          40,
+          33
+        ]
+      },
+      {
+        "name": "e05_flowers",
+        "rect": [
+          144,
+          432,
+          40,
+          35
         ]
       }
     ]

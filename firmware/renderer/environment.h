@@ -12,6 +12,35 @@
 //   E03-B  bridge channel   [291,380,100,55]  8 fr  300 ms  2,400 ms loop
 //   E03-C  pool reflections  [83,368,88,22]   8 fr  600 ms  4,800 ms loop
 //   E04    chimney smoke     [318,15,42,49]   8 fr  200 ms  1,600 ms loop
+//   E05-A  willow fronds     [405,83,43,73]   9 fr  200 ms  5,000 ms cycle
+//   E05-B  canopy foliage    [159,35,40,33]   6 fr  220 ms  6,180 ms cycle
+//   E05-C  flowers          [144,432,40,35]   9 fr  220 ms  6,160 ms cycle
+//
+// E05 is the first vegetation, and the first to need anything new since E01.
+// Three things make it different from everything above it:
+//
+//   IT RESTS. Water and smoke never stop. Vegetation responds to a gust and
+//   then returns to stillness, so its cycle is a gust followed by a HOLD -
+//   2,200 ms for the willow, 3,100 for the canopy, 3,300 for the flowers.
+//
+//   ITS FRAMES REPEAT. 14, 14 and 13 authored frames contain only 9, 6 and 9
+//   DISTINCT images; the rest are the resting pose recurring inside the gust.
+//   The atlas stores one copy of each, and a sequence maps logical phase to
+//   runtime frame. The importer derives that mapping from the pixels, so it
+//   cannot disagree with the artwork. 63,710 B saved, 39.5% of the raw size.
+//
+//   ITS RESTING FRAME IS THE BACKGROUND. The importer proves frame 0 and the
+//   final logical phase are byte-identical to the approved background over the
+//   WHOLE rectangle, mask included. So the scene at rest is the approved
+//   artwork pixel for pixel, a sway can leave no residue, and restoration is
+//   exact by construction rather than by care.
+//
+// Together those mean A RESTING ELEMENT COSTS NOTHING: no dirty region, no
+// staging compose, no framebuffer write. Expressed instead as repeated atlas
+// frames with phase-index comparison - the obvious implementation - the same
+// artwork would redraw 2.50x, 2.80x and 4.01x as often while looking identical.
+// And the canopy's 3,100 ms hold is 14.09 phases of 220 ms: a uniform-period
+// atlas cannot express it at all without rounding an approved timing.
 //
 // E04 is the first element that is not water, and the first with no geometric
 // interaction with anything: every water rectangle is at y >= 188 and the smoke
@@ -58,9 +87,11 @@
 // proves the property at build time against a per-element permitted-change
 // mask: E01 0 violations over 16 frames, E02A 0 over 8, E02B 0 over 10.
 //
-// DISABLING RESTORES THE BACKGROUND. Frame 0 of each element is an animation
-// phase, not the still scene, so stopping without restoring would leave a
-// frozen phase on the panel. With all three disabled the framebuffer must be
+// DISABLING RESTORES THE BACKGROUND. For E01-E04 frame 0 is an animation phase,
+// not the still scene, so stopping without restoring would leave a frozen phase
+// on the panel. For E05 frame 0 IS the still scene - proven at build time - so
+// restoration and drawing the resting frame coincide; the code does not need to
+// know which case it is in. With everything disabled the framebuffer must be
 // identical to static Candidate B, which `fbhash` can prove.
 #ifndef LUMEN_FW_ENVIRONMENT_H
 #define LUMEN_FW_ENVIRONMENT_H
@@ -85,9 +116,22 @@ enum class EnvElement : int {
     kE03Bridge,
     kE03Pool,
     kE04Smoke,
+    kE05Willow,
+    kE05Canopy,
+    kE05Flowers,
 };
 
-constexpr int kEnvElementCount = 9;
+constexpr int kEnvElementCount = 12;
+
+// The three vegetation elements. Grouped because they are one artistic gesture -
+// a breeze - and because they are the only elements with a resting state.
+constexpr int kE05Count = 3;
+constexpr EnvElement kE05Elements[kE05Count] = {
+    EnvElement::kE05Willow, EnvElement::kE05Canopy, EnvElement::kE05Flowers};
+
+// True for an element whose cycle has an authored resting state, so "no redraw"
+// is the correct behaviour rather than a symptom.
+bool env_rests(EnvElement e);
 
 // The three directional currents, which the alternative timing below retimes
 // together. Grouped because they are one artistic gesture in three rectangles.
@@ -135,6 +179,20 @@ std::uint32_t env_phase_changes(EnvElement e);
 std::uint32_t env_phase_skips(EnvElement e);
 bool env_paused(EnvElement e);
 
+// E05 separates five quantities that are one thing for E01-E04. See
+// engine/include/lumen/anim_phase.h for why; these report them apart.
+int env_logical_phase(EnvElement e);         // step of the authored cycle
+std::uint16_t env_source_frames(EnvElement e);   // frames as authored
+std::uint16_t env_sequence_steps(EnvElement e);  // logical phases, 0 = identity
+std::uint32_t env_rest_hold_ms(EnvElement e);
+std::uint32_t env_phase_offset_ms(EnvElement e);
+// Logical phase transitions that resolved to the frame already displayed, so no
+// dirty region was marked. The sequence mechanism's return, counted.
+std::uint32_t env_avoided_redraws(EnvElement e);
+// Bytes the deduplicated atlas does NOT occupy, against storing every source
+// frame.
+std::uint32_t env_dedup_saved_bytes(EnvElement e);
+
 void env_pause(EnvElement e);
 void env_resume(EnvElement e);
 void env_hold(EnvElement e, int frame);   // fixed phase, for deterministic comparison
@@ -148,7 +206,7 @@ void env_resume_all();
 // Group controls. `kGroupE01`, `kGroupE02`, `kGroupE03` select by milestone, so
 // the existing E01 and E02 commands keep working and E03 can be switched
 // independently of them.
-enum class EnvGroup : int { kE01 = 0, kE02, kE03, kE04, kAll };
+enum class EnvGroup : int { kE01 = 0, kE02, kE03, kE04, kE05, kAll };
 void env_group_enable(EnvGroup g);
 void env_group_disable(EnvGroup g);
 bool env_in_group(EnvElement e, EnvGroup g);
@@ -206,6 +264,7 @@ WheelSpeed env_wheel_speed();
 // Combined instrumentation, since the last reset.
 struct EnvStats {
     std::uint32_t updates = 0;          // env_tick() calls
+    std::uint32_t avoided = 0;          // phase moved, displayed frame did not
     std::uint32_t updates_drawn = 0;    // calls where at least one element drew
     std::uint32_t multi_change = 0;     // calls where two or more changed
     std::uint32_t all_change = 0;       // calls where every element changed

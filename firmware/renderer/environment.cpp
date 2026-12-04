@@ -17,16 +17,17 @@ namespace {
 using assets::candidate_b::kBlob;
 using assets::candidate_b::kEntries;
 using assets::candidate_b::kEntryCount;
+using assets::candidate_b::Entry;
 
 // Entry order in the manifest: background, E01, E02-A, E02-B. Asserted rather
 // than trusted - the header is machine-written, and an order that silently
 // changed would draw one element's atlas in another's rectangle.
-static_assert(kEntryCount == 10,
+static_assert(kEntryCount == 13,
               "candidate B holds the background, E01, E02-A/B, the five E03 water "
-              "elements and E04 chimney smoke");
+              "elements, E04 chimney smoke and the three E05 vegetation elements");
 
 constexpr int kBgIndex = 0;
-constexpr int kIndexOf[kEnvElementCount] = {1, 2, 3, 4, 5, 6, 7, 8, 9};
+constexpr int kIndexOf[kEnvElementCount] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
 
 constexpr int entry_index(EnvElement e) { return kIndexOf[static_cast<int>(e)]; }
 
@@ -91,6 +92,102 @@ static_assert(kEntries[9].frames == 8 && kEntries[9].frame_width == 42 &&
               "E04 smoke: 8 frames of 42x49 at (318,15), 200 ms, opaque raw "
               "RGB565, 32,928 B");
 
+// E05 VEGETATION - the first elements with a resting state, and the first whose
+// atlas is DEDUPLICATED. `frames` is the runtime count (what the blob holds and
+// what indexes the atlas); `source_frames` is what the artwork was authored as;
+// `steps` is the logical cycle length and `sequence` the mapping between them.
+//
+// Approved by the owner 2026-12-04 with: "this iteration is approved for
+// integration. i think they are on the subtler side and we can add more life."
+// That is approval to INTEGRATE, not final acceptance of the movement
+// intensity - the artwork is the baseline and its amplitude is not to be
+// changed without a further artistic review.
+//
+// The importer proves, for each of these three and for no other element, that
+// the resting frame 0 AND the final logical phase are byte-identical to the
+// approved background over the WHOLE rectangle. That is what makes
+// return-to-rest residue-free and `e05x off` restoration exact by
+// construction. See _validate_rest_frames() in tools/asset_import.py.
+static_assert(kEntries[10].frames == 9 && kEntries[10].source_frames == 14 &&
+                  kEntries[10].steps == 14 && kEntries[10].frame_width == 43 &&
+                  kEntries[10].frame_height == 73 && kEntries[10].origin_x == 405 &&
+                  kEntries[10].origin_y == 83 && kEntries[10].period_ms == 200 &&
+                  kEntries[10].rest_hold_ms == 2200 &&
+                  kEntries[10].phase_offset_ms == 0 &&
+                  kEntries[10].is_rgb565 == 1 && kEntries[10].opaque == 1 &&
+                  kEntries[10].bytes == 56504u,
+              "E05-A willow: 14 source frames -> 9 runtime frames of 43x73 at "
+              "(405,83), 200 ms x 14 + 2,200 ms hold = 5,000 ms, 56,504 B");
+static_assert(kEntries[11].frames == 6 && kEntries[11].source_frames == 14 &&
+                  kEntries[11].steps == 14 && kEntries[11].frame_width == 40 &&
+                  kEntries[11].frame_height == 33 && kEntries[11].origin_x == 159 &&
+                  kEntries[11].origin_y == 35 && kEntries[11].period_ms == 220 &&
+                  kEntries[11].rest_hold_ms == 3100 &&
+                  kEntries[11].phase_offset_ms == 440 &&
+                  kEntries[11].is_rgb565 == 1 && kEntries[11].opaque == 1 &&
+                  kEntries[11].bytes == 15840u,
+              "E05-B canopy: 14 source frames -> 6 runtime frames of 40x33 at "
+              "(159,35), 220 ms x 14 + 3,100 ms hold = 6,180 ms, 15,840 B");
+static_assert(kEntries[12].frames == 9 && kEntries[12].source_frames == 13 &&
+                  kEntries[12].steps == 13 && kEntries[12].frame_width == 40 &&
+                  kEntries[12].frame_height == 35 && kEntries[12].origin_x == 144 &&
+                  kEntries[12].origin_y == 432 && kEntries[12].period_ms == 220 &&
+                  kEntries[12].rest_hold_ms == 3300 &&
+                  kEntries[12].phase_offset_ms == 880 &&
+                  kEntries[12].is_rgb565 == 1 && kEntries[12].opaque == 1 &&
+                  kEntries[12].bytes == 25200u,
+              "E05-C flowers: 13 source frames -> 9 runtime frames of 40x35 at "
+              "(144,432), 220 ms x 13 + 3,300 ms hold = 6,160 ms, 25,200 B");
+
+// THE CANOPY'S HOLD IS NOT A WHOLE NUMBER OF PHASES, and that is the whole
+// reason rest_hold_ms exists rather than extra atlas frames: 3,100 / 220 is
+// 14.09, so a uniform-period atlas cannot express the approved cycle without
+// rounding it. Asserted so nobody "simplifies" it away.
+static_assert(kEntries[11].rest_hold_ms % kEntries[11].period_ms != 0,
+              "the canopy's resting hold is deliberately not a multiple of its "
+              "phase duration; rest_hold_ms carries it exactly");
+
+// Every sequence must END at the resting frame, which is what lets the hold be
+// implemented as "keep showing the last step" with no extra state.
+constexpr bool sequences_end_at_rest() {
+    for (int i = 0; i < kEnvElementCount; ++i) {
+        const Entry& e = kEntries[kIndexOf[i]];
+        if (e.steps > 0 && e.sequence[e.steps - 1] != 0) {
+            return false;
+        }
+    }
+    return true;
+}
+static_assert(sequences_end_at_rest(),
+              "a sequenced element must end its cycle on runtime frame 0, the "
+              "resting pose the importer proved equals the background");
+
+// Every runtime frame must be reachable, or the atlas carries dead flash.
+constexpr bool sequences_use_every_frame() {
+    for (int i = 0; i < kEnvElementCount; ++i) {
+        const Entry& e = kEntries[kIndexOf[i]];
+        if (e.steps <= 0) {
+            continue;
+        }
+        for (int f = 0; f < e.frames; ++f) {
+            bool found = false;
+            for (int k = 0; k < e.steps; ++k) {
+                if (e.sequence[k] == f) {
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+static_assert(sequences_use_every_frame(),
+              "every deduplicated runtime frame must appear in its sequence; an "
+              "unreachable frame is flash nothing can display");
+
 static_assert(kEntries[kBgIndex].width == kPhysicalWidth &&
                   kEntries[kBgIndex].height == kPhysicalHeight &&
                   kEntries[kBgIndex].frames == 1,
@@ -120,7 +217,7 @@ constexpr bool all_pairs_disjoint() {
     return true;
 }
 static_assert(all_pairs_disjoint(),
-              "all nine environmental rectangles must be pairwise disjoint; an "
+              "all twelve environmental rectangles must be pairwise disjoint; an "
               "overlapping pair would need a declared composition order and a "
               "merged commit, neither of which this renderer implements");
 
@@ -133,8 +230,8 @@ constexpr std::uint32_t worst_dirty_px() {
     }
     return t;
 }
-static_assert(worst_dirty_px() == 30449u,
-              "the approved worst-case unmerged dirty area is 30,449 px, 13.22% "
+static_assert(worst_dirty_px() == 36308u,
+              "the approved worst-case unmerged dirty area is 36,308 px, 15.76% "
               "of the panel; if this changes the performance analysis is stale");
 
 constexpr AssetImage make_rgb565(int i) {
@@ -151,7 +248,7 @@ const AssetImage kBackground = make_rgb565(kBgIndex);
 const AssetImage kAtlas[kEnvElementCount] = {
     make_rgb565(1), make_rgb565(2), make_rgb565(3), make_rgb565(4),
     make_rgb565(5), make_rgb565(6), make_rgb565(7), make_rgb565(8),
-    make_rgb565(9)};
+    make_rgb565(9), make_rgb565(10), make_rgb565(11), make_rgb565(12)};
 
 struct Element {
     PhaseTracker phase{};
@@ -164,13 +261,24 @@ CurrentTiming g_current_timing = CurrentTiming::kApproved200;
 EnvStats g_stats;
 bool g_init = false;
 
+constexpr AnimPhase anim_of(int ix) {
+    AnimPhase a{};
+    a.period_ms = kEntries[ix].period_ms;
+    a.frames = kEntries[ix].frames;
+    a.sequence = kEntries[ix].sequence;
+    a.steps = kEntries[ix].steps;
+    a.rest_hold_ms = kEntries[ix].rest_hold_ms;
+    a.offset_ms = kEntries[ix].phase_offset_ms;
+    return a;
+}
+
 void ensure_init() {
     if (g_init) {
         return;
     }
     for (int i = 0; i < kEnvElementCount; ++i) {
         const int ix = kIndexOf[i];
-        g_el[i].phase.configure(AnimPhase{kEntries[ix].period_ms, kEntries[ix].frames});
+        g_el[i].phase.configure(anim_of(ix));
     }
     g_init = true;
 }
@@ -250,6 +358,9 @@ const char* env_element_name(EnvElement e) {
         case EnvElement::kE03Bridge: return "E03-B bridge channel";
         case EnvElement::kE03Pool: return "E03-C pool reflections";
         case EnvElement::kE04Smoke: return "E04 chimney smoke";
+        case EnvElement::kE05Willow: return "E05-A willow fronds";
+        case EnvElement::kE05Canopy: return "E05-B canopy foliage";
+        case EnvElement::kE05Flowers: return "E05-C flowers";
     }
     return "unknown";
 }
@@ -265,6 +376,9 @@ const char* env_element_id(EnvElement e) {
         case EnvElement::kE03Bridge: return "e03b";
         case EnvElement::kE03Pool: return "e03c";
         case EnvElement::kE04Smoke: return "e04";
+        case EnvElement::kE05Willow: return "e05a";
+        case EnvElement::kE05Canopy: return "e05b";
+        case EnvElement::kE05Flowers: return "e05c";
     }
     return "?";
 }
@@ -275,6 +389,7 @@ const char* env_group_name(EnvGroup g) {
         case EnvGroup::kE02: return "E02";
         case EnvGroup::kE03: return "E03";
         case EnvGroup::kE04: return "E04";
+        case EnvGroup::kE05: return "E05";
         case EnvGroup::kAll: return "all";
     }
     return "?";
@@ -298,8 +413,20 @@ bool env_in_group(EnvElement e, EnvGroup g) {
             return g == EnvGroup::kE03;
         case EnvElement::kE04Smoke:
             return g == EnvGroup::kE04;
+        case EnvElement::kE05Willow:
+        case EnvElement::kE05Canopy:
+        case EnvElement::kE05Flowers:
+            return g == EnvGroup::kE05;
     }
     return false;
+}
+
+// An element whose authored cycle has a resting state. For these, and only for
+// these, "the frame did not change" is the designed behaviour rather than a
+// stalled clock - which is why the diagnostics report rest separately.
+bool env_rests(EnvElement e) {
+    ensure_init();
+    return g_el[static_cast<int>(e)].phase.anim().rest_hold_ms > 0;
 }
 
 // The activation seam M4 will own. Today it is simply enable/disable on the
@@ -353,7 +480,9 @@ void env_set_current_timing(CurrentTiming t) {
         const int ix = static_cast<int>(kE03Currents[i]);
         // configure() keeps the current frame, so retiming does not restart the
         // currents in step with each other - or with anything else.
-        g_el[ix].phase.configure(AnimPhase{pm, g_el[ix].phase.anim().frames});
+        AnimPhase a = g_el[ix].phase.anim();
+        a.period_ms = pm;
+        g_el[ix].phase.configure(a);
     }
 }
 
@@ -444,6 +573,44 @@ std::uint32_t env_phase_skips(EnvElement e) {
     return g_el[static_cast<int>(e)].phase.skips();
 }
 
+int env_logical_phase(EnvElement e) {
+    ensure_init();
+    return g_el[static_cast<int>(e)].phase.phase();
+}
+
+std::uint16_t env_source_frames(EnvElement e) {
+    return kEntries[entry_index(e)].source_frames;
+}
+
+std::uint16_t env_sequence_steps(EnvElement e) {
+    return kEntries[entry_index(e)].steps;
+}
+
+std::uint32_t env_rest_hold_ms(EnvElement e) {
+    ensure_init();
+    return g_el[static_cast<int>(e)].phase.anim().rest_hold_ms;
+}
+
+std::uint32_t env_phase_offset_ms(EnvElement e) {
+    ensure_init();
+    return g_el[static_cast<int>(e)].phase.anim().offset_ms;
+}
+
+std::uint32_t env_avoided_redraws(EnvElement e) {
+    ensure_init();
+    return g_el[static_cast<int>(e)].phase.avoided();
+}
+
+std::uint32_t env_dedup_saved_bytes(EnvElement e) {
+    const Entry& en = kEntries[entry_index(e)];
+    if (en.source_frames <= en.frames) {
+        return 0;
+    }
+    return static_cast<std::uint32_t>(en.source_frames - en.frames) *
+           static_cast<std::uint32_t>(en.frame_width) *
+           static_cast<std::uint32_t>(en.frame_height) * 2u;
+}
+
 bool env_paused(EnvElement e) {
     ensure_init();
     return g_el[static_cast<int>(e)].phase.paused();
@@ -496,7 +663,7 @@ void env_restore_defaults() {
     g_current_timing = CurrentTiming::kApproved200;
     for (int i = 0; i < kEnvElementCount; ++i) {
         const int ix = kIndexOf[i];
-        g_el[i].phase.configure(AnimPhase{kEntries[ix].period_ms, kEntries[ix].frames});
+        g_el[i].phase.configure(anim_of(ix));
         g_el[i].phase.resume();
         g_el[i].phase.force_redraw();
     }
@@ -507,8 +674,9 @@ void env_set_wheel_speed(WheelSpeed s) {
     g_wheel_speed = s;
     // configure() keeps the current frame, so changing speed does not lurch the
     // wheel back to frame 0.
-    g_el[static_cast<int>(EnvElement::kE01Wheel)].phase.configure(
-        AnimPhase{wheel_speed_period_ms(s), env_frames(EnvElement::kE01Wheel)});
+    AnimPhase a = g_el[static_cast<int>(EnvElement::kE01Wheel)].phase.anim();
+    a.period_ms = wheel_speed_period_ms(s);
+    g_el[static_cast<int>(EnvElement::kE01Wheel)].phase.configure(a);
 }
 
 WheelSpeed env_wheel_speed() { return g_wheel_speed; }
@@ -534,7 +702,15 @@ int env_tick(std::uint64_t now_ms) {
         }
         // Cheap when nothing changed, which is most updates: one 64-bit divide
         // and a comparison per element. No region is marked and no pixel moves.
+        //
+        // For a sequenced element this is also where RESTING COSTS NOTHING. A
+        // logical phase transition whose runtime frame equals the one already
+        // displayed returns false here, so the rectangle is not recomposed and
+        // not written. The tracker counts those separately - they are the
+        // mechanism's return, and `env status` reports them.
+        const std::uint32_t before = el.phase.avoided();
         if (!el.phase.advance(now_ms)) {
+            g_stats.avoided += el.phase.avoided() - before;
             continue;
         }
         commit_element(e, el.phase.frame(), cs);
