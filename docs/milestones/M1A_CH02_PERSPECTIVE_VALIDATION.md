@@ -35,9 +35,9 @@ Allow about **60 minutes**, plus a 30-minute soak you can leave running.
 | | |
 |---|---|
 | **Filename** | **`lumen-m0.uf2`** |
-| **Size** | *recorded in §11* |
-| **SHA-256** | *recorded in §11* |
-| **Build commit** | *recorded in §11* |
+| **Size** | **4,221,440 bytes** |
+| **SHA-256** | **`79cd8f7669ef31142b7ec68ab64e1f59479612ff8ce44d33174ac133c2b38afd`** |
+| **Build commit** | **`c617d09b1ed7c3d9f0f9a5108e3ddf0361e16a9b`** |
 | Branch | `ch02-traveler-pilot` |
 | Release tag | `v0.2.9-m1a-ch02-perspective` — **pre-release, physical validation pending** |
 | Toolchain | arm-none-eabi-gcc 14.2.1, Pico SDK 2.3.1, rp2350-arm-s, 150 MHz, **not overclocked** |
@@ -451,13 +451,42 @@ python3 -I tools/ch02_perspective_diagrams.py
 
 ## 11. The packaged artifact
 
-*Filled in from `dist/SHA256SUMS.txt` when this build is packaged.*
-
 | | |
 |---|---|
-| `lumen-m0.uf2` size | |
-| `lumen-m0.uf2` SHA-256 | |
-| Build commit | |
+| `lumen-m0.uf2` size | **4,221,440 bytes** |
+| `lumen-m0.uf2` SHA-256 | **`79cd8f7669ef31142b7ec68ab64e1f59479612ff8ce44d33174ac133c2b38afd`** |
+| Build commit | **`c617d09b1ed7c3d9f0f9a5108e3ddf0361e16a9b`** |
+| Branch | `ch02-traveler-pilot` |
+| Preserved | `/home/paulcoh/workplace/lumen/art-archives/lumen-m0-v0.2.9-m1a-ch02-perspective.uf2` |
+
+**The build commit is one earlier than the commit containing this table**, by
+construction: the firmware embeds its own source commit, so a checksum manifest
+cannot carry the hash of the commit that carries it. Verify the file you flash
+against the checksum here, not against a fresh build at `HEAD`. `CLAUDE.md` §9.
+
+The two earlier pre-releases are preserved alongside it, so all three open
+handoffs have a flashable file:
+
+| Handoff | Image |
+|---|---|
+| E06-B.1 shared renderer | `lumen-m0-v0.2.7-m1a-e06b1.uf2` — **see §12** |
+| CH02 Traveler pilot | `lumen-m0-v0.2.8-m1a-ch02.uf2` |
+| **CH02-P2 perspective** | **`lumen-m0-v0.2.9-m1a-ch02-perspective.uf2`** |
+
+## 12. The E06-B.1 image
+
+`dist/` holds only the current build, and the E06-B.1 artifact was overwritten
+by this branch's packaging runs. Its inputs are all on `main`, so it is
+reproducible:
+
+```bash
+git checkout main && scripts/package_release.sh
+```
+
+The published checksum for it is
+`169d6065bfdb7b99e81465a501e7371164efb669bc5e93e75550ad24ef6a6760` —
+`docs/milestones/M1A_E06B1_PHYSICAL_VALIDATION.md` §12. It has **not** been
+rebuilt and preserved; say the word and I will.
 
 ---
 
