@@ -459,6 +459,28 @@ the container necessarily differs
 
 **That recovery was luck, not design.** Rule 3 exists so the next one is design.
 
+`dist/LUMEN_E06A_ART_HANDOFF.zip` was destroyed by the same run and had **no**
+embedded verbatim copy anywhere, so it was recorded as unrecoverable and no
+rebuild was attempted. **The owner still had the original and supplied it** —
+7,032,057 B, SHA-256 `5fe34bce…13c1a3`, matching the pre-loss record exactly,
+84 of 84 internal checksums verified. Two archives destroyed, one recoverable by
+luck and one only because the owner happened to keep a copy. **Neither is a
+preservation strategy.**
+
+### Where things are kept
+
+| | |
+|---|---|
+| `~/workplace/lumen/art-archives/` | **the permanent location.** Art-agent originals and engineering handoff archives, outside the repository and untouched by every build script. 12 archives |
+| `assets/*.zip` | second copies. Matched by `/assets/*.zip` in `.gitignore`, except for five tracked before that rule existed — **an ignore rule does not untrack an existing file** |
+| `releases/<tag>/` | an accepted firmware image. Nothing there yet; the first image to pass physical validation belongs in it |
+| `dist/` | disposable. Assume it will be deleted |
+
+**Every surviving art-agent original is in at least two locations** as of
+2026-12-04 — 13 of 13, verified with both `cmp` and SHA-256. Inventory and
+checksums: `docs/ARTIFACT_AUDIT.md`. Duplication does **not** shrink `.git`
+(329 MB); only a history rewrite would, and that is not worth doing.
+
 ## 10. Code conventions
 
 - C++17. `-std=c++17`, not `gnu++17`. No exceptions, no RTTI in firmware.

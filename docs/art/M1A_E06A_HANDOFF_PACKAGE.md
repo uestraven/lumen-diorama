@@ -10,7 +10,7 @@ region redesigned, no approved asset changed. The specifications established in
 
 | | |
 |---|---|
-| **Location** | **`dist/LUMEN_E06A_ART_HANDOFF.zip`** |
+| **Location** | **`/home/paulcoh/workplace/lumen/art-archives/LUMEN_E06A_ART_HANDOFF.zip`** — the permanent location, plus `assets/LUMEN_E06A_ART_HANDOFF.zip` |
 | **Size** | **7,032,057 bytes** (6.71 MiB) |
 | **SHA-256** | **`5fe34bcebc50e3c5494f5594f4e6165e5898bb2520927735daab63ce6213c1a3`** |
 | **Source commit** | **`11209e9f8fdf1fafa103f82c5861c2e68cb9b7d5`** |
@@ -18,10 +18,28 @@ region redesigned, no approved asset changed. The specifications established in
 | **Files** | **85** — 84 content files plus `SHA256SUMS.txt` |
 | Internal checksums | `SHA256SUMS.txt`, covering all 84 content files |
 
-**`dist/` is git-ignored**, so the archive itself is not committed — the same
-rule that was applied after the 116 MiB E05 review archive blocked a push. This
-record is the committed, traceable half: the checksum above identifies the exact
-bytes, and the package is reproducible from commit `11209e9`.
+> **LOST AND RETURNED, 2026-12-04.** This archive was built into `dist/` and
+> destroyed when `scripts/package_release.sh` wiped that directory during the
+> E06-B.1 release. Unlike the E06-B package, no surviving delivery embedded a
+> verbatim copy, so it was recorded as unrecoverable-as-a-container and **no
+> rebuild was attempted**.
+>
+> **The owner still had the original and supplied it.** Verified against the
+> figures recorded above, before the loss: **7,032,057 bytes** and SHA-256
+> **`5fe34bce…13c1a3`**, both exact; 85 entries; `testzip()` clean; **84 of 84
+> internal checksums verified**; zero unlisted members.
+>
+> **So these are the exact original bytes, not a rebuild** — there is no
+> container mismatch to disclose, which is the difference between this and
+> `M1A_E06B_HANDOFF_PACKAGE.md`.
+>
+> It now lives in `~/workplace/lumen/art-archives/` **and** `assets/`, per
+> `CLAUDE.md` §9. Audit: `docs/ARTIFACT_AUDIT.md` §5.
+
+**`dist/` is disposable build output and is git-ignored** — which is exactly how
+this archive came to be destroyed. The archive is not committed; this record is
+the committed, traceable half: the checksum above identifies the exact bytes,
+and the package is reproducible from commit `11209e9`.
 
 ---
 
