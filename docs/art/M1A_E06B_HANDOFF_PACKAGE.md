@@ -1,3 +1,25 @@
+> **THIS ARCHIVE WAS DESTROYED AND REBUILT, 2026-12-04.**
+>
+> | | |
+> |---|---|
+> | **Original, LOST** | `LUMEN_E06B_ART_HANDOFF.zip`, **3,592,643 B**, 52 files, SHA-256 **`004c7f9f41061855ae8ac70f83f5117983d0356457c22499eff9ab0a15ee84ca`** |
+> | Cause | `scripts/package_release.sh` wiped `dist/` during the E06-B.1 release. The archive had **no committed generator** |
+> | **Recovered** | `LUMEN_E06B_ART_HANDOFF_RECOVERED.zip`, **3,619,823 B**, 59 files, SHA-256 **`a1d1e2db05fb6451277b8642e701de29263b25b466f9d9a34f7f14126a0d32a2`** |
+> | Payload | **all 51 files verified BYTE-IDENTICAL** to the original, individually, against the per-file digests carried inside the art agent's own delivery |
+> | Container | **NOT byte-identical, and not claimed to be.** Entry order, timestamps and compression differ |
+> | Generator | `tools/build_e06b_handoff.py` + `tools/art_handoff_lib.py` — committed, deterministic, verified identical across two runs |
+> | Preserved | `/home/paulcoh/workplace/lumen/art-archives/LUMEN_E06B_ART_HANDOFF_RECOVERED.zip` |
+>
+> **Do not compare the two archive checksums — they differ by construction.**
+> The copy the art agent received was never affected.
+>
+> The recovered archive adds `RECOVERY_NOTE.md`, `VERIFICATION.md` (the per-file
+> proof) and a `repository_current/` directory carrying the documents that have
+> been **corrected since** the original was built — rather than substituting the
+> newer text for what the art agent actually received.
+>
+> Audit: `docs/ARTIFACT_AUDIT.md`. Policy: `CLAUDE.md` §9.
+
 # E06-B — Engineering Reference Package, Handoff Record
 
 **Export and validation only.** No firmware modified, no artwork generated, no

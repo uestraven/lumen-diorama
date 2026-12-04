@@ -15,8 +15,8 @@ The brief requires five things preserved. What this repository actually holds:
 
 | To preserve | Present? | Where |
 |---|---|---|
-| **The three approved butterfly static concepts** | **NOT IN THIS REPOSITORY** | see §2 |
-| **All delivered butterfly motion studies** | **NOT IN THIS REPOSITORY** | see §2 |
+| **The three approved butterfly static concepts** | ✅ **SUPPLIED BY THE OWNER 2026-12-04, verified and preserved** | `M1A_E06B_ARTWORK_PROVENANCE.md` |
+| **All delivered butterfly motion studies** | ✅ **SUPPLIED BY THE OWNER 2026-12-04, verified and preserved** | `M1A_E06B_ARTWORK_PROVENANCE.md` |
 | **Butterfly engineering references** | ✅ **present and untouched** | `docs/art/M1A_E06B_CONTRACT.md`, `M1A_E06B_ART_PROMPT.md`, `M1A_E06B_HANDOFF_PACKAGE.md`, `assets/e06b_prep/` (5 diagrams + README) |
 | **Existing E06-B documentation** | ✅ **present and untouched** | the three documents above, plus `docs/architecture/MOVING_OBJECTS.md` |
 | **The shared moving-object rendering foundation** | ✅ **present, and its validation continues** | `v0.2.7-m1a-e06b1`; `docs/milestones/M1A_E06B1_INTEGRATION.md` |
@@ -28,7 +28,21 @@ butterflies are paused rather than abandoned.
 
 ---
 
-## 2. The artwork never reached this repository
+## 2. The artwork has since been supplied — this section is superseded
+
+> **CORRECTED 2026-12-04.** Everything below was true when written and is **no
+> longer true**. The owner supplied both originals in response to it:
+> `LUMEN_E06B_concepts.zip` (13,529,436 B, SHA-256 `b54d3163…cb39c3ac`) and
+> `LUMEN_E06B_motion_studies.zip` (51,201,535 B, SHA-256 `c6558364…26a0e7fe`).
+> Both match the owner's stated digests exactly and their internal checksums
+> verify 91/91 and 237/237. **All three static concepts are approved; the motion
+> studies are retained pending owner reassessment.**
+> Record: `M1A_E06B_ARTWORK_PROVENANCE.md`.
+>
+> The section is kept rather than deleted, because recording the absence is what
+> caused the supply.
+
+## 2. The artwork had not reached this repository (as written, 2026-12-04)
 
 **No butterfly static concepts and no butterfly motion studies exist in this
 repository, and none has been received in any session recorded here.**

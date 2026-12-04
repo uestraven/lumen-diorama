@@ -22,18 +22,27 @@ same property scripts/verify_reproducible.sh establishes for the firmware.
 """
 from __future__ import annotations
 
-import hashlib
+import importlib.util
 import os
 import sys
-import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT_DIR = os.path.join(ROOT, "dist")
-ARCHIVE = os.path.join(OUT_DIR, "LUMEN_E06C_ART_HANDOFF.zip")
 
-# A fixed timestamp, so the archive is byte-reproducible. 1980-01-01 is the
-# earliest a zip can represent.
-FIXED_DATE = (1980, 1, 1, 0, 0, 0)
+
+def _lib():
+    spec = importlib.util.spec_from_file_location(
+        "art_handoff_lib", os.path.join(ROOT, "tools", "art_handoff_lib.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+lib = _lib()
+
+OUT_DIR = lib.DIST
+ARCHIVE = os.path.join(OUT_DIR, "LUMEN_E06C_ART_HANDOFF.zip")
+# Where the archive is kept so a dist/ wipe cannot be the end of it.
+PRESERVE_DIR = os.path.expanduser("~/workplace/lumen/art-archives")
 
 # (path in the archive, path in the repo). Sorted at build time.
 FILES = [
@@ -82,12 +91,9 @@ FILES = [
     ("butterfly_paused/M1A_E06B_CONTRACT.md", "docs/art/M1A_E06B_CONTRACT.md"),
     ("butterfly_paused/M1A_E06B_ART_PROMPT.md",
      "docs/art/M1A_E06B_ART_PROMPT.md"),
+    ("butterfly_paused/M1A_E06B_ARTWORK_PROVENANCE.md",
+     "docs/art/M1A_E06B_ARTWORK_PROVENANCE.md"),
 ]
-
-# Generated inside the archive rather than copied from the repo.
-GENERATED = ("COORDINATE_SYSTEM.md", "SPRITE_FORMAT.md", "README.md",
-             "INVENTORY.md", "SHA256SUMS.txt")
-
 
 COORDINATE_SYSTEM = """# Coordinate System and Formats — E06-C
 
@@ -304,36 +310,13 @@ one cannot be lost that way.
 """
 
 
-def sha256(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 16), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
 def build():
-    missing = [src for _dst, src in FILES
-               if not os.path.isfile(os.path.join(ROOT, src))]
-    if missing:
-        print("error: missing source files:", file=sys.stderr)
-        for m in missing:
-            print("  " + m, file=sys.stderr)
-        return 1
-
     os.makedirs(OUT_DIR, exist_ok=True)
-
-    # Collect the real files first, so the inventory and checksums can describe
-    # the generated ones too.
-    members = {}
-    for dst, src in FILES:
-        members[dst] = open(os.path.join(ROOT, src), "rb").read()
-
+    members = lib.read_repo_files(FILES)
     members["COORDINATE_SYSTEM.md"] = COORDINATE_SYSTEM.encode("utf-8")
     members["SPRITE_FORMAT.md"] = SPRITE_FORMAT.encode("utf-8")
     members["README.md"] = README.encode("utf-8")
 
-    # INVENTORY - every file, its size, and what it is for.
     purpose = {
         "M1A_E06C_ART_PROMPT.md": "THE COMMISSION - the art agent's entry point",
         "M1A_E06C_CONTRACT.md": "THE AUTHORITATIVE TECHNICAL CONTRACT",
@@ -363,96 +346,22 @@ def build():
         "reference/REFERENCE_POWER_AND_TIME.md": "why nothing may depend on a valid RTC",
         "butterfly_paused/M1A_E06B_CONTRACT.md": "butterflies: PAUSED, preserved, not cancelled",
         "butterfly_paused/M1A_E06B_ART_PROMPT.md": "the butterfly commission, retained for continuity",
+        "butterfly_paused/M1A_E06B_ARTWORK_PROVENANCE.md": "the SUPPLIED artwork: provenance, contents and acceptance status",
     }
-    inv = ["# E06-C Archive Inventory", "",
-           "Every file in this archive, with its purpose.", ""]
-    inv.append("| File | Bytes | Purpose |")
-    inv.append("|---|---|---|")
-    for name in sorted(members):
-        inv.append("| `%s` | %d | %s |" % (
-            name, len(members[name]), purpose.get(name, "")))
-    inv += ["", "| | |", "|---|---|",
-            "| Files, excluding `SHA256SUMS.txt` | %d |" % (len(members) + 1),
-            "| Total bytes | %d |" % sum(len(v) for v in members.values()),
-            "",
-            "`SHA256SUMS.txt` covers every file above, including `INVENTORY.md`.",
-            ""]
-    members["INVENTORY.md"] = "\n".join(inv).encode("utf-8")
 
-    sums = []
-    for name in sorted(members):
-        sums.append("%s  %s" % (
-            hashlib.sha256(members[name]).hexdigest(), name))
-    members["SHA256SUMS.txt"] = ("\n".join(sums) + "\n").encode("utf-8")
-
-    if os.path.exists(ARCHIVE):
-        os.remove(ARCHIVE)
-    with zipfile.ZipFile(ARCHIVE, "w", zipfile.ZIP_DEFLATED,
-                         compresslevel=9) as z:
-        for name in sorted(members):
-            info = zipfile.ZipInfo(name, date_time=FIXED_DATE)
-            info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = 0o644 << 16
-            z.writestr(info, members[name])
-
-    print("built %s" % os.path.relpath(ARCHIVE, ROOT))
-    print("  files   %d" % len(members))
-    print("  bytes   %d (archive), %d (uncompressed)" % (
-        os.path.getsize(ARCHIVE), sum(len(v) for v in members.values())))
-    print("  SHA-256 %s" % sha256(ARCHIVE))
+    members = lib.finalise(members, purpose, "E06-C Archive Inventory")
+    lib.write_archive(ARCHIVE, members)
+    lib.report(ARCHIVE, members)
     return 0
-
-
-def validate():
-    """Extract to a temporary directory and verify every checksum."""
-    import shutil
-    import tempfile
-    tmp = tempfile.mkdtemp(prefix="lumen_e06c_")
-    try:
-        with zipfile.ZipFile(ARCHIVE) as z:
-            bad = z.testzip()
-            if bad is not None:
-                print("error: corrupt member %s" % bad, file=sys.stderr)
-                return 1
-            names = sorted(z.namelist())
-            z.extractall(tmp)
-        sums_path = os.path.join(tmp, "SHA256SUMS.txt")
-        listed = {}
-        for line in open(sums_path, encoding="utf-8"):
-            line = line.rstrip("\n")
-            if not line:
-                continue
-            digest, name = line.split("  ", 1)
-            listed[name] = digest
-        failures = []
-        for name, digest in listed.items():
-            p = os.path.join(tmp, name)
-            if not os.path.isfile(p):
-                failures.append("missing after extraction: " + name)
-                continue
-            if sha256(p) != digest:
-                failures.append("checksum mismatch: " + name)
-        extra = [n for n in names
-                 if n != "SHA256SUMS.txt" and n not in listed]
-        for n in extra:
-            failures.append("present but not listed: " + n)
-        print("validation: %d members, %d checksums listed" % (
-            len(names), len(listed)))
-        if failures:
-            for f in failures:
-                print("  FAIL " + f, file=sys.stderr)
-            return 1
-        print("  clean extraction, every checksum verified")
-        print("  archive SHA-256 %s" % sha256(ARCHIVE))
-        return 0
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
 
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--validate":
-        sys.exit(validate())
+        sys.exit(lib.validate(ARCHIVE))
     rc = build()
     if rc == 0:
-        rc = validate()
+        rc = lib.validate(ARCHIVE)
+    if rc == 0:
+        dest = lib.preserve_copy(ARCHIVE, PRESERVE_DIR)
+        print("  preserved outside dist/: %s" % dest)
     sys.exit(rc)

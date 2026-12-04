@@ -3,58 +3,113 @@
 | | |
 |---|---|
 | Archive | `LUMEN_E06C_ART_HANDOFF.zip` |
-| **SHA-256** | **`1c452506c9b84022fe70f8b33af6db82c09c2d49cd3cececb5f30b639fd79165`** |
-| Size | **2,723,350 bytes** (2,922,510 B uncompressed) |
-| Files | **30**, every one checksummed |
-| Built by | `tools/build_e06c_handoff.py` — **committed and deterministic** |
+| **Absolute path** | **`/home/paulcoh/workplace/lumen/art-archives/LUMEN_E06C_ART_HANDOFF.zip`** |
+| **SHA-256** | **`3825da8eb5198581fb8cb48ccf2e0319edc6b70119ad6b479c8b59ae4f56cc29`** |
+| **Exact size** | **2,727,391 bytes** |
+| Files | **31**, every one checksummed |
+| Built by | `tools/build_e06c_handoff.py` + `tools/art_handoff_lib.py` — **committed and deterministic** |
 | Built from | `tools/e06c_survey.py` + `tools/e06c_diagrams.py`, reading the approved artwork read-only |
+
+> **The checksum changed from the first build.** The original package
+> (`1c452506c9b84022fe70f8b33af6db82c09c2d49cd3cececb5f30b639fd79165`, 30 files,
+> 2,723,350 B) was **superseded** when `M1A_E06B_ARTWORK_PROVENANCE.md` was added
+> under `butterfly_paused/`, so the art agent can see that the three static
+> concepts are approved and the motion studies are pending. **The superseded
+> package was never delivered**, so nothing downstream refers to the old digest.
+> Use the digest above.
 
 ---
 
-## 1. Delivery status — **NOT DELIVERED**
-
-The brief requires four states tracked separately, and says plainly that *a
-local repository path, commit reference or checksum alone does not constitute
-delivery*. Tracked honestly:
+## 1. Delivery status — generated and validated; **NOT DELIVERED**
 
 | State | Status | |
 |---|---|---|
-| **Package generated** | ✅ **DONE** | 30 files, 2,723,350 B |
-| **Package validated** | ✅ **DONE** | clean extraction to a temporary directory, all 29 listed checksums verified, zero unlisted members, `testzip()` clean. §3 |
-| **Package delivered to owner** | ❌ **NOT DONE** | **I have no file-transfer channel to the owner from this session.** §2 |
-| **Package received and verified by art agent** | ❌ **NOT CONFIRMED** | cannot be, until delivery happens |
+| **Package generated** | ✅ **DONE** | 31 files, 2,727,391 B |
+| **Package validated** | ✅ **DONE** | clean extraction, all 30 listed checksums verified, zero unlisted members, `testzip()` clean, **byte-identical across two builds**. §3 |
+| **Owner delivery** | ❌ **PENDING** | the archive is on the development host; the commands in §2 move it. **I cannot initiate a transfer to the owner's computer from here** |
+| **Art-agent receipt** | ❌ **PENDING** | confirmed separately, after owner delivery |
 
-> **The artistic commission must not begin.** Receipt has not been confirmed,
-> and the brief makes that the gate.
+> **The artistic commission must not begin.** Receipt is the gate, and neither
+> receipt has been confirmed.
 
-### Two copies exist locally
-
-| Path | Durability |
-|---|---|
-| `dist/LUMEN_E06C_ART_HANDOFF.zip` | **wiped by `scripts/package_release.sh`** — see §5 |
-| `/home/paulcoh/workplace/lumen/art-archives/LUMEN_E06C_ART_HANDOFF.zip` | outside the repository, alongside the owner's existing review archives. Survives packaging |
-
-Both are byte-identical and carry the SHA-256 above.
+**No external upload was performed.** Amazon Drive, Artifactory and every other
+external service were left untouched, per the owner's instruction.
 
 ---
 
-## 2. What delivery needs from the owner
+## 2. Transferring it to the owner's computer
 
-I cannot complete this step alone, and saying otherwise would be the failure the
-brief is guarding against. **The owner needs to choose a transfer mechanism.**
+### The facts, discovered from this environment rather than assumed
 
-| Option | What it involves |
+| | |
 |---|---|
-| **Collect it locally** | The owner copies it from `~/workplace/lumen/art-archives/`. No external service touches it |
-| **Upload to Amazon Drive** | `drive.corp.amazon.com` over WebDAV. Internal, and it produces a link the art agent can fetch |
-| **Upload to Artifactory** | Produces a viewer link and version history |
-| **Something else** | The mechanism the previous E06-A and E06-B archives used, which is not recorded in this repository |
+| Development host | **`dev-dsk-paulcoh-2c-d8649f32.us-west-2.amazon.com`** |
+| Account on that host | `paulcoh` |
+| Platform | Amazon Linux 2 Cloud Desktop |
+| `sshd` | **listening on port 22** (IPv4 and IPv6) |
+| SSH client config present | `~/.ssh/config` and `~/.ssh/bastions-config` |
+| Archive path | `/home/paulcoh/workplace/lumen/art-archives/LUMEN_E06C_ART_HANDOFF.zip` |
 
-**The last two upload project material to an external service, so I will not do
-either without explicit instruction.** Tell me which, and I will transfer it and
-update the table in §1 with the result.
+**The transfer must be initiated from the owner's computer**, not from here: a
+Cloud Desktop generally cannot reach a laptop, and the laptop can reach it. If
+the owner's machine needs Midway or Kerberos credentials for that SSH path, they
+are the owner's to establish — **this document deliberately does not assert how
+that is configured, because I cannot see it.**
 
----
+### Ready to run, from the owner's computer
+
+**`scp`:**
+
+```bash
+scp paulcoh@dev-dsk-paulcoh-2c-d8649f32.us-west-2.amazon.com:/home/paulcoh/workplace/lumen/art-archives/LUMEN_E06C_ART_HANDOFF.zip .
+```
+
+**`rsync`**, if the connection may drop — it resumes:
+
+```bash
+rsync -avP paulcoh@dev-dsk-paulcoh-2c-d8649f32.us-west-2.amazon.com:/home/paulcoh/workplace/lumen/art-archives/LUMEN_E06C_ART_HANDOFF.zip .
+```
+
+**Then verify, before opening it:**
+
+```bash
+sha256sum LUMEN_E06C_ART_HANDOFF.zip
+# expect: 3825da8eb5198581fb8cb48ccf2e0319edc6b70119ad6b479c8b59ae4f56cc29
+```
+
+or in one step:
+
+```bash
+echo "3825da8eb5198581fb8cb48ccf2e0319edc6b70119ad6b479c8b59ae4f56cc29  LUMEN_E06C_ART_HANDOFF.zip" | sha256sum -c -
+```
+
+Expected output: `LUMEN_E06C_ART_HANDOFF.zip: OK`
+
+**On Windows PowerShell**, if that is the owner's machine:
+
+```powershell
+scp paulcoh@dev-dsk-paulcoh-2c-d8649f32.us-west-2.amazon.com:/home/paulcoh/workplace/lumen/art-archives/LUMEN_E06C_ART_HANDOFF.zip .
+(Get-FileHash LUMEN_E06C_ART_HANDOFF.zip -Algorithm SHA256).Hash.ToLower()
+# expect: 3825da8eb5198581fb8cb48ccf2e0319edc6b70119ad6b479c8b59ae4f56cc29
+```
+
+### If SSH from the owner's machine is not available
+
+Two options that still involve no external service, both needing the owner to
+act:
+
+1. **A browser-based file download from the Cloud Desktop session**, if the
+   owner is already connected over NICE DCV — DCV offers file transfer from the
+   remote session.
+2. **Tell me to upload it**, naming the destination. I will not upload project
+   material anywhere without that instruction.
+
+### After it arrives
+
+Report the result and I will update §1 — **owner delivery** first, then
+**art-agent receipt** when the art agent confirms the same checksum. They are
+tracked separately on purpose: the owner holding the file is not the art agent
+holding it.
 
 ## 3. Validation performed
 

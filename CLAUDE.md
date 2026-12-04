@@ -397,7 +397,69 @@ alternatives rejected. The existing ones:
 
 When you make a new one, add a row and write the rationale next to the code.
 
-## 9. Code conventions
+## 9. Artifact preservation policy
+
+**Owner requirement, 2026-12-04**, after `dist/LUMEN_E06B_ART_HANDOFF.zip` was
+destroyed by a routine packaging run. These are not preferences.
+
+### The rules
+
+1. **`dist/` is disposable build output, not archival storage.**
+   `scripts/package_release.sh` wipes it on every run, by design.
+   `.gitignore` excludes `/dist/*` apart from a short allow-list of text
+   reports. Nothing whose loss would matter may live only there.
+
+2. **Approved artwork, engineering handoffs and accepted firmware must have a
+   durable preservation location.** In practice:
+   `~/workplace/lumen/art-archives/` for artwork and handoff archives — outside
+   the repository, outside `dist/`, untouched by every build script — and
+   `releases/<tag>/` for an accepted firmware image.
+
+3. **Every engineering reference archive must have a reproducible committed
+   generator.** `tools/art_handoff_lib.py` is the shared machinery;
+   `tools/build_e06b_handoff.py` and `tools/build_e06c_handoff.py` are the
+   packages. Deterministic: sorted entries, a fixed 1980-01-01 timestamp and
+   fixed permissions, so two runs at one commit are byte-identical and the
+   published SHA-256 identifies the **source**, not the build run. That is what
+   makes "regenerate it" a remedy rather than a replacement.
+
+4. **Build cleanup must never delete the sole copy of an accepted or transferred
+   artifact.** Before adding anything to a path a cleanup step touches, ask
+   where the second copy is. If there is no second copy, make one first.
+
+5. **Original third-party and art-agent deliveries are preserved
+   byte-identically.** Never re-compress, re-encode, rename or repackage an
+   original. Record its checksum and read its contents in place.
+
+6. **Large original archives may reside outside Git, with committed provenance
+   and checksum records.** `/assets/*.zip` is gitignored, so a supplied archive
+   is not in Git — which makes the committed provenance document
+   (`docs/art/M1A_E06B_ARTWORK_PROVENANCE.md` is the model) the only durable
+   record of what arrived and whether it was intact. Write it.
+
+7. **Package creation does not establish successful delivery.** A built,
+   validated, checksummed archive sitting on the development host has been
+   delivered to nobody. Generation, validation, delivery and receipt are four
+   states.
+
+8. **Owner receipt and art-agent receipt are confirmed separately.** The owner
+   holding a file is not the art agent holding it, and a commission gated on
+   receipt is gated on the second one.
+
+### What this cost to learn
+
+`dist/LUMEN_E06B_ART_HANDOFF.zip` — 3,592,643 B, 52 files, SHA-256
+`004c7f9f41061855ae8ac70f83f5117983d0356457c22499eff9ab0a15ee84ca` — was
+destroyed by my own `scripts/package_release.sh` run during the E06-B.1 release.
+It was recoverable only because the art agent's delivery happened to carry a
+verbatim copy of the handoff tree with its own per-file checksums: all 51
+payload files were recovered **byte-identically**, verified individually, while
+the container necessarily differs
+(`docs/art/M1A_E06B_HANDOFF_PACKAGE.md` records both digests separately).
+
+**That recovery was luck, not design.** Rule 3 exists so the next one is design.
+
+## 10. Code conventions
 
 - C++17. `-std=c++17`, not `gnu++17`. No exceptions, no RTTI in firmware.
 - Four-space indent, no tabs, 100-column soft limit.
@@ -411,7 +473,7 @@ When you make a new one, add a row and write the rationale next to the code.
   non-obvious constraint is the most valuable thing in the file.
 - Every magic number from a datasheet carries a reference to where it came from.
 
-## 10. Things that will bite you
+## 11. Things that will bite you
 
 - **The published schematic is for the *touch* variant.** No schematic exists
   for the non-touch RP2350-LCD-4. Pin assignments are inherited and assumed
