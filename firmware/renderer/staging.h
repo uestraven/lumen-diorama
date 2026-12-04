@@ -74,14 +74,31 @@ enum class CommitMode : std::uint8_t {
 // actually being written (exposed to the panel). The first implementation
 // measured only their sum, which is why a 9,358 us figure was read as nine
 // milliseconds of exposure when most of it was a vblank wait.
+// THREE WRITE DURATIONS, NOT ONE - risk R46.
+//
+// `commit_us` is the SUM across every band of every region in one call. A
+// region is written band by band and EACH BAND independently waits for the
+// scanout beam to leave it, so that sum is distributed across as many windows
+// as there are bands - up to fourteen regions and dozens of bands in a busy
+// update. Comparing it against ONE 986 us blanking interval therefore compares
+// two different things, and the measured 873 us at twelve elements was read
+// that way until this was separated out.
+//
+// So the per-BAND maximum is the figure that can be compared against the
+// window it actually used, and the per-REGION maximum is what a single
+// element's commit costs. Neither replaces the other and the sum is still
+// reported, because the total exposure of one update is a real quantity too.
 struct CommitStats {
     std::uint32_t regions = 0;
     std::uint32_t bands = 0;
     std::uint32_t pixels = 0;        // physical pixels copied into the framebuffer
     std::uint32_t compose_us = 0;    // time spent building bands off-screen
-    std::uint32_t commit_us = 0;     // time the framebuffer was being written
+    std::uint32_t commit_us = 0;     // SUM of framebuffer-write time, all bands
+    std::uint32_t max_band_commit_us = 0;    // worst SINGLE band write
+    std::uint32_t max_region_commit_us = 0;  // worst SINGLE region, all its bands
     std::uint32_t beam_waits = 0;    // bands that waited for the beam to pass
     std::uint32_t beam_wait_us = 0;
+    std::uint32_t max_beam_wait_us = 0;      // worst SINGLE band wait
 };
 
 // Compose `logical_region` complete, off-screen, and copy it into the

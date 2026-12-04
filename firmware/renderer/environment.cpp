@@ -22,12 +22,14 @@ using assets::candidate_b::Entry;
 // Entry order in the manifest: background, E01, E02-A, E02-B. Asserted rather
 // than trusted - the header is machine-written, and an order that silently
 // changed would draw one element's atlas in another's rectangle.
-static_assert(kEntryCount == 13,
+static_assert(kEntryCount == 15,
               "candidate B holds the background, E01, E02-A/B, the five E03 water "
-              "elements, E04 chimney smoke and the three E05 vegetation elements");
+              "elements, E04 chimney smoke, the E05 willow and flowers, and the "
+              "three E06-A passing-breeze canopy regions. THE E05 CANOPY IS "
+              "RETIRED - it is not in the compiled firmware at all");
 
 constexpr int kBgIndex = 0;
-constexpr int kIndexOf[kEnvElementCount] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
+constexpr int kIndexOf[kEnvElementCount] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14};
 
 constexpr int entry_index(EnvElement e) { return kIndexOf[static_cast<int>(e)]; }
 
@@ -118,34 +120,126 @@ static_assert(kEntries[10].frames == 9 && kEntries[10].source_frames == 14 &&
                   kEntries[10].bytes == 56504u,
               "E05-A willow: 14 source frames -> 9 runtime frames of 43x73 at "
               "(405,83), 200 ms x 14 + 2,200 ms hold = 5,000 ms, 56,504 B");
-static_assert(kEntries[11].frames == 6 && kEntries[11].source_frames == 14 &&
-                  kEntries[11].steps == 14 && kEntries[11].frame_width == 40 &&
-                  kEntries[11].frame_height == 33 && kEntries[11].origin_x == 159 &&
-                  kEntries[11].origin_y == 35 && kEntries[11].period_ms == 220 &&
-                  kEntries[11].rest_hold_ms == 3100 &&
-                  kEntries[11].phase_offset_ms == 440 &&
+static_assert(kEntries[11].frames == 9 && kEntries[11].source_frames == 13 &&
+                  kEntries[11].steps == 13 && kEntries[11].frame_width == 40 &&
+                  kEntries[11].frame_height == 35 && kEntries[11].origin_x == 144 &&
+                  kEntries[11].origin_y == 432 && kEntries[11].period_ms == 220 &&
+                  kEntries[11].rest_hold_ms == 3300 &&
+                  kEntries[11].phase_offset_ms == 880 &&
                   kEntries[11].is_rgb565 == 1 && kEntries[11].opaque == 1 &&
-                  kEntries[11].bytes == 15840u,
-              "E05-B canopy: 14 source frames -> 6 runtime frames of 40x33 at "
-              "(159,35), 220 ms x 14 + 3,100 ms hold = 6,180 ms, 15,840 B");
-static_assert(kEntries[12].frames == 9 && kEntries[12].source_frames == 13 &&
-                  kEntries[12].steps == 13 && kEntries[12].frame_width == 40 &&
-                  kEntries[12].frame_height == 35 && kEntries[12].origin_x == 144 &&
-                  kEntries[12].origin_y == 432 && kEntries[12].period_ms == 220 &&
-                  kEntries[12].rest_hold_ms == 3300 &&
-                  kEntries[12].phase_offset_ms == 880 &&
-                  kEntries[12].is_rgb565 == 1 && kEntries[12].opaque == 1 &&
-                  kEntries[12].bytes == 25200u,
+                  kEntries[11].bytes == 25200u,
               "E05-C flowers: 13 source frames -> 9 runtime frames of 40x35 at "
               "(144,432), 220 ms x 13 + 3,300 ms hold = 6,160 ms, 25,200 B");
+
+// E06-A THE PASSING BREEZE - three regions, ONE cycle, ordered offsets.
+//
+// Variation C, approved by the owner 2026-12-04 after Variations A and B were
+// excluded. A1 and A2 remain approved COMPONENTS of C; their exclusion as
+// standalone configurations is not an exclusion of their artwork, and no
+// standalone A or B configuration is provided.
+//
+// This REPLACES the E05-B canopy, whose moving footprint of 195 px the owner
+// found too subtle. A1's rectangle [126,26,92,48] CONTAINS the retired
+// [159,35,40,33], so the two could never be simultaneously active - and the
+// retired atlas is not in this firmware at all. Its source assets and its
+// historical release are preserved in assets/e06a_canopy/historical/ and
+// assets/e05_vegetation/.
+//
+// Moving footprints: 1,088 + 748 + 527 = 2,363 px, against the 195 px that
+// failed and the 404 px (flowers) that passed. The design target was 600.
+//
+// All three share a 16 x 200 ms gust plus a 2,800 ms hold = 6,000 ms cycle.
+// The offsets are what make the gust travel: a LARGER offset puts an element
+// further along its cycle, so A3 (1,000) leads A1 (500) by 500 ms and A1 leads
+// A2 (0) by 500 ms - outward from the trunk.
+static_assert(kEntries[12].frames == 9 && kEntries[12].source_frames == 16 &&
+                  kEntries[12].steps == 16 && kEntries[12].frame_width == 92 &&
+                  kEntries[12].frame_height == 48 && kEntries[12].origin_x == 126 &&
+                  kEntries[12].origin_y == 26 && kEntries[12].period_ms == 200 &&
+                  kEntries[12].rest_hold_ms == 2800 &&
+                  kEntries[12].phase_offset_ms == 500 &&
+                  kEntries[12].is_rgb565 == 1 && kEntries[12].opaque == 1 &&
+                  kEntries[12].bytes == 79488u,
+              "E06-A A1 main: 16 source frames -> 9 runtime frames of 92x48 at "
+              "(126,26), 200 ms x 16 + 2,800 ms hold = 6,000 ms, offset 500 ms, "
+              "79,488 B");
+static_assert(kEntries[13].frames == 10 && kEntries[13].source_frames == 16 &&
+                  kEntries[13].steps == 16 && kEntries[13].frame_width == 60 &&
+                  kEntries[13].frame_height == 32 && kEntries[13].origin_x == 218 &&
+                  kEntries[13].origin_y == 0 && kEntries[13].period_ms == 200 &&
+                  kEntries[13].rest_hold_ms == 2800 &&
+                  kEntries[13].phase_offset_ms == 0 &&
+                  kEntries[13].is_rgb565 == 1 && kEntries[13].opaque == 1 &&
+                  kEntries[13].bytes == 38400u,
+              "E06-A A2 tip: 16 source frames -> 10 runtime frames of 60x32 at "
+              "(218,0), 200 ms x 16 + 2,800 ms hold = 6,000 ms, offset 0 ms, "
+              "38,400 B");
+static_assert(kEntries[14].frames == 10 && kEntries[14].source_frames == 16 &&
+                  kEntries[14].steps == 16 && kEntries[14].frame_width == 54 &&
+                  kEntries[14].frame_height == 58 && kEntries[14].origin_x == 86 &&
+                  kEntries[14].origin_y == 74 && kEntries[14].period_ms == 200 &&
+                  kEntries[14].rest_hold_ms == 2800 &&
+                  kEntries[14].phase_offset_ms == 1000 &&
+                  kEntries[14].is_rgb565 == 1 && kEntries[14].opaque == 1 &&
+                  kEntries[14].bytes == 62640u,
+              "E06-A A3 lower: 16 source frames -> 10 runtime frames of 54x58 at "
+              "(86,74), 200 ms x 16 + 2,800 ms hold = 6,000 ms, offset 1,000 ms, "
+              "62,640 B");
+
+// THE RETIRED CANOPY IS NOT LINKED. Asserted by the absence of its rectangle:
+// nothing in the entry table may sit at [159,35,40,33], because A1 contains it
+// and two elements may not own a pixel.
+constexpr bool retired_canopy_absent() {
+    for (int i = 0; i < kEntryCount; ++i) {
+        if (kEntries[i].origin_x == 159 && kEntries[i].origin_y == 35 &&
+            kEntries[i].frame_width == 40 && kEntries[i].frame_height == 33) {
+            return false;
+        }
+    }
+    return true;
+}
+static_assert(retired_canopy_absent(),
+              "the retired E05-B canopy at [159,35,40,33] must not be linked: "
+              "A1 contains its rectangle and they could never both be active");
+
+// THE BREEZE SHARES ONE CYCLE. Three regions on unrelated rhythms read as three
+// patches twitching rather than one gust, so the equality is asserted rather
+// than trusted.
+constexpr bool breeze_shares_one_cycle() {
+    const Entry& a1 = kEntries[12];
+    for (int i = 13; i <= 14; ++i) {
+        if (kEntries[i].period_ms != a1.period_ms ||
+            kEntries[i].steps != a1.steps ||
+            kEntries[i].rest_hold_ms != a1.rest_hold_ms) {
+            return false;
+        }
+    }
+    return true;
+}
+static_assert(breeze_shares_one_cycle(),
+              "the three E06-A regions must share one cycle: same period, same "
+              "step count, same resting hold");
+
+// AND THE OFFSETS ORDER THE GUST, 500 ms apart, outward from the trunk.
+static_assert(kEntries[14].phase_offset_ms == kEntries[12].phase_offset_ms + 500u &&
+                  kEntries[12].phase_offset_ms == kEntries[13].phase_offset_ms + 500u,
+              "the passing breeze requires A3 to lead A1 by 500 ms and A1 to "
+              "lead A2 by 500 ms; a larger offset leads because it is added "
+              "before the modulo");
 
 // THE CANOPY'S HOLD IS NOT A WHOLE NUMBER OF PHASES, and that is the whole
 // reason rest_hold_ms exists rather than extra atlas frames: 3,100 / 220 is
 // 14.09, so a uniform-period atlas cannot express the approved cycle without
 // rounding it. Asserted so nobody "simplifies" it away.
-static_assert(kEntries[11].rest_hold_ms % kEntries[11].period_ms != 0,
-              "the canopy's resting hold is deliberately not a multiple of its "
-              "phase duration; rest_hold_ms carries it exactly");
+// E05-B's 3,100 ms hold at a 220 ms phase was 14.09 phases, and it is why
+// rest_hold_ms is a duration. That element is retired; the E06-A holds happen to
+// divide their period (2,800 / 200 = 14), so the property is asserted on the
+// element that still carries it - the flowers at 3,300 / 220 = 15 do too, so
+// the demonstration now lives only in the host tests and in this comment.
+// Nothing in the fourteen-element set has a fractional hold, and the mechanism
+// must not be "simplified" away on that basis: the next delivery may.
+static_assert(kEntries[12].rest_hold_ms == 2800u && kEntries[12].period_ms == 200u,
+              "E06-A holds 2,800 ms at a 200 ms phase");
 
 // Every sequence must END at the resting frame, which is what lets the hold be
 // implemented as "keep showing the last step" with no extra state.
@@ -217,7 +311,7 @@ constexpr bool all_pairs_disjoint() {
     return true;
 }
 static_assert(all_pairs_disjoint(),
-              "all twelve environmental rectangles must be pairwise disjoint; an "
+              "all fourteen environmental rectangles must be pairwise disjoint; an "
               "overlapping pair would need a declared composition order and a "
               "merged commit, neither of which this renderer implements");
 
@@ -230,8 +324,8 @@ constexpr std::uint32_t worst_dirty_px() {
     }
     return t;
 }
-static_assert(worst_dirty_px() == 36308u,
-              "the approved worst-case unmerged dirty area is 36,308 px, 15.76% "
+static_assert(worst_dirty_px() == 44456u,
+              "the approved worst-case unmerged dirty area is 44,456 px, 19.30% "
               "of the panel; if this changes the performance analysis is stale");
 
 constexpr AssetImage make_rgb565(int i) {
@@ -248,7 +342,8 @@ const AssetImage kBackground = make_rgb565(kBgIndex);
 const AssetImage kAtlas[kEnvElementCount] = {
     make_rgb565(1), make_rgb565(2), make_rgb565(3), make_rgb565(4),
     make_rgb565(5), make_rgb565(6), make_rgb565(7), make_rgb565(8),
-    make_rgb565(9), make_rgb565(10), make_rgb565(11), make_rgb565(12)};
+    make_rgb565(9), make_rgb565(10), make_rgb565(11), make_rgb565(12),
+    make_rgb565(13), make_rgb565(14)};
 
 struct Element {
     PhaseTracker phase{};
@@ -359,8 +454,10 @@ const char* env_element_name(EnvElement e) {
         case EnvElement::kE03Pool: return "E03-C pool reflections";
         case EnvElement::kE04Smoke: return "E04 chimney smoke";
         case EnvElement::kE05Willow: return "E05-A willow fronds";
-        case EnvElement::kE05Canopy: return "E05-B canopy foliage";
         case EnvElement::kE05Flowers: return "E05-C flowers";
+        case EnvElement::kE06ACanopyMain: return "E06-A A1 main foliage";
+        case EnvElement::kE06ACanopyTip: return "E06-A A2 outer foliage";
+        case EnvElement::kE06ACanopyLower: return "E06-A A3 lower foliage";
     }
     return "unknown";
 }
@@ -377,8 +474,10 @@ const char* env_element_id(EnvElement e) {
         case EnvElement::kE03Pool: return "e03c";
         case EnvElement::kE04Smoke: return "e04";
         case EnvElement::kE05Willow: return "e05a";
-        case EnvElement::kE05Canopy: return "e05b";
         case EnvElement::kE05Flowers: return "e05c";
+        case EnvElement::kE06ACanopyMain: return "a1";
+        case EnvElement::kE06ACanopyTip: return "a2";
+        case EnvElement::kE06ACanopyLower: return "a3";
     }
     return "?";
 }
@@ -390,6 +489,7 @@ const char* env_group_name(EnvGroup g) {
         case EnvGroup::kE03: return "E03";
         case EnvGroup::kE04: return "E04";
         case EnvGroup::kE05: return "E05";
+        case EnvGroup::kE06A: return "E06-A breeze";
         case EnvGroup::kAll: return "all";
     }
     return "?";
@@ -414,11 +514,47 @@ bool env_in_group(EnvElement e, EnvGroup g) {
         case EnvElement::kE04Smoke:
             return g == EnvGroup::kE04;
         case EnvElement::kE05Willow:
-        case EnvElement::kE05Canopy:
         case EnvElement::kE05Flowers:
             return g == EnvGroup::kE05;
+        case EnvElement::kE06ACanopyMain:
+        case EnvElement::kE06ACanopyTip:
+        case EnvElement::kE06ACanopyLower:
+            return g == EnvGroup::kE06A;
     }
     return false;
+}
+
+// THE COORDINATED BREEZE. See environment.h for why nothing can destroy it.
+std::uint32_t env_breeze_offset_ms(EnvElement e) {
+    for (int i = 0; i < kE06ACount; ++i) {
+        if (kE06AElements[i] == e) {
+            return kEntries[entry_index(e)].phase_offset_ms;
+        }
+    }
+    return 0;
+}
+
+bool env_breeze_coordinated() {
+    ensure_init();
+    const AnimPhase& a = g_el[static_cast<int>(kE06AElements[0])].phase.anim();
+    for (int i = 1; i < kE06ACount; ++i) {
+        const AnimPhase& b = g_el[static_cast<int>(kE06AElements[i])].phase.anim();
+        if (b.loop_ms() != a.loop_ms() || b.period_ms != a.period_ms) {
+            return false;
+        }
+    }
+    // A3 leads A1 by 500 ms, A1 leads A2 by 500 ms. kE06AElements is in gust
+    // order, so each entry's offset must be 500 ms LESS than the one before.
+    for (int i = 1; i < kE06ACount; ++i) {
+        const std::uint32_t prev =
+            g_el[static_cast<int>(kE06AElements[i - 1])].phase.anim().offset_ms;
+        const std::uint32_t cur =
+            g_el[static_cast<int>(kE06AElements[i])].phase.anim().offset_ms;
+        if (prev != cur + 500u) {
+            return false;
+        }
+    }
+    return true;
 }
 
 // An element whose authored cycle has a resting state. For these, and only for
@@ -692,7 +828,11 @@ int env_tick(std::uint64_t now_ms) {
     const std::uint32_t t_start = time_us_32();
     CommitStats cs;
     int drawn = 0;
+    int forced = 0;
+    int natural = 0;
     std::uint32_t dirty_px = 0;
+    std::uint32_t forced_px = 0;
+    std::uint32_t natural_px = 0;
 
     for (int i = 0; i < kEnvElementCount; ++i) {
         const EnvElement e = static_cast<EnvElement>(i);
@@ -709,13 +849,21 @@ int env_tick(std::uint64_t now_ms) {
         // not written. The tracker counts those separately - they are the
         // mechanism's return, and `env status` reports them.
         const std::uint32_t before = el.phase.avoided();
-        if (!el.phase.advance(now_ms)) {
+        const PhaseTracker::Advance why = el.phase.advance_reason(now_ms);
+        if (why == PhaseTracker::Advance::kNone) {
             g_stats.avoided += el.phase.avoided() - before;
             continue;
         }
         commit_element(e, el.phase.frame(), cs);
         const Rect r = env_rect(e);
-        dirty_px += static_cast<std::uint32_t>(r.w) * static_cast<std::uint32_t>(r.h);
+        const std::uint32_t px =
+            static_cast<std::uint32_t>(r.w) * static_cast<std::uint32_t>(r.h);
+        dirty_px += px;
+        if (why == PhaseTracker::Advance::kForced) {
+            ++forced; forced_px += px;
+        } else {
+            ++natural; natural_px += px;
+        }
         ++drawn;
     }
 
@@ -733,6 +881,27 @@ int env_tick(std::uint64_t now_ms) {
     }
     if (drawn == kEnvElementCount) {
         ++g_stats.all_change;
+    }
+    // FORCED against NATURAL. `env on` forces all fourteen in one update and
+    // produces exactly the figure a natural alignment would, so the two are
+    // counted apart - max_natural_dirty_px is the one the performance analysis
+    // wants. See EnvStats in environment.h.
+    g_stats.forced_draws += static_cast<std::uint32_t>(forced);
+    g_stats.natural_draws += static_cast<std::uint32_t>(natural);
+    if (forced > 0) {
+        ++g_stats.forced_updates;
+    }
+    if (natural == kEnvElementCount) {
+        ++g_stats.natural_all_change;
+    }
+    if (static_cast<std::uint32_t>(natural) > g_stats.max_natural_simultaneous) {
+        g_stats.max_natural_simultaneous = static_cast<std::uint32_t>(natural);
+    }
+    if (forced_px > g_stats.max_forced_dirty_px) {
+        g_stats.max_forced_dirty_px = forced_px;
+    }
+    if (natural_px > g_stats.max_natural_dirty_px) {
+        g_stats.max_natural_dirty_px = natural_px;
     }
     g_stats.last_dirty_px = dirty_px;
     if (dirty_px > g_stats.max_dirty_px) {
@@ -752,10 +921,23 @@ int env_tick(std::uint64_t now_ms) {
     if (total > g_stats.max_total_us) {
         g_stats.max_total_us = total;
     }
+    // R46: per-band and per-region maxima alongside the per-update sum.
+    if (cs.max_band_commit_us > g_stats.max_band_commit_us) {
+        g_stats.max_band_commit_us = cs.max_band_commit_us;
+    }
+    if (cs.max_region_commit_us > g_stats.max_region_commit_us) {
+        g_stats.max_region_commit_us = cs.max_region_commit_us;
+    }
     g_stats.beam_waits += cs.beam_waits;
     g_stats.beam_wait_us += cs.beam_wait_us;
-    if (cs.beam_wait_us > g_stats.max_beam_wait_us) {
-        g_stats.max_beam_wait_us = cs.beam_wait_us;
+    // Two different worsts, previously conflated: the worst SINGLE band wait,
+    // and the worst per-UPDATE total. The figure reported as "worst beam wait"
+    // at twelve elements was the second.
+    if (cs.max_beam_wait_us > g_stats.max_beam_wait_us) {
+        g_stats.max_beam_wait_us = cs.max_beam_wait_us;
+    }
+    if (cs.beam_wait_us > g_stats.max_update_beam_wait_us) {
+        g_stats.max_update_beam_wait_us = cs.beam_wait_us;
     }
     return drawn;
 }

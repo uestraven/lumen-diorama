@@ -129,6 +129,7 @@ void commit_physical_region(const Rect& physical_region, ComposeBandFn compose,
     // Bands are aligned to the band grid rather than to the region's own top,
     // so a region starting at an odd row still produces windows the staging
     // buffer can hold and the beam check can reason about.
+    std::uint32_t region_commit_us = 0;
     for (int y = region.y; y < region.bottom(); ) {
         const int next = ((y / kStageRows) + 1) * kStageRows;
         const int bottom = next < region.bottom() ? next : region.bottom();
@@ -145,18 +146,31 @@ void commit_physical_region(const Rect& physical_region, ComposeBandFn compose,
             if (waited > 0) {
                 ++stats.beam_waits;
                 stats.beam_wait_us += waited;
+                if (waited > stats.max_beam_wait_us) {
+                    stats.max_beam_wait_us = waited;
+                }
             }
         }
 
         Surface dst = fb::surface();
         const std::uint32_t t2 = time_us_32();
         blit_region(dst, s, window);
-        stats.commit_us += time_us_32() - t2;
+        // R46: the per-BAND write is the one that can be compared against the
+        // window it used. The sum cannot - see CommitStats.
+        const std::uint32_t band_us = time_us_32() - t2;
+        stats.commit_us += band_us;
+        region_commit_us += band_us;
+        if (band_us > stats.max_band_commit_us) {
+            stats.max_band_commit_us = band_us;
+        }
 
         ++stats.bands;
         stats.pixels += static_cast<std::uint32_t>(window.w) *
                         static_cast<std::uint32_t>(window.h);
         y = bottom;
+    }
+    if (region_commit_us > stats.max_region_commit_us) {
+        stats.max_region_commit_us = region_commit_us;
     }
 }
 

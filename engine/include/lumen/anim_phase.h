@@ -190,6 +190,13 @@ class PhaseTracker {
     // return, counted rather than claimed.
     std::uint32_t avoided() const { return avoided_; }
 
+    // Draws caused by a command - enable, resume, hold, force_redraw - against
+    // draws caused by the clock crossing a phase boundary. changes() counts
+    // only the latter plus forced draws that also moved the frame, so these two
+    // are reported separately rather than derived.
+    std::uint32_t forced_draws() const { return forced_; }
+    std::uint32_t natural_draws() const { return natural_; }
+
     // Poses the clock passed through without being drawn, because advance()
     // was not called in time.
     //
@@ -234,18 +241,39 @@ class PhaseTracker {
         return moved;
     }
 
-    // Recompute the frame from the clock. Returns true when it changed, which
-    // is the renderer's signal to mark the region dirty.
+    // Why a draw happened, so the statistics can tell a command apart from a
+    // phase boundary - risk R45's accounting half.
+    //
+    // `env on` calls force_redraw() on every element, so the next update draws
+    // all of them regardless of their phases and produces exactly the same
+    // dirty-area figure a natural all-element alignment would. The one
+    // observation of the predicted worst case at twelve elements could not be
+    // attributed for precisely that reason. These are different events and the
+    // renderer now records them separately.
+    enum class Advance : std::uint8_t {
+        kNone = 0,   // nothing to draw
+        kNatural,    // the CLOCK crossed a phase boundary and the frame changed
+        kForced,     // a command caused the compose: enable, resume, hold, or
+                     // force_redraw() with no frame change
+    };
+
+    // Recompute the frame from the clock. Returns true when a draw is needed,
+    // which is the renderer's signal to mark the region dirty.
     bool advance(std::uint64_t elapsed_ms) {
+        return advance_reason(elapsed_ms) != Advance::kNone;
+    }
+
+    // As advance(), and says WHY. See Advance.
+    Advance advance_reason(std::uint64_t elapsed_ms) {
         if (!anim_.valid()) {
-            return false;
+            return Advance::kNone;
         }
         if (paused_) {
             // A forced redraw still happens while paused: switching the
             // element on at a held frame must compose it once.
             const bool forced = force_;
             force_ = false;
-            return forced;
+            return forced ? Advance::kForced : Advance::kNone;
         }
         const int next_phase = phase_at(anim_, elapsed_ms);
         if (!synced_) {
@@ -263,12 +291,21 @@ class PhaseTracker {
             if (moved) {
                 frame_ = synced_frame;
                 ++changes_;
-                return true;
+                ++forced_;
+                // FORCED, not natural: the element was just enabled, resumed or
+                // held. The clock did not cause this draw, a command did - and
+                // attributing it to the clock is what made the twelve-element
+                // worst-case observation unattributable.
+                return Advance::kForced;
             }
-            return forced;
+            if (forced) {
+                ++forced_;
+                return Advance::kForced;
+            }
+            return Advance::kNone;
         }
         if (next_phase == phase_ && !force_) {
-            return false;
+            return Advance::kNone;
         }
         const int next_frame = anim_.frame_of(next_phase);
 
@@ -298,15 +335,17 @@ class PhaseTracker {
             // compose, no framebuffer write.
             if (force_) {
                 force_ = false;
-                return true;
+                ++forced_;
+                return Advance::kForced;
             }
             ++avoided_;
-            return false;
+            return Advance::kNone;
         }
         force_ = false;
         frame_ = next_frame;
         ++changes_;
-        return true;
+        ++natural_;
+        return Advance::kNatural;
     }
 
     // Make the next advance() report a change without moving the frame, so an
@@ -325,6 +364,8 @@ class PhaseTracker {
     std::uint32_t changes_ = 0;
     std::uint32_t skips_ = 0;
     std::uint32_t avoided_ = 0;
+    std::uint32_t forced_ = 0;
+    std::uint32_t natural_ = 0;
     bool synced_ = false;
 };
 

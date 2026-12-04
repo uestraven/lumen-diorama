@@ -1,0 +1,421 @@
+[
+  {
+    "y": 74,
+    "rest_leaf_range": [
+      86,
+      134
+    ],
+    "changed_range": []
+  },
+  {
+    "y": 75,
+    "rest_leaf_range": [
+      86,
+      132
+    ],
+    "changed_range": []
+  },
+  {
+    "y": 76,
+    "rest_leaf_range": [
+      86,
+      132
+    ],
+    "changed_range": []
+  },
+  {
+    "y": 77,
+    "rest_leaf_range": [
+      86,
+      132
+    ],
+    "changed_range": [
+      107,
+      122
+    ]
+  },
+  {
+    "y": 78,
+    "rest_leaf_range": [
+      86,
+      121
+    ],
+    "changed_range": [
+      93,
+      122
+    ]
+  },
+  {
+    "y": 79,
+    "rest_leaf_range": [
+      86,
+      122
+    ],
+    "changed_range": [
+      91,
+      123
+    ]
+  },
+  {
+    "y": 80,
+    "rest_leaf_range": [
+      86,
+      124
+    ],
+    "changed_range": [
+      91,
+      125
+    ]
+  },
+  {
+    "y": 81,
+    "rest_leaf_range": [
+      86,
+      125
+    ],
+    "changed_range": [
+      90,
+      126
+    ]
+  },
+  {
+    "y": 82,
+    "rest_leaf_range": [
+      86,
+      126
+    ],
+    "changed_range": [
+      90,
+      127
+    ]
+  },
+  {
+    "y": 83,
+    "rest_leaf_range": [
+      90,
+      127
+    ],
+    "changed_range": [
+      90,
+      128
+    ]
+  },
+  {
+    "y": 84,
+    "rest_leaf_range": [
+      88,
+      127
+    ],
+    "changed_range": [
+      89,
+      129
+    ]
+  },
+  {
+    "y": 85,
+    "rest_leaf_range": [
+      88,
+      127
+    ],
+    "changed_range": [
+      89,
+      129
+    ]
+  },
+  {
+    "y": 86,
+    "rest_leaf_range": [
+      86,
+      127
+    ],
+    "changed_range": [
+      92,
+      129
+    ]
+  },
+  {
+    "y": 87,
+    "rest_leaf_range": [
+      86,
+      127
+    ],
+    "changed_range": [
+      88,
+      129
+    ]
+  },
+  {
+    "y": 88,
+    "rest_leaf_range": [
+      86,
+      123
+    ],
+    "changed_range": [
+      88,
+      125
+    ]
+  },
+  {
+    "y": 89,
+    "rest_leaf_range": [
+      86,
+      123
+    ],
+    "changed_range": [
+      88,
+      125
+    ]
+  },
+  {
+    "y": 90,
+    "rest_leaf_range": [
+      86,
+      122
+    ],
+    "changed_range": [
+      88,
+      124
+    ]
+  },
+  {
+    "y": 91,
+    "rest_leaf_range": [
+      86,
+      109
+    ],
+    "changed_range": [
+      88,
+      111
+    ]
+  },
+  {
+    "y": 92,
+    "rest_leaf_range": [
+      88,
+      109
+    ],
+    "changed_range": [
+      88,
+      111
+    ]
+  },
+  {
+    "y": 93,
+    "rest_leaf_range": [
+      91,
+      109
+    ],
+    "changed_range": [
+      92,
+      111
+    ]
+  },
+  {
+    "y": 94,
+    "rest_leaf_range": [
+      102,
+      107
+    ],
+    "changed_range": [
+      94,
+      109
+    ]
+  },
+  {
+    "y": 95,
+    "rest_leaf_range": [
+      102,
+      107
+    ],
+    "changed_range": [
+      102,
+      109
+    ]
+  },
+  {
+    "y": 96,
+    "rest_leaf_range": [
+      102,
+      105
+    ],
+    "changed_range": [
+      102,
+      107
+    ]
+  },
+  {
+    "y": 97,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 98,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 99,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 100,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 101,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 102,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 103,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 104,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 105,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 106,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 107,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 108,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 109,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 110,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 111,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 112,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 113,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 114,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 115,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 116,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 117,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 118,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 119,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 120,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 121,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 122,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 123,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 124,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 125,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 126,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 127,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 128,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 129,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 130,
+    "rest_leaf_range": [],
+    "changed_range": []
+  },
+  {
+    "y": 131,
+    "rest_leaf_range": [],
+    "changed_range": []
+  }
+]

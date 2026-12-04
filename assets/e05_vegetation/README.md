@@ -1,5 +1,14 @@
 # E05 — Vegetation Movement, approved artwork and sources
 
+> **2026-12-04: the canopy element here is RETIRED.** The owner found its
+> 195-pixel moving footprint too subtle, and **E06-A Variation C replaces it**
+> with three regions moving 2,363 pixels between them —
+> `assets/e06a_canopy/`. `e05_canopy.png`, its mask and its 14 source frames are
+> **preserved here and are no longer linked into the firmware**.
+>
+> **The willow and the flowers are unaffected**: the owner approved their
+> intensity specifically, and their artwork and timing are locked.
+
 **Delivered by the art agent, approved by the owner for integration 2026-12-04:**
 
 > *"this iteration is approved for integration. i think they are on the subtler
@@ -16,7 +25,7 @@ a further artistic review. See `docs/art/M1A_ENVIRONMENTAL_VITALITY.md`.
 | File | |
 |---|---|
 | `e05_willow.png` | 43 × 1022 — **14 source frames** of 43 × 73, origin `[405,83]` |
-| `e05_canopy.png` | 40 × 462 — **14 source frames** of 40 × 33, origin `[159,35]` |
+| ~~`e05_canopy.png`~~ | 40 × 462 — 14 source frames of 40 × 33, origin `[159,35]`. **RETIRED, not in the firmware.** Superseded by `assets/e06a_canopy/` |
 | `e05_flowers.png` | 40 × 455 — **13 source frames** of 40 × 35, origin `[144,432]` |
 | `e05_*_mask.png` | Permitted-change masks, one frame each: 1,559 / 328 / 596 px |
 | `timing_advisory.json` | The art agent's phase durations, resting holds and cycle offsets. **Integrated as delivered** |

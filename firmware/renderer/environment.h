@@ -13,8 +13,27 @@
 //   E03-C  pool reflections  [83,368,88,22]   8 fr  600 ms  4,800 ms loop
 //   E04    chimney smoke     [318,15,42,49]   8 fr  200 ms  1,600 ms loop
 //   E05-A  willow fronds     [405,83,43,73]   9 fr  200 ms  5,000 ms cycle
-//   E05-B  canopy foliage    [159,35,40,33]   6 fr  220 ms  6,180 ms cycle
 //   E05-C  flowers          [144,432,40,35]   9 fr  220 ms  6,160 ms cycle
+//   E06-A1 main foliage      [126,26,92,48]   9 fr  200 ms  6,000 ms cycle  +500
+//   E06-A2 outer foliage      [218,0,60,32]  10 fr  200 ms  6,000 ms cycle    +0
+//   E06-A3 lower foliage      [86,74,54,58]  10 fr  200 ms  6,000 ms cycle +1000
+//
+// THE E05-B CANOPY IS RETIRED. Its 195-pixel moving footprint was the one
+// element the owner found too subtle, and E06-A Variation C replaces it with
+// three regions moving 2,363 pixels between them. A1's rectangle CONTAINS the
+// retired [159,35,40,33], so the two could never be simultaneously active -
+// and the retired atlas is not linked into this firmware at all. Source
+// assets and the historical release are preserved.
+//
+// THE PASSING BREEZE is one gust travelling outward from the trunk. The three
+// regions share one 6,000 ms cycle and differ only by phase offset; a LARGER
+// offset puts an element further along its cycle, so A3 leads A1 by 500 ms and
+// A1 leads A2 by 500 ms. Nothing can accidentally break that, because the
+// phase is derived from absolute elapsed time and no start instant is stored.
+//
+// The visible DEPARTURE spacing is 700 ms then 300 ms rather than 500 and 500,
+// because A1's authored sequence carries one more leading rest step than the
+// other two. The order is the approved one; the spacing is the artwork's.
 //
 // E05 is the first vegetation, and the first to need anything new since E01.
 // Three things make it different from everything above it:
@@ -117,17 +136,29 @@ enum class EnvElement : int {
     kE03Pool,
     kE04Smoke,
     kE05Willow,
-    kE05Canopy,
     kE05Flowers,
+    kE06ACanopyMain,
+    kE06ACanopyTip,
+    kE06ACanopyLower,
 };
 
-constexpr int kEnvElementCount = 12;
+constexpr int kEnvElementCount = 14;
 
-// The three vegetation elements. Grouped because they are one artistic gesture -
-// a breeze - and because they are the only elements with a resting state.
-constexpr int kE05Count = 3;
+// The E05 vegetation that survived the owner's review: willow and flowers, both
+// approved at their delivered intensity. The E05 canopy is RETIRED - E06-A
+// replaces it, and A1's rectangle contains the old one, so they could never be
+// simultaneously active.
+constexpr int kE05Count = 2;
 constexpr EnvElement kE05Elements[kE05Count] = {
-    EnvElement::kE05Willow, EnvElement::kE05Canopy, EnvElement::kE05Flowers};
+    EnvElement::kE05Willow, EnvElement::kE05Flowers};
+
+// The E06-A passing breeze: three regions, ONE cycle, ordered offsets. The gust
+// travels A3 -> A1 -> A2, outward from the trunk, 500 ms apart.
+constexpr int kE06ACount = 3;
+constexpr EnvElement kE06AElements[kE06ACount] = {
+    EnvElement::kE06ACanopyLower,   // A3, leads
+    EnvElement::kE06ACanopyMain,    // A1, +500 ms
+    EnvElement::kE06ACanopyTip};    // A2, +500 ms again
 
 // True for an element whose cycle has an authored resting state, so "no redraw"
 // is the correct behaviour rather than a symptom.
@@ -206,7 +237,7 @@ void env_resume_all();
 // Group controls. `kGroupE01`, `kGroupE02`, `kGroupE03` select by milestone, so
 // the existing E01 and E02 commands keep working and E03 can be switched
 // independently of them.
-enum class EnvGroup : int { kE01 = 0, kE02, kE03, kE04, kE05, kAll };
+enum class EnvGroup : int { kE01 = 0, kE02, kE03, kE04, kE05, kE06A, kAll };
 void env_group_enable(EnvGroup g);
 void env_group_disable(EnvGroup g);
 bool env_in_group(EnvElement e, EnvGroup g);
@@ -262,13 +293,38 @@ void env_set_wheel_speed(WheelSpeed s);
 WheelSpeed env_wheel_speed();
 
 // Combined instrumentation, since the last reset.
+// COUNTER SEMANTICS AND RESET BEHAVIOUR
+//
+// Every counter here is cumulative since the last `env reset`, which zeroes the
+// whole struct and nothing else - it does not touch the elements' clocks, their
+// phases, their enabled state or their offsets. So resetting the statistics
+// cannot disturb the coordinated breeze.
+//
+// `updates` counts env_tick() calls, which in environment mode are UNPACED
+// loop iterations - visual_tick() returns before the frame pacer. It is not an
+// application frame rate and must not be reported as one (risk R25).
+//
+// FORCED against NATURAL: a forced draw was caused by a command (enable,
+// resume, hold, force_redraw); a natural one by the clock crossing a phase
+// boundary. `env on` forces all fourteen elements to draw in one update and so
+// produces exactly the dirty-area figure a natural all-element alignment would.
+// They are counted apart because the twelve-element worst-case observation
+// could not be attributed without it.
 struct EnvStats {
-    std::uint32_t updates = 0;          // env_tick() calls
+    std::uint32_t updates = 0;          // env_tick() calls - UNPACED, not FPS
     std::uint32_t avoided = 0;          // phase moved, displayed frame did not
     std::uint32_t updates_drawn = 0;    // calls where at least one element drew
-    std::uint32_t multi_change = 0;     // calls where two or more changed
-    std::uint32_t all_change = 0;       // calls where every element changed
+    std::uint32_t multi_change = 0;     // calls where two or more drew
+    std::uint32_t all_change = 0;       // calls where every element drew
     std::uint32_t max_simultaneous = 0; // most elements drawn in one call
+    // Forced against natural - see the note above.
+    std::uint32_t forced_draws = 0;         // element draws caused by a command
+    std::uint32_t natural_draws = 0;        // element draws caused by the clock
+    std::uint32_t forced_updates = 0;       // calls containing any forced draw
+    std::uint32_t natural_all_change = 0;   // calls where every element changed NATURALLY
+    std::uint32_t max_natural_simultaneous = 0;
+    std::uint32_t max_forced_dirty_px = 0;
+    std::uint32_t max_natural_dirty_px = 0;  // THE figure the analysis wants
     std::uint32_t last_dirty_px = 0;
     std::uint32_t max_dirty_px = 0;
     std::uint32_t last_regions = 0;
@@ -279,9 +335,14 @@ struct EnvStats {
     std::uint32_t max_compose_us = 0;
     std::uint32_t max_commit_us = 0;
     std::uint32_t max_total_us = 0;
+    // R46: three framebuffer-write durations, because the sum cannot be
+    // compared against one blanking interval. See CommitStats in staging.h.
+    std::uint32_t max_band_commit_us = 0;    // worst SINGLE band write
+    std::uint32_t max_region_commit_us = 0;  // worst SINGLE region, all its bands
     std::uint32_t beam_waits = 0;
-    std::uint32_t beam_wait_us = 0;
-    std::uint32_t max_beam_wait_us = 0;
+    std::uint32_t beam_wait_us = 0;          // cumulative total
+    std::uint32_t max_beam_wait_us = 0;      // worst SINGLE band wait
+    std::uint32_t max_update_beam_wait_us = 0;  // worst per-UPDATE total
 };
 
 const EnvStats& env_stats();
@@ -291,6 +352,23 @@ void env_reset_stats();
 // frame changed. Returns the number of elements drawn this call, which is 0 on
 // most updates: the shortest phase is 120 ms against a 33 ms update.
 int env_tick(std::uint64_t now_ms);
+
+// THE COORDINATED BREEZE, and why nothing can accidentally destroy it.
+//
+// The three E06-A regions share one 6,000 ms cycle and differ only by
+// `phase_offset_ms`: A3 1,000, A1 500, A2 0. Their phase is DERIVED from
+// absolute elapsed time - `(elapsed + offset) % cycle` - so there is no
+// per-element start instant to get out of step. A LARGER offset puts an element
+// FURTHER ALONG its cycle, so it LEADS: A3 leads A1 by 500 ms and A1 leads A2
+// by 500 ms, which is the gust travelling outward from the trunk.
+//
+// Enabling, disabling, pausing, resuming, holding a frame and resetting the
+// statistics all leave that arithmetic untouched, because none of them stores a
+// start time. `env defaults` reconfigures from the generated header, which is
+// where the approved offsets live. The relationship is therefore structural
+// rather than maintained, and tests assert it after each of those operations.
+std::uint32_t env_breeze_offset_ms(EnvElement e);  // 0 for non-E06A elements
+bool env_breeze_coordinated();  // all three present, one cycle, offsets intact
 
 // Compose and commit one element at its current frame, unconditionally.
 void env_redraw(EnvElement e);

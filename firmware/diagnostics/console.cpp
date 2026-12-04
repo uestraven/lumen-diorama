@@ -591,6 +591,114 @@ void report_env_element(fb::EnvElement e) {
     }
 }
 
+// THE COMPACT REPORT - risk R47.
+//
+// `env status` is about 150 lines and the three report commands together are
+// over 200. A burst that long into a terminal with bounded scrollback loses the
+// MIDDLE, which is where the simultaneity counters live - and nothing indicates
+// that anything was lost. The owner's twelve-element session supplied 25 figures
+// and lost eight, and seven of those eight were being printed.
+//
+// So this is the capturable format: about 25 lines, abbreviated keys, two
+// elements per line, no prose, no rules, a fixed field order so a partial
+// capture can still be read positionally - and a terminating END marker, which
+// is the most valuable line in it, because it makes truncation DETECTABLE
+// rather than silent.
+//
+// `env status` is unchanged and remains the readable report. Two audiences, two
+// formats.
+void report_env_brief() {
+    const fb::EnvStats& st = fb::env_stats();
+    const VisualStats v = visual_stats();
+    const std::uint32_t vb = hal::scanout_timing().vblank_micros();
+    int on = 0;
+    for (int i = 0; i < fb::kEnvElementCount; ++i) {
+        if (fb::env_enabled(static_cast<fb::EnvElement>(i))) {
+            ++on;
+        }
+    }
+    std::printf("ENVBRIEF el %d/%d up %lus\n", on, fb::kEnvElementCount,
+                static_cast<unsigned long>(hal::uptime_us() / 1000000ull));
+    // R25: three different rates, none of them "FPS". Environment mode is
+    // UNPACED - visual_tick() returns before the frame pacer - so `ticks` is a
+    // free-running loop count and only `drawn` describes the workload.
+    std::printf("ticks %lu drawn %lu avoided %lu panelfr %lu\n",
+                static_cast<unsigned long>(st.updates),
+                static_cast<unsigned long>(st.updates_drawn),
+                static_cast<unsigned long>(st.avoided),
+                static_cast<unsigned long>(v.scanout_frames));
+    std::printf("tickrate %lu.%02lu/s panelrate %lu.%02lu/s UNPACED notfps\n",
+                static_cast<unsigned long>(v.rate_centi_hz / 100u),
+                static_cast<unsigned long>(v.rate_centi_hz % 100u),
+                static_cast<unsigned long>(v.scanout_rate_centi_hz / 100u),
+                static_cast<unsigned long>(v.scanout_rate_centi_hz % 100u));
+    std::printf("fwd %lu nat %lu fwdupd %lu natall %lu most %lu natmost %lu\n",
+                static_cast<unsigned long>(st.forced_draws),
+                static_cast<unsigned long>(st.natural_draws),
+                static_cast<unsigned long>(st.forced_updates),
+                static_cast<unsigned long>(st.natural_all_change),
+                static_cast<unsigned long>(st.max_simultaneous),
+                static_cast<unsigned long>(st.max_natural_simultaneous));
+    std::printf("dirty last %lu worst %lu fwd %lu nat %lu of 230400\n",
+                static_cast<unsigned long>(st.last_dirty_px),
+                static_cast<unsigned long>(st.max_dirty_px),
+                static_cast<unsigned long>(st.max_forced_dirty_px),
+                static_cast<unsigned long>(st.max_natural_dirty_px));
+    std::printf("regions %lu bands %lu compose worst %luus\n",
+                static_cast<unsigned long>(st.last_regions),
+                static_cast<unsigned long>(st.last_bands),
+                static_cast<unsigned long>(st.max_compose_us));
+    // R46: three write durations. The SUM cannot be compared against one
+    // blanking interval; the per-band maximum can.
+    std::printf("fbw band %luus region %luus sum %luus blank %luus\n",
+                static_cast<unsigned long>(st.max_band_commit_us),
+                static_cast<unsigned long>(st.max_region_commit_us),
+                static_cast<unsigned long>(st.max_commit_us),
+                static_cast<unsigned long>(vb));
+    std::printf("bandfits %s SUMISNOTCONTAINMENT\n",
+                st.max_band_commit_us <= vb ? "yes" : "NO");
+    std::printf("beam n %lu tot %luus band %luus upd %luus\n",
+                static_cast<unsigned long>(st.beam_waits),
+                static_cast<unsigned long>(st.beam_wait_us),
+                static_cast<unsigned long>(st.max_beam_wait_us),
+                static_cast<unsigned long>(st.max_update_beam_wait_us));
+    std::printf("upd worst %luus dmaerr %lu stall %lu ovf %lu\n",
+                static_cast<unsigned long>(st.max_total_us),
+                static_cast<unsigned long>(hal::scanout_dma_errors()),
+                static_cast<unsigned long>(hal::scanout_stall_recoveries()),
+                static_cast<unsigned long>(v.region_overflow ? 1u : 0u));
+    const std::uint32_t hfree = static_cast<std::uint32_t>(hal::heap_free_bytes());
+    std::printf("heap base %08lX lim %08lX used %lu free %lu\n",
+                static_cast<unsigned long>(hal::bss_end()),
+                static_cast<unsigned long>(hal::heap_limit()),
+                static_cast<unsigned long>(hal::heap_used_bytes()),
+                static_cast<unsigned long>(hfree));
+    std::printf("static %lu stack %lu/%lu resv %lu\n",
+                static_cast<unsigned long>(hal::static_used_bytes()),
+                static_cast<unsigned long>(hal::core0_stack_used_bytes()),
+                static_cast<unsigned long>(hal::core0_stack_total_bytes()),
+                static_cast<unsigned long>(hfree > 16384u ? hfree - 16384u : 0u));
+    std::printf("period %lums breeze %s\n",
+                static_cast<unsigned long>(fb::env_combined_period_ms()),
+                fb::env_breeze_coordinated() ? "ok" : "BROKEN");
+    // Two elements per line, so fourteen fit in seven.
+    for (int i = 0; i < fb::kEnvElementCount; i += 2) {
+        for (int k = 0; k < 2 && i + k < fb::kEnvElementCount; ++k) {
+            const fb::EnvElement e = static_cast<fb::EnvElement>(i + k);
+            std::printf("%-6s %c ch %5lu sk %3lu av %5lu f %d/%-2d%s",
+                        fb::env_element_id(e),
+                        fb::env_enabled(e) ? (fb::env_paused(e) ? 'P' : '+') : '-',
+                        static_cast<unsigned long>(fb::env_phase_changes(e)),
+                        static_cast<unsigned long>(fb::env_phase_skips(e)),
+                        static_cast<unsigned long>(fb::env_avoided_redraws(e)),
+                        fb::env_frame(e), static_cast<int>(fb::env_frames(e)),
+                        k == 0 ? "  " : "");
+        }
+        std::printf("\n");
+    }
+    std::printf("END\n");
+}
+
 // The combined environmental report: every metric the brief asks for, in one
 // block, so the owner can paste it back as a single artefact.
 void report_environment() {
@@ -1043,9 +1151,11 @@ void print_help() {
     std::printf("  e03b | e03c <cmd>           bridge channel | pool reflections\n");
     std::printf("  e04 | smoke <cmd>           chimney smoke (continuous)\n");
     std::printf("  e05a | willow <cmd>        willow fronds (rests)\n");
-    std::printf("  e05b | canopy <cmd>        canopy foliage (rests)\n");
     std::printf("  e05c | flowers <cmd>       flowers (rests)\n");
-    std::printf("  env e05 | veg on|off       all three vegetation elements\n");
+    std::printf("  a1 | a2 | a3 <cmd>         E06-A canopy: main, tip, lower\n");
+    std::printf("  env e06a|breeze|canopy on|off   the passing breeze, all three\n");
+    std::printf("  env e05 | veg on|off       willow and flowers\n");
+    std::printf("  env brief                  compact telemetry, ~25 lines, END marker\n");
     std::printf("  env status                  combined performance report\n");
     std::printf("  env defaults                restore every approved timing\n");
     std::printf("  e01 | e02a | e02b <cmd>     one element: on, off, pause [n],\n");
@@ -1342,8 +1452,9 @@ bool dispatch(const Tokens& t) {
         iequals(c0, "e02a") || iequals(c0, "e02b") || iequals(c0, "e03a1") ||
         iequals(c0, "e03a2") || iequals(c0, "e03a3") || iequals(c0, "e03b") ||
         iequals(c0, "e03c") || iequals(c0, "e04") || iequals(c0, "smoke") ||
-        iequals(c0, "e05a") || iequals(c0, "e05b") || iequals(c0, "e05c") ||
-        iequals(c0, "willow") || iequals(c0, "canopy") || iequals(c0, "flowers")) {
+        iequals(c0, "e05a") || iequals(c0, "e05c") ||
+        iequals(c0, "willow") || iequals(c0, "flowers") ||
+        iequals(c0, "a1") || iequals(c0, "a2") || iequals(c0, "a3")) {
         const bool scoped = !iequals(c0, "env");
         int argi = 1;
         fb::EnvElement el = fb::EnvElement::kE01Wheel;
@@ -1363,8 +1474,9 @@ bool dispatch(const Tokens& t) {
                                       ? fb::EnvElement::kE04Smoke
                : (iequals(c0, "e05a") || iequals(c0, "willow"))
                                       ? fb::EnvElement::kE05Willow
-               : (iequals(c0, "e05b") || iequals(c0, "canopy"))
-                                      ? fb::EnvElement::kE05Canopy
+               : iequals(c0, "a1")    ? fb::EnvElement::kE06ACanopyMain
+               : iequals(c0, "a2")    ? fb::EnvElement::kE06ACanopyTip
+               : iequals(c0, "a3")    ? fb::EnvElement::kE06ACanopyLower
                : (iequals(c0, "e05c") || iequals(c0, "flowers"))
                                       ? fb::EnvElement::kE05Flowers
                                       : fb::EnvElement::kE01Wheel;
@@ -1391,15 +1503,23 @@ bool dispatch(const Tokens& t) {
                     el = fb::EnvElement::kE04Smoke; all = false; argi = 2;
                 } else if (iequals(a1, "e05a") || iequals(a1, "willow")) {
                     el = fb::EnvElement::kE05Willow; all = false; argi = 2;
-                } else if (iequals(a1, "e05b") || iequals(a1, "canopy")) {
-                    el = fb::EnvElement::kE05Canopy; all = false; argi = 2;
+                } else if (iequals(a1, "a1")) {
+                    el = fb::EnvElement::kE06ACanopyMain; all = false; argi = 2;
+                } else if (iequals(a1, "a2")) {
+                    el = fb::EnvElement::kE06ACanopyTip; all = false; argi = 2;
+                } else if (iequals(a1, "a3")) {
+                    el = fb::EnvElement::kE06ACanopyLower; all = false; argi = 2;
                 } else if (iequals(a1, "e05c") || iequals(a1, "flowers")) {
                     el = fb::EnvElement::kE05Flowers; all = false; argi = 2;
                 } else if (iequals(a1, "e02") || iequals(a1, "e03")
-                           || iequals(a1, "e05") || iequals(a1, "veg")) {
+                           || iequals(a1, "e05") || iequals(a1, "veg")
+                           || iequals(a1, "e06a") || iequals(a1, "breeze")
+                           || iequals(a1, "canopy")) {
                     group = iequals(a1, "e02") ? fb::EnvGroup::kE02
                           : iequals(a1, "e03") ? fb::EnvGroup::kE03
-                                               : fb::EnvGroup::kE05;
+                          : (iequals(a1, "e05") || iequals(a1, "veg"))
+                              ? fb::EnvGroup::kE05
+                              : fb::EnvGroup::kE06A;
                     grouped = true; all = false; argi = 2;
                 } else if (iequals(a1, "currents") || iequals(a1, "timing")) {
                     // The 200 ms / 280 ms directional-current experiment.
@@ -1433,6 +1553,12 @@ bool dispatch(const Tokens& t) {
 
         const char* cmd = t.arg(argi);
 
+        // R47: the compact, capturable report. `env brief` only - a per-element
+        // brief would defeat the point.
+        if (cmd != nullptr && all && (iequals(cmd, "brief") || iequals(cmd, "b"))) {
+            report_env_brief();
+            return true;
+        }
         if (cmd == nullptr || iequals(cmd, "status")) {
             if (all) {
                 report_environment();

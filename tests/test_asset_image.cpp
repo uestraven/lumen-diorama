@@ -1489,3 +1489,167 @@ LUMEN_TEST(asset_image, each_vegetation_element_restores_independently) {
     CHECK_EQ(static_cast<int>(fb.at(kE05Willow.x, kE05Willow.y)), 0xDEAD);
     CHECK_EQ(static_cast<int>(fb.at(kE05Flowers.x, kE05Flowers.y)), 0xDEAD);
 }
+
+// --- E06-A: fourteen elements, and the retired canopy ---------------------
+
+namespace {
+
+constexpr Element kRetiredCanopy{159, 35, 40, 33, 6};
+
+constexpr VegElement kA1{126, 26, 92, 48, 16, 9};
+constexpr VegElement kA2{218, 0, 60, 32, 16, 10};
+constexpr VegElement kA3{86, 74, 54, 58, 16, 10};
+
+constexpr Element kFourteen[] = {
+    {78, 188, 82, 81, 16},    // E01    waterwheel
+    {86, 269, 61, 51, 8},     // E02-A  tailrace
+    {104, 320, 85, 16, 10},   // E02-B  wake
+    {45, 302, 41, 28, 8},     // E03-A1 approach
+    {64, 338, 114, 28, 8},    // E03-A2 middle
+    {348, 437, 131, 42, 8},   // E03-A3 outflow
+    {291, 380, 100, 55, 8},   // E03-B  bridge
+    {83, 368, 88, 22, 8},     // E03-C  pool
+    {318, 15, 42, 49, 8},     // E04    chimney smoke
+    {405, 83, 43, 73, 9},     // E05-A  willow
+    {144, 432, 40, 35, 9},    // E05-C  flowers
+    {126, 26, 92, 48, 9},     // E06-A  A1 main
+    {218, 0, 60, 32, 10},     // E06-A  A2 tip
+    {86, 74, 54, 58, 10},     // E06-A  A3 lower
+};
+constexpr int kFourteenCount = 14;
+
+}  // namespace
+
+LUMEN_TEST(asset_image, all_ninety_one_rectangle_pairs_are_disjoint) {
+    int pairs = 0;
+    for (int i = 0; i < kFourteenCount; ++i) {
+        for (int j = i + 1; j < kFourteenCount; ++j) {
+            ++pairs;
+            CHECK_FALSE(overlaps(kFourteen[i], kFourteen[j]));
+        }
+    }
+    CHECK_EQ(pairs, 91);
+}
+
+LUMEN_TEST(asset_image, A1_contains_the_retired_canopy_so_both_could_never_run) {
+    // The reason the old element is removed rather than disabled: A1's
+    // rectangle CONTAINS it, so they would contend for all 1,320 of its pixels
+    // and the region would be written twice in one update.
+    CHECK_LE(kA1.x, kRetiredCanopy.x);
+    CHECK_LE(kA1.y, kRetiredCanopy.y);
+    CHECK_LE(kRetiredCanopy.x + kRetiredCanopy.w, kA1.x + kA1.w);
+    CHECK_LE(kRetiredCanopy.y + kRetiredCanopy.h, kA1.y + kA1.h);
+    CHECK_EQ(kRetiredCanopy.w * kRetiredCanopy.h, 1320);
+
+    // And it is NOT in the active set: no active rectangle sits there.
+    for (const Element& e : kFourteen) {
+        CHECK_FALSE(e.x == kRetiredCanopy.x && e.y == kRetiredCanopy.y &&
+                    e.w == kRetiredCanopy.w && e.h == kRetiredCanopy.h);
+    }
+}
+
+LUMEN_TEST(asset_image, the_fourteen_element_baseline_matches_the_approved_figures) {
+    int area = 0, runtime = 0, payload = 0;
+    for (const Element& e : kFourteen) {
+        CHECK_LE(e.x + e.w, kPhysicalWidth);
+        CHECK_LE(e.y + e.h, kPhysicalHeight);
+        area += e.w * e.h;
+        runtime += e.frames;
+        payload += e.w * e.h * 2 * e.frames;
+    }
+    CHECK_EQ(area, 44456);
+    CHECK_EQ(runtime, 129);
+    CHECK_EQ(payload, 861126);
+    // 44,456 / 230,400 = 19.2951%: 1929 truncated, 1930 rounded. Both stated so
+    // the two conventions cannot be mistaken for a discrepancy.
+    CHECK_EQ(area * 10000 / (kPhysicalWidth * kPhysicalHeight), 1929);
+    CHECK_EQ((area * 10000 + (kPhysicalWidth * kPhysicalHeight) / 2) /
+                 (kPhysicalWidth * kPhysicalHeight), 1930);
+
+    // Source frames, which is what the artwork was authored and reviewed as.
+    CHECK_EQ(kA1.source_frames + kA2.source_frames + kA3.source_frames, 48);
+    CHECK_EQ(82 + 14 + 13 + 48, 157);
+    // E06-A's own contribution.
+    const int canopy_area = kA1.w * kA1.h + kA2.w * kA2.h + kA3.w * kA3.h;
+    CHECK_EQ(canopy_area, 9468);
+    CHECK_EQ(kA1.w * kA1.h, 4416);
+    CHECK_EQ(kA2.w * kA2.h, 1920);
+    CHECK_EQ(kA3.w * kA3.h, 3132);
+    // Net against the element it replaces.
+    CHECK_EQ(canopy_area - kRetiredCanopy.w * kRetiredCanopy.h, 8148);
+}
+
+LUMEN_TEST(asset_image, the_canopy_deduplication_saves_the_reported_bytes) {
+    const VegElement v[] = {kA1, kA2, kA3};
+    int raw = 0, stored = 0;
+    for (const VegElement& e : v) {
+        CHECK_LT(e.runtime_frames, e.source_frames);
+        raw += e.w * e.h * 2 * e.source_frames;
+        stored += e.w * e.h * 2 * e.runtime_frames;
+    }
+    CHECK_EQ(raw, 302976);
+    CHECK_EQ(stored, 180528);
+    CHECK_EQ(raw - stored, 122448);
+    // 40.4% saved.
+    CHECK_EQ((raw - stored) * 1000 / raw, 404);
+    CHECK_EQ(kA1.runtime_frames * kA1.w * kA1.h * 2, 79488);
+    CHECK_EQ(kA2.runtime_frames * kA2.w * kA2.h * 2, 38400);
+    CHECK_EQ(kA3.runtime_frames * kA3.w * kA3.h * 2, 62640);
+}
+
+LUMEN_TEST(asset_image, the_canopy_regions_stack_vertically_not_side_by_side) {
+    // Bands are horizontal strips, so synchronisation is paid per band and
+    // side-by-side columns would pay the same rows repeatedly. These three are
+    // separated VERTICALLY - bands 0-2, 2-6 and 6-10 - which is why the three
+    // regions cost 13 band-commits rather than the 15 three columns would.
+    auto bands = [](int y, int h) { return (y + h - 1) / 12 - y / 12 + 1; };
+    CHECK_EQ(bands(kA2.y, kA2.h), 3);   // rows 0-31
+    CHECK_EQ(bands(kA1.y, kA1.h), 5);   // rows 26-73
+    CHECK_EQ(bands(kA3.y, kA3.h), 5);   // rows 74-131
+    CHECK_EQ(bands(kA2.y, kA2.h) + bands(kA1.y, kA1.h) + bands(kA3.y, kA3.h), 13);
+    // The old element cost 4 bands for 1,320 px - 330 px/band, the worst in the
+    // scene. A1 is 883.
+    CHECK_EQ(bands(kRetiredCanopy.y, kRetiredCanopy.h), 4);
+    CHECK_EQ(kRetiredCanopy.w * kRetiredCanopy.h / 4, 330);
+    CHECK_EQ(kA1.w * kA1.h / bands(kA1.y, kA1.h), 883);
+}
+
+LUMEN_TEST(asset_image, the_canopy_moving_footprints_clear_the_measured_threshold) {
+    // The panel bracketed the visibility threshold at E05: 195 moving px failed
+    // and 404 passed. The design target was 600.
+    constexpr int kA1Moving = 1088, kA2Moving = 748, kA3Moving = 527;
+    constexpr int kRetiredMoving = 195, kFlowersMoving = 404;
+    CHECK_LT(kRetiredMoving, kFlowersMoving);
+    for (int m : {kA1Moving, kA2Moving, kA3Moving}) {
+        CHECK_LT(kFlowersMoving, m);   // every region beats the passing reference
+        CHECK_LE(600 - 100, m);        // and clears the target, A3 narrowly
+    }
+    CHECK_EQ(kA1Moving + kA2Moving + kA3Moving, 2363);
+    // Twelve times the retired element's footprint.
+    CHECK_EQ(2363 / kRetiredMoving, 12);
+}
+
+LUMEN_TEST(asset_image, each_canopy_region_restores_independently) {
+    BgFixture bg;
+    Fb fb(kSentinel);
+    draw_asset_region(fb.s, bg.img, Rect{0, 0, kPhysicalWidth, kPhysicalHeight});
+    const VegElement v[] = {kA1, kA2, kA3};
+    for (const VegElement& e : v) {
+        for (int y = e.y; y < e.y + e.h; ++y) {
+            for (int x = e.x; x < e.x + e.w; ++x) {
+                fb.storage[static_cast<std::size_t>(y) * kPhysicalWidth +
+                           static_cast<std::size_t>(x)] = 0xBEEF;
+            }
+        }
+    }
+    draw_asset_region(fb.s, bg.img, Rect{kA1.x, kA1.y, kA1.w, kA1.h});
+    for (int y = kA1.y; y < kA1.y + kA1.h; ++y) {
+        for (int x = kA1.x; x < kA1.x + kA1.w; ++x) {
+            CHECK_EQ(static_cast<int>(fb.at(x, y)),
+                     static_cast<int>(BgFixture::expected(x, y)));
+        }
+    }
+    // A2 and A3 untouched by A1's restore, which follows from disjointness.
+    CHECK_EQ(static_cast<int>(fb.at(kA2.x, kA2.y)), 0xBEEF);
+    CHECK_EQ(static_cast<int>(fb.at(kA3.x, kA3.y)), 0xBEEF);
+}

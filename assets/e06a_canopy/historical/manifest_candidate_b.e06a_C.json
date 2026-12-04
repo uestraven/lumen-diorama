@@ -1,0 +1,415 @@
+{
+  "schema": 1,
+  "candidate": "B",
+  "assets": [
+    {
+      "name": "background_b",
+      "kind": "background_rgb565",
+      "file": "m1a_review/assets/candidate_b/background.png",
+      "logical_scale": 1
+    },
+    {
+      "name": "e01_waterwheel",
+      "kind": "animation_overlay",
+      "file": "e01_waterwheel/e01_waterwheel.png",
+      "frame_width": 82,
+      "frame_height": 81,
+      "frames": 16,
+      "origin": [
+        78,
+        188
+      ],
+      "opaque": true,
+      "format": "rgb565",
+      "period_ms": 150,
+      "permitted_change_mask": "e01_waterwheel/permitted_change_mask.png",
+      "background": "m1a_review/assets/candidate_b/background.png",
+      "logical_scale": 1
+    },
+    {
+      "name": "e02_tailrace",
+      "kind": "animation_overlay",
+      "file": "e02_water/e02_tailrace.png",
+      "frame_width": 61,
+      "frame_height": 51,
+      "frames": 8,
+      "origin": [
+        86,
+        269
+      ],
+      "opaque": true,
+      "format": "rgb565",
+      "period_ms": 120,
+      "permitted_change_mask": "e02_water/e02_tailrace_mask.png",
+      "background": "m1a_review/assets/candidate_b/background.png",
+      "logical_scale": 1
+    },
+    {
+      "name": "e02_wake",
+      "kind": "animation_overlay",
+      "file": "e02_water/e02_wake.png",
+      "frame_width": 85,
+      "frame_height": 16,
+      "frames": 10,
+      "origin": [
+        104,
+        320
+      ],
+      "opaque": true,
+      "format": "rgb565",
+      "period_ms": 160,
+      "permitted_change_mask": "e02_water/e02_wake_mask.png",
+      "background": "m1a_review/assets/candidate_b/background.png",
+      "logical_scale": 1
+    },
+    {
+      "name": "e03_a_approach",
+      "kind": "animation_overlay",
+      "file": "e03_water/e03_a_approach.png",
+      "frame_width": 41,
+      "frame_height": 28,
+      "frames": 8,
+      "origin": [
+        45,
+        302
+      ],
+      "opaque": true,
+      "format": "rgb565",
+      "period_ms": 200,
+      "permitted_change_mask": "e03_water/e03_a_approach_mask.png",
+      "background": "m1a_review/assets/candidate_b/background.png",
+      "logical_scale": 1
+    },
+    {
+      "name": "e03_a_middle",
+      "kind": "animation_overlay",
+      "file": "e03_water/e03_a_middle.png",
+      "frame_width": 114,
+      "frame_height": 28,
+      "frames": 8,
+      "origin": [
+        64,
+        338
+      ],
+      "opaque": true,
+      "format": "rgb565",
+      "period_ms": 200,
+      "permitted_change_mask": "e03_water/e03_a_middle_mask.png",
+      "background": "m1a_review/assets/candidate_b/background.png",
+      "logical_scale": 1
+    },
+    {
+      "name": "e03_a_outflow",
+      "kind": "animation_overlay",
+      "file": "e03_water/e03_a_outflow.png",
+      "frame_width": 131,
+      "frame_height": 42,
+      "frames": 8,
+      "origin": [
+        348,
+        437
+      ],
+      "opaque": true,
+      "format": "rgb565",
+      "period_ms": 200,
+      "permitted_change_mask": "e03_water/e03_a_outflow_mask.png",
+      "background": "m1a_review/assets/candidate_b/background.png",
+      "logical_scale": 1
+    },
+    {
+      "name": "e03_b_bridge",
+      "kind": "animation_overlay",
+      "file": "e03_water/e03_b_bridge.png",
+      "frame_width": 100,
+      "frame_height": 55,
+      "frames": 8,
+      "origin": [
+        291,
+        380
+      ],
+      "opaque": true,
+      "format": "rgb565",
+      "period_ms": 300,
+      "permitted_change_mask": "e03_water/e03_b_bridge_mask.png",
+      "background": "m1a_review/assets/candidate_b/background.png",
+      "logical_scale": 1
+    },
+    {
+      "name": "e03_c_pool",
+      "kind": "animation_overlay",
+      "file": "e03_water/e03_c_pool.png",
+      "frame_width": 88,
+      "frame_height": 22,
+      "frames": 8,
+      "origin": [
+        83,
+        368
+      ],
+      "opaque": true,
+      "format": "rgb565",
+      "period_ms": 600,
+      "permitted_change_mask": "e03_water/e03_c_pool_mask.png",
+      "background": "m1a_review/assets/candidate_b/background.png",
+      "logical_scale": 1
+    },
+    {
+      "name": "e04_smoke",
+      "kind": "animation_overlay",
+      "file": "e04_smoke/e04_smoke.png",
+      "frame_width": 42,
+      "frame_height": 49,
+      "frames": 8,
+      "origin": [
+        318,
+        15
+      ],
+      "opaque": true,
+      "format": "rgb565",
+      "period_ms": 200,
+      "permitted_change_mask": "e04_smoke/e04_smoke_mask.png",
+      "background": "m1a_review/assets/candidate_b/background.png",
+      "logical_scale": 1
+    },
+    {
+      "name": "e05_willow",
+      "kind": "animation_overlay",
+      "element_class": "vegetation",
+      "file": "e05_vegetation/e05_willow.png",
+      "frame_width": 43,
+      "frame_height": 73,
+      "frames": 14,
+      "origin": [
+        405,
+        83
+      ],
+      "opaque": true,
+      "format": "rgb565",
+      "deduplicate": true,
+      "period_ms": 200,
+      "rest_hold_ms": 2200,
+      "phase_offset_ms": 0,
+      "permitted_change_mask": "e05_vegetation/e05_willow_mask.png",
+      "background": "m1a_review/assets/candidate_b/background.png",
+      "logical_scale": 1
+    },
+    {
+      "name": "e05_flowers",
+      "kind": "animation_overlay",
+      "element_class": "vegetation",
+      "file": "e05_vegetation/e05_flowers.png",
+      "frame_width": 40,
+      "frame_height": 35,
+      "frames": 13,
+      "origin": [
+        144,
+        432
+      ],
+      "opaque": true,
+      "format": "rgb565",
+      "deduplicate": true,
+      "period_ms": 220,
+      "rest_hold_ms": 3300,
+      "phase_offset_ms": 880,
+      "permitted_change_mask": "e05_vegetation/e05_flowers_mask.png",
+      "background": "m1a_review/assets/candidate_b/background.png",
+      "logical_scale": 1
+    },
+    {
+      "name": "e06a_canopy_main",
+      "kind": "animation_overlay",
+      "element_class": "vegetation",
+      "file": "e06a_canopy/e06a_canopy_main.png",
+      "frame_width": 92,
+      "frame_height": 48,
+      "frames": 16,
+      "origin": [
+        126,
+        26
+      ],
+      "opaque": true,
+      "format": "rgb565",
+      "deduplicate": true,
+      "period_ms": 200,
+      "rest_hold_ms": 2800,
+      "phase_offset_ms": 500,
+      "permitted_change_mask": "e06a_canopy/e06a_canopy_main_mask.png",
+      "background": "m1a_review/assets/candidate_b/background.png",
+      "logical_scale": 1
+    },
+    {
+      "name": "e06a_canopy_tip",
+      "kind": "animation_overlay",
+      "element_class": "vegetation",
+      "file": "e06a_canopy/e06a_canopy_tip.png",
+      "frame_width": 60,
+      "frame_height": 32,
+      "frames": 16,
+      "origin": [
+        218,
+        0
+      ],
+      "opaque": true,
+      "format": "rgb565",
+      "deduplicate": true,
+      "period_ms": 200,
+      "rest_hold_ms": 2800,
+      "phase_offset_ms": 0,
+      "permitted_change_mask": "e06a_canopy/e06a_canopy_tip_mask.png",
+      "background": "m1a_review/assets/candidate_b/background.png",
+      "logical_scale": 1
+    },
+    {
+      "name": "e06a_canopy_lower",
+      "kind": "animation_overlay",
+      "element_class": "vegetation",
+      "file": "e06a_canopy/e06a_canopy_lower.png",
+      "frame_width": 54,
+      "frame_height": 58,
+      "frames": 16,
+      "origin": [
+        86,
+        74
+      ],
+      "opaque": true,
+      "format": "rgb565",
+      "deduplicate": true,
+      "period_ms": 200,
+      "rest_hold_ms": 2800,
+      "phase_offset_ms": 1000,
+      "permitted_change_mask": "e06a_canopy/e06a_canopy_lower_mask.png",
+      "background": "m1a_review/assets/candidate_b/background.png",
+      "logical_scale": 1
+    }
+  ],
+  "regions": {
+    "animated": [
+      {
+        "name": "e01_waterwheel",
+        "rect": [
+          78,
+          188,
+          82,
+          81
+        ]
+      },
+      {
+        "name": "e02_tailrace",
+        "rect": [
+          86,
+          269,
+          61,
+          51
+        ]
+      },
+      {
+        "name": "e02_wake",
+        "rect": [
+          104,
+          320,
+          85,
+          16
+        ]
+      },
+      {
+        "name": "e03_a_approach",
+        "rect": [
+          45,
+          302,
+          41,
+          28
+        ]
+      },
+      {
+        "name": "e03_a_middle",
+        "rect": [
+          64,
+          338,
+          114,
+          28
+        ]
+      },
+      {
+        "name": "e03_a_outflow",
+        "rect": [
+          348,
+          437,
+          131,
+          42
+        ]
+      },
+      {
+        "name": "e03_b_bridge",
+        "rect": [
+          291,
+          380,
+          100,
+          55
+        ]
+      },
+      {
+        "name": "e03_c_pool",
+        "rect": [
+          83,
+          368,
+          88,
+          22
+        ]
+      },
+      {
+        "name": "e04_smoke",
+        "rect": [
+          318,
+          15,
+          42,
+          49
+        ]
+      },
+      {
+        "name": "e05_willow",
+        "rect": [
+          405,
+          83,
+          43,
+          73
+        ]
+      },
+      {
+        "name": "e05_flowers",
+        "rect": [
+          144,
+          432,
+          40,
+          35
+        ]
+      },
+      {
+        "name": "e06a_canopy_main",
+        "rect": [
+          126,
+          26,
+          92,
+          48
+        ]
+      },
+      {
+        "name": "e06a_canopy_tip",
+        "rect": [
+          218,
+          0,
+          60,
+          32
+        ]
+      },
+      {
+        "name": "e06a_canopy_lower",
+        "rect": [
+          86,
+          74,
+          54,
+          58
+        ]
+      }
+    ]
+  },
+  "region_scale": 1
+}

@@ -193,28 +193,6 @@
       "logical_scale": 1
     },
     {
-      "name": "e05_canopy",
-      "kind": "animation_overlay",
-      "element_class": "vegetation",
-      "file": "e05_vegetation/e05_canopy.png",
-      "frame_width": 40,
-      "frame_height": 33,
-      "frames": 14,
-      "origin": [
-        159,
-        35
-      ],
-      "opaque": true,
-      "format": "rgb565",
-      "deduplicate": true,
-      "period_ms": 220,
-      "rest_hold_ms": 3100,
-      "phase_offset_ms": 440,
-      "permitted_change_mask": "e05_vegetation/e05_canopy_mask.png",
-      "background": "m1a_review/assets/candidate_b/background.png",
-      "logical_scale": 1
-    },
-    {
       "name": "e05_flowers",
       "kind": "animation_overlay",
       "element_class": "vegetation",
@@ -233,6 +211,72 @@
       "rest_hold_ms": 3300,
       "phase_offset_ms": 880,
       "permitted_change_mask": "e05_vegetation/e05_flowers_mask.png",
+      "background": "m1a_review/assets/candidate_b/background.png",
+      "logical_scale": 1
+    },
+    {
+      "name": "e06a_canopy_main",
+      "kind": "animation_overlay",
+      "element_class": "vegetation",
+      "file": "e06a_canopy/e06a_canopy_main.png",
+      "frame_width": 92,
+      "frame_height": 48,
+      "frames": 16,
+      "origin": [
+        126,
+        26
+      ],
+      "opaque": true,
+      "format": "rgb565",
+      "deduplicate": true,
+      "period_ms": 200,
+      "rest_hold_ms": 2800,
+      "phase_offset_ms": 500,
+      "permitted_change_mask": "e06a_canopy/e06a_canopy_main_mask.png",
+      "background": "m1a_review/assets/candidate_b/background.png",
+      "logical_scale": 1
+    },
+    {
+      "name": "e06a_canopy_tip",
+      "kind": "animation_overlay",
+      "element_class": "vegetation",
+      "file": "e06a_canopy/e06a_canopy_tip.png",
+      "frame_width": 60,
+      "frame_height": 32,
+      "frames": 16,
+      "origin": [
+        218,
+        0
+      ],
+      "opaque": true,
+      "format": "rgb565",
+      "deduplicate": true,
+      "period_ms": 200,
+      "rest_hold_ms": 2800,
+      "phase_offset_ms": 0,
+      "permitted_change_mask": "e06a_canopy/e06a_canopy_tip_mask.png",
+      "background": "m1a_review/assets/candidate_b/background.png",
+      "logical_scale": 1
+    },
+    {
+      "name": "e06a_canopy_lower",
+      "kind": "animation_overlay",
+      "element_class": "vegetation",
+      "file": "e06a_canopy/e06a_canopy_lower.png",
+      "frame_width": 54,
+      "frame_height": 58,
+      "frames": 16,
+      "origin": [
+        86,
+        74
+      ],
+      "opaque": true,
+      "format": "rgb565",
+      "deduplicate": true,
+      "period_ms": 200,
+      "rest_hold_ms": 2800,
+      "phase_offset_ms": 1000,
+      "permitted_change_mask": "e06a_canopy/e06a_canopy_lower_mask.png",
       "background": "m1a_review/assets/candidate_b/background.png",
       "logical_scale": 1
     }
@@ -330,21 +374,39 @@
         ]
       },
       {
-        "name": "e05_canopy",
-        "rect": [
-          159,
-          35,
-          40,
-          33
-        ]
-      },
-      {
         "name": "e05_flowers",
         "rect": [
           144,
           432,
           40,
           35
+        ]
+      },
+      {
+        "name": "e06a_canopy_main",
+        "rect": [
+          126,
+          26,
+          92,
+          48
+        ]
+      },
+      {
+        "name": "e06a_canopy_tip",
+        "rect": [
+          218,
+          0,
+          60,
+          32
+        ]
+      },
+      {
+        "name": "e06a_canopy_lower",
+        "rect": [
+          86,
+          74,
+          54,
+          58
         ]
       }
     ]

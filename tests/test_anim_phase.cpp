@@ -1026,3 +1026,274 @@ LUMEN_TEST(anim_phase, twelve_elements_align_far_more_rarely_than_nine) {
     }
     CHECK_LE(most, 12);
 }
+
+// --- E06-A: the passing breeze --------------------------------------------
+//
+// Three regions, ONE cycle, ordered offsets. The gust travels outward from the
+// trunk: A3 leads A1 by 500 ms, A1 leads A2 by 500 ms. A LARGER offset leads,
+// because it is added before the modulo - which is the counter-intuitive part
+// and the reason it is asserted rather than described.
+
+namespace {
+
+constexpr std::uint8_t kA1Seq[] = {0, 0, 0, 1, 2, 3, 4, 5, 4, 6, 7, 8, 0, 0, 0, 0};
+constexpr std::uint8_t kA2Seq[] = {0, 0, 1, 2, 3, 4, 5, 6, 5, 7, 8, 9, 0, 0, 0, 0};
+constexpr std::uint8_t kA3Seq[] = {0, 0, 1, 2, 3, 4, 5, 6, 5, 7, 8, 9, 0, 0, 0, 0};
+
+AnimPhase breeze(const std::uint8_t* seq, int frames, std::uint32_t offset) {
+    AnimPhase a{};
+    a.period_ms = 200;
+    a.frames = frames;
+    a.sequence = seq;
+    a.steps = 16;
+    a.rest_hold_ms = 2800;
+    a.offset_ms = offset;
+    return a;
+}
+AnimPhase a1() { return breeze(kA1Seq, 9, 500); }
+AnimPhase a2() { return breeze(kA2Seq, 10, 0); }
+AnimPhase a3() { return breeze(kA3Seq, 10, 1000); }
+
+}  // namespace
+
+LUMEN_TEST(anim_phase, the_breeze_shares_one_exact_six_second_cycle) {
+    // 16 x 200 + 2,800 = 6,000, for all three. Written as the arithmetic so a
+    // changed phase duration cannot keep a stale cycle length.
+    const AnimPhase els[] = {a1(), a2(), a3()};
+    for (const AnimPhase& a : els) {
+        CHECK_EQ(static_cast<int>(a.gust_ms()), 3200);
+        CHECK_EQ(static_cast<int>(a.loop_ms()), 6000);
+        CHECK_EQ(static_cast<int>(a.period_ms), 200);
+        CHECK_EQ(a.logical_steps(), 16);
+        CHECK_EQ(static_cast<int>(a.rest_hold_ms), 2800);
+    }
+    // One cycle, not three: equal in every term, not merely equal in total.
+    CHECK_EQ(static_cast<int>(a1().loop_ms()), static_cast<int>(a2().loop_ms()));
+    CHECK_EQ(static_cast<int>(a2().loop_ms()), static_cast<int>(a3().loop_ms()));
+}
+
+LUMEN_TEST(anim_phase, a_larger_offset_LEADS_which_is_what_makes_the_gust_travel) {
+    // THE CONVENTION, asserted because it is counter-intuitive: the offset is
+    // added before the modulo, so an element with a larger offset is FURTHER
+    // ALONG its cycle and therefore moves EARLIER.
+    const AnimPhase lower = a3();   // offset 1000, leads
+    const AnimPhase main = a1();    // offset  500
+    const AnimPhase tip = a2();     // offset    0, trails
+
+    // At any instant, A3 is 500 ms further through its cycle than A1.
+    for (std::uint64_t t = 0; t < 6000; t += 7) {
+        CHECK_EQ(phase_at(lower, t), phase_at(main, t + 500));
+        CHECK_EQ(phase_at(main, t), phase_at(tip, t + 500));
+    }
+    // Equivalently: whatever A2 shows at t, A1 showed 500 ms earlier and A3
+    // 1,000 ms earlier. That IS the gust travelling outward from the trunk.
+    CHECK_EQ(static_cast<int>(lower.offset_ms), static_cast<int>(main.offset_ms) + 500);
+    CHECK_EQ(static_cast<int>(main.offset_ms), static_cast<int>(tip.offset_ms) + 500);
+}
+
+LUMEN_TEST(anim_phase, the_breeze_departs_in_trunk_outward_order) {
+    // The observable consequence of the offsets, and it is NOT simply "500 ms
+    // apart".
+    //
+    // The offsets are exactly 500 ms apart, which the previous test proves. But
+    // what an observer sees is each region LEAVING REST, and that also depends
+    // on how many leading rest steps its authored sequence has: A1's sequence
+    // starts {0,0,0,1,...} while A2's and A3's start {0,0,1,...}, so A1 begins
+    // moving one 200 ms step later than its offset alone would suggest.
+    //
+    // Taking A3's departure as the origin, the visible spacing is therefore
+    // 700 ms then 300 ms rather than 500 and 500. The ORDER is exactly as
+    // approved - A3, then A1, then A2, outward from the trunk - and that is
+    // what the owner's brief asks to be confirmed.
+    auto first_moving_phase = [](const std::uint8_t* seq, int steps) {
+        for (int i = 0; i < steps; ++i) {
+            if (seq[i] != 0) {
+                return i;
+            }
+        }
+        return -1;
+    };
+    const int k_a1 = first_moving_phase(kA1Seq, 16);
+    const int k_a2 = first_moving_phase(kA2Seq, 16);
+    const int k_a3 = first_moving_phase(kA3Seq, 16);
+    CHECK_EQ(k_a1, 3);  // one more leading rest step than the other two
+    CHECK_EQ(k_a2, 2);
+    CHECK_EQ(k_a3, 2);
+
+    // Departure instant within the shared 6,000 ms cycle, from a common origin.
+    auto departs_at = [](int k, std::uint32_t offset) {
+        return static_cast<int>((static_cast<std::uint32_t>(k) * 200u + 6000u - offset) % 6000u);
+    };
+    const int d_a3 = departs_at(k_a3, 1000);
+    const int d_a1 = departs_at(k_a1, 500);
+    const int d_a2 = departs_at(k_a2, 0);
+    CHECK_EQ(d_a3, 5400);
+    CHECK_EQ(d_a1, 100);
+    CHECK_EQ(d_a2, 400);
+
+    // Relative to A3, which leads.
+    const int rel_a1 = (d_a1 - d_a3 + 6000) % 6000;
+    const int rel_a2 = (d_a2 - d_a3 + 6000) % 6000;
+    CHECK_EQ(rel_a1, 700);
+    CHECK_EQ(rel_a2, 1000);
+    // The ORDER is the approved one: A3, then A1, then A2.
+    CHECK_LT(0, rel_a1);
+    CHECK_LT(rel_a1, rel_a2);
+}
+
+LUMEN_TEST(anim_phase, pause_resume_and_reconfigure_cannot_break_the_breeze) {
+    // The coordination is STRUCTURAL: the phase is derived from absolute
+    // elapsed time plus a fixed offset, so there is no per-element start
+    // instant to get out of step. This exercises every operation the console
+    // offers and checks the relationship afterwards.
+    PhaseTracker lower(a3()), main(a1()), tip(a2());
+    auto in_step = [&](std::uint64_t t) {
+        // Compare against the pure function, which is the definition.
+        return lower.frame() == frame_at(a3(), t) && main.frame() == frame_at(a1(), t) &&
+               tip.frame() == frame_at(a2(), t);
+    };
+    for (std::uint64_t t = 0; t < 2000; t += 33) {
+        lower.advance(t); main.advance(t); tip.advance(t);
+    }
+    CHECK(in_step(1980));
+
+    // Pause one, run on, resume it.
+    main.pause();
+    for (std::uint64_t t = 2000; t < 4000; t += 33) {
+        lower.advance(t); main.advance(t); tip.advance(t);
+    }
+    main.resume();
+    for (std::uint64_t t = 4000; t < 4200; t += 33) {
+        lower.advance(t); main.advance(t); tip.advance(t);
+    }
+    CHECK(in_step(4191));
+
+    // Hold a fixed frame on another, then resume.
+    tip.hold(5);
+    CHECK_EQ(tip.frame(), 5);
+    tip.resume();
+    for (std::uint64_t t = 4200; t < 4500; t += 33) {
+        lower.advance(t); main.advance(t); tip.advance(t);
+    }
+    CHECK(in_step(4488));
+
+    // Reconfigure all three from their approved timings - what `env defaults`
+    // does - and check the relationship survives.
+    lower.configure(a3()); main.configure(a1()); tip.configure(a2());
+    for (std::uint64_t t = 4500; t < 5000; t += 33) {
+        lower.advance(t); main.advance(t); tip.advance(t);
+    }
+    CHECK(in_step(4983));
+    for (int i = 0; i < 3; ++i) {
+        CHECK_EQ(static_cast<int>(lower.anim().offset_ms), 1000);
+        CHECK_EQ(static_cast<int>(main.anim().offset_ms), 500);
+        CHECK_EQ(static_cast<int>(tip.anim().offset_ms), 0);
+    }
+}
+
+LUMEN_TEST(anim_phase, the_breeze_rests_for_2800ms_writing_nothing) {
+    // 16 steps of 200 ms then a 2,800 ms hold. Across the hold at 30 FPS - 84
+    // updates - the element must report exactly zero changes.
+    const AnimPhase a = a2();  // offset 0, so the cycle starts at t = 0
+    PhaseTracker t;
+    t.configure(a);
+    t.advance(3000);  // inside the gust's last steps
+    // Step to the start of the hold and across it.
+    t.advance(3200);
+    CHECK_EQ(t.frame(), 0);
+    const std::uint32_t before = t.changes();
+    int redraws = 0;
+    for (std::uint64_t ms = 3233; ms < 6000; ms += 33) {
+        if (t.advance(ms)) {
+            ++redraws;
+        }
+    }
+    CHECK_EQ(redraws, 0);
+    CHECK_EQ(t.changes(), before);
+    CHECK_EQ(t.frame(), 0);
+}
+
+LUMEN_TEST(anim_phase, forced_and_natural_draws_are_counted_apart) {
+    // `env on` forces every element to draw in one update and produces exactly
+    // the dirty-area figure a natural all-element alignment would. The one
+    // observation of the predicted worst case at twelve elements could not be
+    // attributed for want of this distinction.
+    PhaseTracker t;
+    t.configure(a1());
+
+    // First advance after configure: the element was not running, so the draw
+    // is FORCED however the clock happens to stand.
+    const PhaseTracker::Advance first = t.advance_reason(1200);
+    CHECK(first == PhaseTracker::Advance::kForced);
+    CHECK_EQ(static_cast<int>(t.forced_draws()), 1);
+    CHECK_EQ(static_cast<int>(t.natural_draws()), 0);
+    // And no skips were charged for it.
+    CHECK_EQ(static_cast<int>(t.skips()), 0);
+
+    // Now run it: the clock crossing a boundary is NATURAL.
+    int natural = 0, forced = 0;
+    for (std::uint64_t ms = 1233; ms < 7200; ms += 33) {
+        switch (t.advance_reason(ms)) {
+            case PhaseTracker::Advance::kNatural: ++natural; break;
+            case PhaseTracker::Advance::kForced: ++forced; break;
+            case PhaseTracker::Advance::kNone: break;
+        }
+    }
+    CHECK_LT(0, natural);
+    CHECK_EQ(forced, 0);
+    CHECK_EQ(static_cast<int>(t.natural_draws()), natural);
+    CHECK_EQ(static_cast<int>(t.forced_draws()), 1);
+
+    // A bare force_redraw() with no frame change is FORCED and does not move
+    // the frame.
+    const int frame_before = t.frame();
+    t.force_redraw();
+    CHECK(t.advance_reason(7200) == PhaseTracker::Advance::kForced);
+    CHECK_EQ(t.frame(), frame_before);
+    CHECK_EQ(static_cast<int>(t.forced_draws()), 2);
+}
+
+LUMEN_TEST(anim_phase, resetting_statistics_does_not_disturb_the_clocks) {
+    // `env reset` zeroes the combined statistics. The counters inside a tracker
+    // are separate from its phase, so this checks the property the console
+    // relies on: nothing about resetting can move an element.
+    PhaseTracker lower(a3()), main(a1()), tip(a2());
+    for (std::uint64_t t = 0; t < 3000; t += 33) {
+        lower.advance(t); main.advance(t); tip.advance(t);
+    }
+    const int fl = lower.frame(), fm = main.frame(), ft = tip.frame();
+    // There is no tracker-level reset by design - the statistics live in
+    // EnvStats - so the strongest available statement is that the frames are a
+    // pure function of the clock and therefore unaffected by anything that
+    // does not touch the clock.
+    CHECK_EQ(fl, frame_at(a3(), 2970));
+    CHECK_EQ(fm, frame_at(a1(), 2970));
+    CHECK_EQ(ft, frame_at(a2(), 2970));
+}
+
+LUMEN_TEST(anim_phase, fourteen_elements_and_the_retired_canopy_is_gone) {
+    // The fourteen-element combined pattern. The E05 canopy's 6,180 ms cycle
+    // carried a factor of 103 and gave 11.02 days; retiring it and replacing
+    // it with three 6,000 ms regions returns the pattern to the other eleven
+    // elements' own 9,240,000 ms - 2.57 hours.
+    //
+    // That is a LOSS of a number nobody engineered, not a regression: the owner
+    // directed that timing must not be changed to optimise the mathematical
+    // repetition period, and 2.57 hours is already far beyond anything an
+    // observer could learn.
+    const std::uint32_t loops[14] = {2400, 960, 1600, 1600, 1600, 1600, 2400,
+                                     4800, 1600, 5000, 6160, 6000, 6000, 6000};
+    std::uint64_t acc = 1;
+    for (std::uint32_t v : loops) {
+        std::uint64_t a = acc, b = v;
+        while (b != 0) {
+            const std::uint64_t r = a % b;
+            a = b;
+            b = r;
+        }
+        acc = acc / a * v;
+    }
+    CHECK_EQ(static_cast<int>(acc / 1000u), 9240);  // 9,240,000 ms
+    // And the three canopy cycles divide it, which is why they add nothing.
+    CHECK_EQ(static_cast<int>(acc % 6000u), 0);
+}
