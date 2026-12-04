@@ -1165,11 +1165,25 @@ every time and **a character walking diagonally away would face sideways.**
 | | |
 |---|---|
 | **Severity** | Low — found by arithmetic before any artwork exists, and the fix is one constant |
-| **Status** | Open. **Identified before production**, which is the point |
+| **Status** | **CLOSED 2026-12-04** for the arithmetic; the capacity remains **unexercised on hardware**. `kMaxDirtyRegions` is **40**, and the largest planned workload is **23** |
+
+**As re-counted against the real element set**, 2026-12-04:
 
 | | |
 |---|---|
-| `kMaxDirtyRegions` | **24** |
+| `kMaxDirtyRegions` | **40** |
+| Nine accepted environmental elements | **9** |
+| Four proposed vegetation elements (E05) | **4** |
+| Ten characters | **10** — contact shadows stay inside the mover's rectangle |
+| **Total** | **23** |
+
+**The original count below was made before the element set existed** and assumed
+two rectangles per character and seven environmental regions. It is kept because
+the margin it bought is the reason 23 is comfortable.
+
+| | |
+|---|---|
+| `kMaxDirtyRegions` then | **24** |
 | Ten characters | **20** rectangles — previous and current position each |
 | Environmental elements E01–E05 | **7** regions |
 | **Total** | **27** |
@@ -1196,7 +1210,25 @@ silently become wrong again as elements are added.
 | | |
 |---|---|
 | **Severity** | Medium — it is the first worst case in this project to coincide with a limit |
-| **Status** | Open, **unmeasured.** A named acceptance measurement |
+| **Status** | Open, **still unmeasured.** Twice partly closed by observation: the owner looked for the alignment artefact at **eight** elements (12.32%) and at **nine** (13.22%) and did not see it. **No quantitative figure has ever been supplied** |
+
+### Where the projection stands after E04, 2026-12-04
+
+Every accepted element is an **opaque RGB565 tile**: 2 B per dirty pixel and no
+background read. That is a cheaper mix than this risk originally assumed, and it
+moved the projection **down** even as the element count rose.
+
+| | Dirty px | Share | Flash read at 30 FPS |
+|---|---|---|---|
+| Nine accepted elements, worst | 30,449 | 13.22% | **1.83 MB/s** |
+| + E05-A willow (pilot) | 38,449 | 16.69% | 2.31 MB/s |
+| + four vegetation elements | 52,105 | 22.62% | 3.13 MB/s |
+| **+ ten characters** | **69,785** | **30.29%** | **4.65 MB/s** — equivalent to **33.6%** coverage |
+
+**So the worst case is now 34% above the costed 3.46 MB/s point rather than
+58%**, and the reason is the format decision, not optimism. It remains
+**calculated**, and the measurement that would settle it is still the one the
+register has been asking for since E01.
 
 | | Dirty px | Share of panel |
 |---|---|---|
@@ -1307,6 +1339,20 @@ a mismatch repeats eight times. The compensating check is the moving-footprint
 report: pixels that differ across frames reveal whether the stationary part was
 authored from one fixed plate.
 
+### E05 is the case this risk was written for, 2026-12-04
+
+The waterwheel turned out not to need reconstruction in the feared sense: it
+occupies a fixed footprint and its tile simply carries it. **Vegetation is
+different, and it is the real instance.**
+
+| | |
+|---|---|
+| What is reconstructed | **Whatever is behind a frond that sways off a pixel.** The background contains the frond, not what is behind it — `M1A_E05_CONTRACT.md` §4a |
+| How much | Only inside the permitted-change mask; the proposed willow rectangle is 8,000 px of which 33.6% is foliage |
+| Why the seam risk is **lower** here | **Frame 0 must be byte-identical to the approved background crop**, whole rectangle. So the rectangle's edges are proven exact at rest, and any mismatch is a difference between a sway frame and a proven-correct rest frame rather than between artwork and its surroundings |
+| Why it is **not** eliminated | A frond's interior can still be reconstructed wrongly — too flat, wrong hue, a hard edge where a soft one belongs. **That is an artistic judgement on the panel, not a check** |
+| **What makes it canonical** | Once approved, those pixels *are* the scene behind that foliage. They are reviewed as artwork, not accepted as a side effect |
+
 ---
 
 ## R41 — RGB565 animation overlays are not supported, and the waterwheel needs them
@@ -1347,3 +1393,74 @@ approved Candidate B background contains:
 third branch in one `if` chain in the build path, plus the `AssetFormat` the
 engine already has — `AssetImage` supports `kRgb565` today because the
 backgrounds use it.
+
+---
+
+## R42 — Resting vegetation built from duplicate frames does not rest
+
+| | |
+|---|---|
+| **Severity** | **Medium-high, and invisible.** The defect is a permanent cost that produces no symptom an observer can see |
+| **Status** | **Identified before implementation**, 2026-12-04. Fix specified, not implemented |
+
+The owner requires vegetation that *"responds to a gentle breeze rather than
+remaining in perpetual motion"*. The obvious implementation needs no code at all:
+a long atlas in which most frames are copies of the rest frame.
+
+**It does not work, and the reason is a detail of the renderer rather than of the
+artwork.** The dirty-region test compares the **phase index**, not the pixels:
+
+```
+    if (next_phase != current_phase) mark_dirty(rect);
+```
+
+Two successive phases holding identical images have **different indices**, so
+the element redraws its entire rectangle — writing pixels identical to the ones
+already there.
+
+| | |
+|---|---|
+| Willow at rest, 24-frame atlas, 250 ms | **8,000 px redrawn every 250 ms, forever** |
+| Four vegetation elements at rest | **21,656 px per period, forever** |
+| Visible symptom | **None.** The scene looks right |
+| What is actually consumed | Flash bandwidth, SRAM traffic, composition time and dirty-region slots — permanently, for nothing |
+
+> **Rest would become the most expensive state in the scene while pretending to
+> be the cheapest.** It also duplicates identical frames in flash.
+
+**Fix:** a phase → frame **sequence** — an optional list of frame indices in
+`lumen::AnimPhase`, with the dirty test comparing the **mapped** frame.
+`M1A_E05_CONTRACT.md` §6c. Rest becomes **zero** redraws, repetition becomes
+free in flash, and on the worked 24-step cycle it removes **42%** of the
+redraws. It is one array index in `engine/`, so it is host-testable.
+
+**Mitigation beyond the mechanism:** a host test asserting that an element
+holding a repeated frame reports **no** phase change, so this cannot silently
+regress when an element is added.
+
+---
+
+## R43 — Vegetation sway amplitude cannot be judged before hardware
+
+| | |
+|---|---|
+| **Severity** | Medium — a wrong amplitude is a re-commission, not a code change |
+| **Status** | Open, and **not closable by any analysis.** A named physical check |
+
+At native 1×, a willow frond is about 40 px long. The sway amplitude is a choice
+between a small number of whole pixels, and **both failure modes are plausible**:
+
+| | |
+|---|---|
+| **Too small** | 1 px of tip movement is a 2.5% displacement. It may be invisible at desk distance — in which case the element costs 8,000 px of worst-case dirty area and buys nothing |
+| **Too large** | 3–4 px may read as *wobble* rather than breeze, which is worse than stillness in a scene whose whole purpose is calm |
+| What decides it | **Only the panel.** There is no measurement, and the E04 precedent is instructive: 525 changed pixels (0.23% of the panel) *did* read as atmosphere, and nobody could predict that either |
+
+**Mitigation:** the art prompt asks for **two amplitudes as separate atlases**
+where the art agent is unsure, turning a judgement call into a side-by-side
+comparison on the board. That is what settled the smoke variants, and it costs
+flash only.
+
+**Related:** R19 (the shimmer mechanism was never instrumentally established) is
+the standing reminder that a visual judgement is not a measurement, in either
+direction.

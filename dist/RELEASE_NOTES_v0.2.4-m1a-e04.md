@@ -1,6 +1,12 @@
 # LUMEN v0.2.4 — M1-A E04 Chimney Smoke
 
-**Pre-release. Physical validation pending.**
+**PHYSICALLY ACCEPTED 2026-12-04.** All twelve owner-reported checks passed,
+background restoration checksum matches, 30-minute soak completed.
+`docs/milestones/M1A_E04_ACCEPTANCE.md`.
+
+**Quantitative telemetry was not supplied** — application rate, skipped phases,
+worst framebuffer write, DMA errors, stall recoveries, stack high-water and heap
+base/limit remain **unavailable**. `docs/milestones/M1A_OUTSTANDING_VALIDATION.md`.
 
 Nine environmental animations on Candidate B: the complete water system, plus
 continuous smoke from the cottage chimney. **The first thing in Willowbrook that

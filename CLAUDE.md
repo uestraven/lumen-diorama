@@ -105,7 +105,7 @@ implementation detail, and needs the owner's agreement.
 | Milestone | Scope |
 |---|---|
 | **M0** | Dev environment, hardware investigation, diagnostic firmware, host tests, physical validation package. **COMPLETE — Gate B passed 2026-12-03. `docs/milestones/M0_FINAL_REPORT.md`.** |
-| M1 | Rendering engine and first Willowbrook scene. **Current milestone.** M1-A **nine environmental animations implemented - water system accepted, E04 chimney smoke awaiting physical validation** (`docs/milestones/M1A_E04_PHYSICAL_VALIDATION.md`): static comparison validated on hardware (`docs/milestones/M1A_PHYSICAL_VALIDATION.md`), **artistic selection pending**, animation formats confirmed (`docs/art/M1A_ANIMATION_SPEC.md`); then M1-B asset architecture, M1-C production renderer, M1-D artistic proof of concept. |
+| M1 | Rendering engine and first Willowbrook scene. **Current milestone.** M1-A **nine environmental animations PHYSICALLY ACCEPTED** — water system and chimney smoke (`docs/milestones/M1A_E04_ACCEPTANCE.md`); **E05 vegetation prepared and at the art-agent handoff, not commissioned** (`docs/art/M1A_E05_CONTRACT.md`); static comparison validated on hardware (`docs/milestones/M1A_PHYSICAL_VALIDATION.md`), **artistic selection pending**, animation formats confirmed (`docs/art/M1A_ANIMATION_SPEC.md`); then M1-B asset architecture, M1-C production renderer, M1-D artistic proof of concept. |
 | M2 | Village construction and environment art. |
 | M3 | Inhabitant simulation: occupations, routines, needs. |
 | M4 | Time, weather, seasons, events. |
@@ -113,7 +113,7 @@ implementation detail, and needs the owner's agreement.
 | M6 | Enclosure design and fabrication. |
 | M7 | Battery-operation evaluation and the production configuration mechanism. `docs/architecture/POWER_AND_TIME.md`. |
 
-**M0 is closed. M1-A stops at the E04 physical validation handoff.**
+**M0 is closed. M1-A stops at the E05 art-agent handoff.**
 Do not begin M1-B, M1-C or M1-D, and do not make the artistic selection — that
 is the owner's.
 
@@ -275,6 +275,14 @@ alternatives rejected. The existing ones:
 | **Smoke PLAYBACK is separate from smoke ACTIVATION POLICY.** The seam is `env_smoke_set_active()`; M4 replaces a caller, never the renderer | `docs/architecture/M4_SMOKE_ACTIVATION.md` |
 | **Nothing in the smoke path may consult the RTC** - smoke stopping because the clock is unset would be a visible symptom of a missing battery, which POWER_AND_TIME forbids | `M4_SMOKE_ACTIVATION.md` §2 |
 | **Do not change approved timings merely to extend a mathematical repetition period** | Owner decision, `M1A_E04_PHYSICAL_VALIDATION.md` §3 |
+| **A MASKED OVERLAY CANNOT MOVE A LEAF** - the approved background, behind a frond, *contains the frond*. There is no "behind the foliage" layer anywhere in the project, so a restore writes the frond back. Masked overlays can make vegetation shimmer; only an opaque tile can make it move | `docs/art/M1A_E05_CONTRACT.md` §4a |
+| **A pixel that moving foliage vacates is AUTHORED, not derived** - the art agent paints what is behind each frond, inside the permitted-change mask, and once approved that *is* the scene behind that foliage | `M1A_E05_CONTRACT.md` §4b |
+| **A vegetation element's frame 0 must be byte-identical to the approved background crop, over the WHOLE rectangle** - rest *is* the approved art, disabling is trivially exact, and the sway cannot leave a residue | `M1A_E05_CONTRACT.md` §4c |
+| **"Resting vegetation" built from duplicate atlas frames does not rest** - the dirty test compares the phase INDEX, so identical successive frames still redraw the whole rectangle. Rest becomes the most expensive state in the scene pretending to be the cheapest | `M1A_E05_CONTRACT.md` §6b |
+| **Quiet intervals need a phase-to-frame SEQUENCE, not duplicate frames** - one array index in the engine; rest costs zero redraws, repetition costs zero flash, and it is neither deformation nor procedural geometry | `M1A_E05_CONTRACT.md` §6c |
+| **Vegetation already inside a locked rectangle is unavailable** - 444 foliage px sit inside the nine accepted rectangles and every one is already proven stationary. Disjointness forbids claiming them, and two elements writing one pixel on two clocks flickers at the beat frequency | `M1A_E05_CONTRACT.md` §3a |
+| **A wind state SELECTS between authored sequences; it never scales, shears or deforms a frame at run time** | `docs/architecture/M4_WIND_STATE.md` |
+| **Nothing in the vegetation path may consult the RTC either** - same reason as smoke | `M4_WIND_STATE.md` §4 |
 | **The cottage chimney is CAPPED** - vent slots beneath the cap, not an open flue. Smoke must leave the vents, not materialise above the cap | `M1A_E04_CONTRACT.md` §1 |
 | **Evidence supplied or not supplied; nothing is marked passed because a later review went well** | `docs/milestones/M1A_OUTSTANDING_VALIDATION.md` |
 | **Each element has its OWN clock; the combined pattern repeats only at 4,800 ms** - a shared clock would make the water pulse in time with the wheel | `firmware/renderer/environment.h` |
@@ -403,9 +411,16 @@ When you make a new one, add a row and write the rationale next to the code.
   renderer.** A 3-direction `mirror_left_from_right` sheet validates, builds and
   renders wrongly. Do not rely on it - and for characters it is excluded anyway,
   since the owner requires independently authored left and right artwork.
-- **The importer does not reject unknown manifest keys**, so a manifest carrying
-  `walk_phase_px` validates, builds, and has the value **silently dropped**.
-  Worse than an error, because there is no failure - only an absence (risk R35).
+- **The importer rejects unknown manifest keys** (`ENTRY_KEYS`, risk R35 closed).
+  So adding a key to a manifest is a two-part change: a manifest carrying
+  `sequence` or `class` fails the build until the importer learns it. **That is
+  the intended behaviour** - it was deliberately made an error rather than a
+  silent drop.
+- **The importer does not check that an atlas's frames are unique.** That check
+  lives in the per-delivery verification scripts, not in the build. Do not cite
+  "all frames unique" as a build-time property - and for vegetation, repeated
+  frames are the *mechanism*, so uniqueness must be reported rather than
+  required.
 - **Cadence is fixed by speed and stride together**, so slowing a character
   without shortening its stride does not make it calm, it makes it unnatural.
   With the approved 40 px stride, `steps/min = 120 x speed / 40`: 33.33 px/s is
@@ -432,19 +447,23 @@ When you make a new one, add a row and write the rationale next to the code.
   still - the M0-F defect class. Animate water as a **masked** overlay
   (`opaque: false`) so the background supplies the still parts and a phase change
   cannot touch them.
-- **`kMaxDirtyRegions` is 24, and ten characters plus five environmental elements
-  need 27.** Raise it to 40 (+256 B of STACK - the list is a local in visual_tick(), not a global) before the combined workload exists, or
-  overflow silently widens regions and inflates every measurement (risk R38).
+- **`kMaxDirtyRegions` is 40** (+256 B of STACK - the list is a local in
+  `visual_tick()`, not a global), raised from 24 before the combined workload
+  existed. Nine environmental elements plus four proposed vegetation elements
+  plus ten characters is **23**, which retires R38's arithmetic - but the
+  capacity is **unexercised on hardware**, and overflow would silently widen
+  regions and inflate every measurement.
 - **Dirty-area coverage is not comparable to a flash-bandwidth figure.** The
   plan's "25% of the panel = 3.5 MB/s" assumed 2 B/px, background reads only.
   The real workload reads background **plus** an indexed source byte over most of
   the area, while an opaque RGB565 tile reads 2 B and **no background**. Account
   per element, then restate in a single convention before comparing anything
   (risk R39).
-- **`animation_overlay` assets are always stored indexed.** The build path tests
-  for `background_rgb565` and `occlusion_mask`; everything else falls through to
-  `quantise_palette()`, so **raw RGB565 overlays are not supported at all**
-  (risk R41).
+- **`animation_overlay` assets accept `format: "rgb565"` as well as indexed**
+  (`OVERLAY_FORMATS`, risk R41 closed). All nine accepted elements are raw
+  RGB565, because an indexed tile cannot preserve pixel-identity against a
+  background with 2,369 distinct colours in one crop. **Indexed remains the
+  default**, so a new overlay that omits `format` is quantised.
 - **Anything composed directly into the framebuffer is visible half-finished.**
   There is no moment when the scanout is not reading it. Compose into staging
   and copy the finished region in.
