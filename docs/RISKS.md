@@ -1209,6 +1209,21 @@ every time and **a character walking diagonally away would face sideways.**
 | Ten inhabitants, two rectangles each | **+20 -> 58** |
 | `kMaxDirtyRegions` | **40** |
 
+**Re-counted for the E06-B assessment**, 2026-12-04, with the element set now at
+fourteen:
+
+| | Rectangles before merging |
+|---|---|
+| Fourteen environmental elements | **14** |
+| + one butterfly (previous + current) | **16** |
+| + two butterflies | **18** |
+| **+ ten inhabitants** | **38 of 40 - at the limit** |
+
+**Two butterflies and ten inhabitants is 38 of 40.** And the stack projection
+is now measured rather than extrapolated: core-0 high-water was **2,240 B of
+8,192** at twelve elements, so raising the limit to 64 (+384 B) projects
+**2,624 B - 32.0%**.
+
 **Moving objects cost two rectangles each** - the position vacated and the
 position occupied - which is what the environment's twelve static rectangles do
 not. That doubling is the whole of the overrun.
@@ -1542,7 +1557,26 @@ regress when an element is added.
 | | |
 |---|---|
 | **Severity** | Medium — a wrong amplitude is a re-commission, not a code change |
-| **Status** | **ANSWERED by the owner 2026-12-04, per element** - and the answer was not the one the risk predicted |
+| **Status** | **CLOSED 2026-12-04.** Answered twice, and the second answer validated the first as a design tool |
+
+### Closed by the E06-A acceptance
+
+| | Moving footprint | Owner |
+|---|---|---|
+| E05-B canopy | **195 px** | **too subtle** |
+| E05-C flowers | 404 px | appropriate |
+| **E06-A, three regions** | **2,363 px** | **clearly visible, appropriate** |
+| **of which A3 alone** | **527 px**, against a **hillside** backdrop | **clearly visible** |
+
+**A3 is the data point that closes this.** It was flagged twice before the
+artwork existed - below the 600 px design target, and set against hazy hill
+rather than open sky so the same displacement should read less strongly. **It
+read anyway.** So 527 px against an unfavourable backdrop is sufficient, which
+narrows the threshold further than the E05 review could and makes the
+footprint criterion a usable design tool rather than an explanation after the
+fact.
+
+### The original analysis
 
 ### The panel's verdict, and the correction it forces
 
@@ -1736,7 +1770,12 @@ ever been reported. It bounds what the measurement proves.
 | | |
 |---|---|
 | **Severity** | **Medium, and it has already cost this project five milestones of telemetry** |
-| **Status** | **CLOSED IN THE FIRMWARE 2026-12-04** by `env brief`. **Not yet proven by a capture** - the first owner session using it will settle that |
+| **Status** | **CLOSED 2026-12-04, and PROVEN BY A CAPTURE.** The owner's E06-A session reported the **`END` marker present** |
+
+> **"The `END` marker was present" is exactly the claim this risk makes and no
+> more.** It establishes that the format survives a real session. It says
+> nothing about what the report contained - and in fact **no figure from that
+> block was supplied**, which is why the outstanding register's §2 is unchanged.
 
 ### What was implemented
 

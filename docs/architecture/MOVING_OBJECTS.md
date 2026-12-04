@@ -40,12 +40,130 @@ callback that knows about both.
 
 ---
 
+## 1a. THE PRINCIPAL COMPOSITION REQUIREMENT, found 2026-12-04
+
+> **When a moving sprite leaves a position that overlaps an animated element,
+> restoring that position must reproduce the element's CURRENT animation frame.
+> Restoring the static background is wrong.**
+
+This is sharper than §1's double-write problem and it is a **separate** defect.
+A single, well-ordered committer would still get it wrong, because the existing
+composer does not know what to draw.
+
+### Why the existing composer cannot do it
+
+`compose_band()` in `firmware/renderer/environment.cpp` takes a `BandCtx`
+naming **one** atlas and **one** frame index:
+
+```cpp
+void compose_band(Surface& stage, const Rect& window, void* ctx) {
+    draw_asset_region(stage, kBackground, window);          // the static background
+    if (c->atlas != nullptr) {
+        draw_asset_frame(stage, *c->atlas, …, c->ox, c->oy); // ONE element, ONE frame
+    }
+}
+```
+
+| | |
+|---|---|
+| What it produces for an element's own rectangle | **Correct** — background plus that element's current frame |
+| What it produces for an arbitrary region | **background only**, because no atlas is named |
+| So erasing a butterfly that overlapped the flowers | leaves **static flowers** where the animated element should be |
+| What that looks like | A rectangle of **frozen, out-of-phase artwork** trailing the sprite — and it corrects itself only when that element's own phase next changes, up to a full cycle later. For E03-C that is **4.8 s**; for the canopy, **6 s** |
+
+### The measured scale of the problem
+
+A **14 × 12** sprite, at every one of the 219,023 top-left positions on the
+panel:
+
+| | Positions | Share |
+|---|---|---|
+| Overlaps **no** animated rectangle | 160,553 | **73.3%** |
+| Overlaps **one** | 53,844 | **24.6%** |
+| Overlaps **two** | 4,626 | **2.1%** |
+| Overlaps three or more | 0 | 0% |
+
+**So a quarter of the panel is affected, and two-element overlap is real but
+never more than two.** That bounds the composer: it must handle a region
+intersecting **at most two** environmental elements for a sprite this size — but
+the loop should be general, because a bird crossing the sky is larger.
+
+### And the worst of it is exactly where a butterfly belongs
+
+| Activity zone | Animated rectangles a 14 × 12 sprite would cross |
+|---|---|
+| **Z1 riverbank flowers** `[44,386,150,92]` | **`e05_flowers` in 2,300 positions**, `e03_c_pool` in 404 |
+| **Z2 garden and trellis** `[376,206,104,76]` | **none** |
+| **Z3 cottage front path** `[196,286,96,74]` | **none** |
+| Z4 blossom tree `[340,86,80,96]` | `e05_willow` in 1,050 |
+| Z5 hillside by the willow `[386,146,80,60]` | `e05_willow` in 560 |
+
+> **The most natural place for a butterfly is on top of an animated element.**
+> Z2 and Z3 are clear of everything, so a pilot confined to them would need
+> none of this machinery — but it would also be a butterfly that never visits a
+> flower, and deferring the problem only postpones it.
+
+### What the composer must become
+
+```
+  for each merged dirty region, band by band:
+      draw the static background
+      for each ENVIRONMENTAL element intersecting this band, in element order:
+          draw its CURRENT frame                     <- the missing step
+      for each ACTIVE OBJECT intersecting it, in (layer, y) order:
+          draw its current frame with transparency
+      for each FOREGROUND OCCLUDER intersecting it:
+          redraw the occluding background pixels over the sprite
+      commit the band, once, beam-aware
+```
+
+**The missing step is one loop.** `draw_asset_frame()` already clips to the
+`Surface`, `env_rect()` and the current frame index are already available
+per element, and the atlas table is already there — so the function is about ten
+lines:
+
+```cpp
+void compose_env_band(Surface& stage, const Rect& window, void*) {   // PROPOSED
+    draw_asset_region(stage, kBackground, window);
+    for (int i = 0; i < kEnvElementCount; ++i) {
+        if (!g_el[i].enabled) continue;
+        const Rect r = env_rect(static_cast<EnvElement>(i));
+        if (!intersects(r, window)) continue;
+        draw_asset_frame(stage, kAtlas[i], frame_src(i, g_el[i].phase.frame()),
+                         r.x, r.y);
+    }
+}
+```
+
+**The hard part is not this function.** It is that `env_tick()` must stop
+committing independently and become a contributor to one shared loop — §1 — and
+that an element must draw on demand rather than only when its own phase changed.
+
+### Correctness when both change in the same update
+
+| Case | What the shared loop does |
+|---|---|
+| Sprite moves, no element changed | One merged region; the composer draws each overlapped element at its **current** frame. Correct by construction |
+| An element changes, no sprite moved | As today, plus any sprite that happens to lie inside it |
+| **Both change in the same update** | The merge unions both rectangles into one region and the composer draws background, then both elements at their **new** frames, then the sprite at its **new** position. **One write, correct end state, no intermediate state visible** |
+| Two sprites overlapping each other | Transitively merged by `DirtyList`, composed in `(layer, y)` order |
+
+> **The property that makes all four cases the same code is the one M0-F
+> settled: a dirty region is composed COMPLETE, never background-then-objects.**
+> Extending "complete" from *background plus one element* to *background plus
+> every overlapping element plus every overlapping sprite* is a change of scope,
+> not of principle.
+
+---
+
 ## 2. What already exists, and what has run on hardware
 
 **This is the surprising part: the M0-F diagnostic scene is a working prototype
 of most of this, and the owner physically validated it** — ten movers crossing
 paths through animated water and smoke at 30 FPS, reported as "worked
 flawlessly" after the staged-composition fix.
+
+**Re-verified against the source 2026-12-04**, for the E06-B assessment.
 
 | Mechanism | Status | Where |
 |---|---|---|
@@ -66,6 +184,7 @@ flawlessly" after the staged-composition fix.
 | Gap | Severity |
 |---|---|
 | **A shared commit loop** — §1 | **Blocking.** Required before the first moving object |
+| **A composer that draws every overlapping element at its current frame** — §1a | **Blocking, and separate from the loop.** Without it, erasing a sprite restores the *static* background where an animated element should be |
 | **Foreground occlusion in the renderer** | Medium. The **importer** supports `occlusion_mask` and emits a packed bitmask; **no renderer reads it, and no candidate supplies one**. So a character walking behind the mill is not yet possible |
 | **A bounded object pool with lifetimes** | Medium. The prototype's movers are a fixed compile-time table that never spawn or despawn |
 | **Off-screen spawn and despawn** | Medium. Nothing creates or retires an object |

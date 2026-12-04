@@ -9,7 +9,10 @@ change, or simply never performed. Those three are different and must not blur.
 **Rule: evidence supplied, or not supplied. Nothing is marked passed because a
 later review went well.**
 
-Last updated **2026-12-04**, after E06-A integration. Previously updated after
+Last updated **2026-12-04**, after **E06-A physical acceptance**. Sixteen checks
+passed, the canopy perceptibility concern is **closed**, and **R43 and R47 close
+with it** — but **no quantitative figure was supplied**, so §2 is unchanged
+except where noted. Previously updated after E06-A integration. Previously updated after
 the owner's **partial** E05 review
 (`M1A_E05_PARTIAL_ACCEPTANCE.md`): nine checks passed, **two unconfirmed**, and
 the canopy's intensity rejected.
@@ -70,8 +73,12 @@ review actually exercises the same thing.**
 | **E04 §4.2 cap occlusion, frame-stepped** | E04 | **NO.** "Emergence from the vents is natural" observes the running animation. Whether the cap occludes smoke passing *behind* it was not separately reported. The cap's **geometry** is build-proven byte-identical in all 82 frames, so only its visual read is open |
 | **E04 §4.4 visibility from across the room** | E04 | **PARTLY.** "Sufficiently visible at native resolution" is reported; the across-the-room distance was not called out |
 | **E05 §4.2 canopy alone** | E05 | **FUNCTIONALLY ANSWERED by telemetry**: 795 frame changes, 0 skipped, against 797 predicted. **The clock is correct; the artwork is too subtle.** The *visual* check at native size remains unperformed |
-| **Every E06-A check** | E06A | **NOT PERFORMED.** The build is packaged and unflashed - `M1A_E06A_PHYSICAL_VALIDATION.md` |
-| **E05 §4.11 thirty-minute soak** | E05 | **UNCONFIRMED, and carried forward to E06-A.** Would have been the first soak covering the sequence mechanism, the resting holds and the twelve-element workload. **Long-run behaviour of the new mechanism is unproven** |
+| ~~**Every E06-A check**~~ | E06A | **ALL SIXTEEN PASSED** 2026-12-04, including the soak, the restoration checksum and the compact-report `END` marker - `M1A_E06A_ACCEPTANCE.md` |
+| **Every E06-A quantitative figure** | E06A | **NOT SUPPLIED.** "The `END` marker was present" establishes that the report format works - R47's whole claim - and **nothing about what the report said.** No post-soak measurement may be cited |
+| **R46's new measurements** | E06A | **NOT SUPPLIED.** Per-band and per-region framebuffer write, and the beam-wait split: implemented in `v0.2.6`, never read back |
+| **Forced / natural redraw attribution** | E06A | **NOT SUPPLIED.** So the worst-case dirty area at **fourteen** elements remains **unattributed** |
+| Frame-by-frame stepping of all 129 runtime poses | E06A | **NOT PERFORMED.** Asked for five times |
+| ~~**E05 §4.11 thirty-minute soak**~~ | E05 | **SUPERSEDED.** A 30-minute soak completed on the **fourteen**-element build. The twelve-element soak was never confirmed and now never will be. Originally: Would have been the first soak covering the sequence mechanism, the resting holds and the twelve-element workload. **Long-run behaviour of the new mechanism is unproven** |
 | **E05 §4.5 fixed-frame stepping** | E05 | **NOT PERFORMED** for any of the three elements |
 | **E05 §4.6 rest costs nothing** | E05 | **CLOSED. 1,699 avoided redraws against 1,703 predicted** - 0.2%. The sequence mechanism confirmed on hardware |
 | **E05 §4.4 three elements reading as independent** | E05 | **PARTLY.** Willow and flowers confirmed working and all nine earlier elements satisfactory; whether the three read as *independent* was not reported |
@@ -147,7 +154,7 @@ elements. The first substantial quantitative session this project has had.**
 | **R10** | Long-run stability is unproven. Two successful 30-minute soaks exist on *earlier* builds; **the twelve-element build has run 733 s — 12.2 minutes — which is not a soak.** 0 DMA errors and 0 stall recoveries over 42,312 frames is the strongest single-session evidence so far and still not evidence of weeks |
 | **R19** | The M0-F shimmer mechanism was never instrumentally established |
 | **R39** | **CLOSED on the value, OPEN on the frequency.** 36,308 px was **observed on hardware** and cost 15,565 µs of a 33,333 µs budget with 0 errors. But `every element changed` was not supplied, and `env on` forces all twelve to commit at once - so whether a *natural* twelve-way alignment occurred is unknown |
-| **R43** | Vegetation sway amplitude cannot be judged before hardware. **Materialised as predicted**: the delivery sits at about 2 px of tip displacement and the owner's first impression is "subtler side". Not closable by analysis |
+| ~~**R43**~~ | **CLOSED 2026-12-04.** Judged twice: 195 px rejected, then 2,363 px across three regions accepted - including A3 at **527 px against a hillside backdrop**, which was below the 600 px target and read anyway. Originally: vegetation sway amplitude cannot be judged before hardware. **Materialised as predicted**: the delivery sits at about 2 px of tip displacement and the owner's first impression is "subtler side". Not closable by analysis |
 
 ---
 

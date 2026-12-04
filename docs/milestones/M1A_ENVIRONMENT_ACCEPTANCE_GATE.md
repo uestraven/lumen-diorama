@@ -2,8 +2,9 @@
 
 **PROPOSED, not in force. The owner's to approve, amend or reject.**
 
-**Updated 2026-12-04**, after E06-A integration. The element set is now
-**fourteen**, and the canopy the owner rejected is retired.
+**Updated 2026-12-04**, after **E06-A physical acceptance.** The fourteen-element
+fixed environment is **artistically accepted**, which settles the visual half of
+this gate. **The quantitative half is untouched.**
 
 Nine environmental animations are physically accepted and **three more are
 integrated and awaiting physical validation**. E05 was the final planned
@@ -39,7 +40,7 @@ The gate is not attempted until all of these hold.
 | # | Condition | Status today |
 |---|---|---|
 | 1 | E01, E02-A, E02-B, E03-A1/A2/A3, E03-B, E03-C, E04 physically accepted | **MET** — 2026-12-03 and 2026-12-04, re-confirmed by the E05 review |
-| 1b | **E06-A Variation C integrated** | **MET** — `v0.2.6-m1a-e06a`. Physical validation **PENDING** |
+| 1b | **E06-A Variation C integrated and physically accepted** | **MET** — all sixteen checks passed 2026-12-04 |
 | 2 | E05 artwork approved by the owner and integrated | **MET** — approved for integration 2026-12-04, integrated in `v0.2.5-m1a-e05` |
 | 3 | Every approved production frame byte-identical to its approved delivery | **MET** — **123** source frames (82 earlier, byte-identical, plus 41 new) |
 | 4 | All rectangle pairs disjoint, asserted at compile time | **MET** — **66 pairs**, twelve elements |
@@ -48,9 +49,13 @@ The gate is not attempted until all of these hold.
 | 7 | 16 KiB SRAM reserve preserved, measured in the build report | **MET** — 35,472 B free |
 | 8 | **One telemetry session completed on hardware** | **SUBSTANTIALLY MET 2026-12-04** — `M1A_E05_TELEMETRY.md`. Every metric in §3 below has a measured value except the application rate and four simultaneity counters |
 | 9 | **E05 physically validated** | **PARTLY MET.** Nine checks passed; the **canopy's functional check and the 30-minute soak are UNCONFIRMED** — `M1A_E05_PARTIAL_ACCEPTANCE.md` |
-| 10 | **Movement intensity artistically accepted** | **PARTLY MET.** Willow **appropriate**, flowers **appropriate**. The canopy was rejected at 195 moving px and **E06-A replaces it with 2,363** — awaiting the owner's verdict on the new artwork |
-| 11 | **A soak covering the sequence mechanism** | **NOT MET.** The twelve-element build has run **733 s — 12.2 minutes.** That is not a soak, and 0 DMA errors over 42,312 frames does not make it one |
+| 10 | **Movement intensity artistically accepted** | **MET.** Willow, flowers and the E06-A canopy all **appropriate**; overall vitality **satisfied**. The canopy perceptibility concern is **closed** |
+| 11 | **A soak covering the sequence mechanism** | **MET.** A 30-minute soak completed on the **fourteen**-element build, which covers the sequences, the resting holds and the coordinated offsets |
 
+> **Conditions 1b, 10 and 11 are now met, and the gate's remaining obstacle is
+> entirely quantitative.** Every visual and artistic condition has been
+> satisfied on hardware; what is left is the measurement.
+>
 > **Condition 8 slipped six times and is now substantially met.** It took three
 > commands and twelve minutes on the board, and it closed risk R26 outright,
 > confirmed the sequence mechanism to within 0.2%, and settled whether the
@@ -177,10 +182,12 @@ candidates A and C; M1-B asset architecture; the enclosure.
 | This gate | **PROPOSED.** Not in force, not met, not a requirement until the owner says so |
 | The nine-element environment | **PHYSICALLY ACCEPTED** |
 | **E05 vegetation** | **INTEGRATED AND PACKAGED**, `v0.2.5-m1a-e05`; physical validation **PENDING** |
-| **E05 movement intensity** | **PER ELEMENT:** willow and flowers **accepted**, canopy **rejected as too subtle** |
-| **E05-B canopy functional check, and the soak** | **UNCONFIRMED** |
-| E06-A canopy refinement | **PREPARED, not commissioned** |
-| E06-B…E wildlife, leaves, aquatic life | **EXPLORATORY, awaiting scope approval** |
+| **Movement intensity, every element** | **ACCEPTED.** Overall vitality **satisfied** |
+| The E05-B canopy | **RETIRED and superseded by E06-A** |
+| **E06-A** | **PHYSICALLY ACCEPTED**, all sixteen checks |
+| **Fixed-scenery artistic production** | **CONCLUDED** — `M1A_ENVIRONMENT_ACCEPTANCE.md` |
+| **What remains for this gate** | **The quantitative block alone.** One `env brief` capture on the accepted build, now that the format is proven |
+| E06-B butterflies | **EXPLORATORY, not authorised** |
 | Quantitative telemetry | **NOT SUPPLIED** — `M1A_OUTSTANDING_VALIDATION.md` |
 | The artistic selection | **THE OWNER'S, and not part of this gate** |
 | M1-B, M1-C, M1-D | **NOT STARTED** |
