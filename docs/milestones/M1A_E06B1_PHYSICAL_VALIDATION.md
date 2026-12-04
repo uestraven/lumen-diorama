@@ -37,9 +37,9 @@ Allow about **75 minutes**, plus a 30-minute soak you can leave running.
 | | |
 |---|---|
 | **Filename** | **`lumen-m0.uf2`** |
-| **Size** | *recorded in §11 after packaging* |
-| **SHA-256** | *recorded in §11 after packaging* |
-| **Build commit** | *recorded in §11 after packaging* |
+| **Size** | **4,060,160 bytes** |
+| **SHA-256** | **`169d6065bfdb7b99e81465a501e7371164efb669bc5e93e75550ad24ef6a6760`** |
+| **Build commit** | **`0ec17087fbd4866c361ebd65fdf4a3485c447efa`** |
 | Release tag | `v0.2.7-m1a-e06b1` — **pre-release, physical validation pending** |
 | Toolchain | arm-none-eabi-gcc 14.2.1, Pico SDK 2.3.1, rp2350-arm-s, 150 MHz, **not overclocked** |
 
@@ -520,13 +520,19 @@ one a clean rebuild reproduces.
 
 ## 11. The packaged artifact
 
-*Filled in from `dist/SHA256SUMS` when this build is packaged.*
-
 | | |
 |---|---|
-| `lumen-m0.uf2` size | |
-| `lumen-m0.uf2` SHA-256 | |
-| Build commit | |
+| `lumen-m0.uf2` size | **4,060,160 bytes** |
+| `lumen-m0.uf2` SHA-256 | **`169d6065bfdb7b99e81465a501e7371164efb669bc5e93e75550ad24ef6a6760`** |
+| Build commit | **`0ec17087fbd4866c361ebd65fdf4a3485c447efa`** |
+
+**The build commit is one earlier than the commit containing this table**, and
+that offset is expected: the firmware embeds its own source commit, so a
+checksum manifest cannot contain the hash of the commit that carries it.
+Rebuilding at any later commit produces a different — and equally correct —
+image. `dist/SHA256SUMS.txt` describes the artifact built from the commit named
+above, which is the one in `dist/lumen-m0.uf2`. Verify the file you flash
+against the checksum here, not against a fresh build at `HEAD`.
 
 ---
 

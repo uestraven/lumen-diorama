@@ -5,21 +5,21 @@ ELF: build/firmware/firmware/lumen_m0_diagnostics.elf
 Map: build/firmware/firmware/lumen_m0_diagnostics.elf.map
 
 FLASH (16 MB, XIP)
-  used                        1,987,644 B (1.90 MiB)
-  free                        14,789,572 B (14.10 MiB)
-  utilisation                 11.85%
+  used                        2,019,432 B (1.93 MiB)
+  free                        14,757,784 B (14.07 MiB)
+  utilisation                 12.04%
 
 SRAM: main striped region (512 KiB, 0x20000000)
-  .bss                        477,920 B (466.7 KiB)
-  .data                       8,840 B (8.6 KiB)
+  .bss                        478,632 B (467.4 KiB)
+  .data                       10,392 B (10.1 KiB)
   .heap                       2,048 B (2.0 KiB)
   .ram_vector_table           272 B
   --------------------------------------------------------
-  total static                489,080 B (477.6 KiB)
+  total static                491,344 B (479.8 KiB)
   of which framebuffer        460,800 B (450.0 KiB)
-  of which everything else    28,280 B (27.6 KiB)
-  free (heap + margin)        35,208 B (34.4 KiB)
-  utilisation                 93.28%
+  of which everything else    30,544 B (29.8 KiB)
+  free (heap + margin)        32,944 B (32.2 KiB)
+  utilisation                 93.72%
 
 SRAM: non-striped scratch banks (2 x 4 KiB) - the stacks
   .stack_dummy                4,096 B (4.0 KiB) @ 0x20081000
@@ -34,17 +34,17 @@ Largest statically allocated objects
        1,048 B (1.0 KiB)  _ZN5lumen4diag12_GLOBAL__N_114g_render_statsE
        1,024 B (1.0 KiB)  hw_endpoints
        1,024 B (1.0 KiB)  _ZN5lumen3hal12_GLOBAL__N_114g_load_scratchE
+                   392 B  _ZN5lumen2fb12_GLOBAL__N_17g_layerE
                    384 B  default_alarm_pool_entries
                    312 B  __sf
                    272 B  ram_vector_table
                    200 B  _cdcd_itf
                    192 B  _usbd_qdef_buf
                    160 B  _ZN5lumen4diag12_GLOBAL__N_112g_prev_moverE
-                   128 B  _cdcd_epbuf
 
 Checks
   framebuffer size            OK (460,800 B (450.0 KiB))
-  safety margin >= 16,384 B (16.0 KiB)  OK (actual free 35,208 B (34.4 KiB))
+  safety margin >= 16,384 B (16.0 KiB)  OK (actual free 32,944 B (32.2 KiB))
 
 RESULT: within budget.
 

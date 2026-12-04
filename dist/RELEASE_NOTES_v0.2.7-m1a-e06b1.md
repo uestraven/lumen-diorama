@@ -2,6 +2,12 @@
 
 **Pre-release. Physical validation pending.**
 
+| | |
+|---|---|
+| `lumen-m0.uf2` | **4,060,160 bytes** |
+| SHA-256 | **`169d6065bfdb7b99e81465a501e7371164efb669bc5e93e75550ad24ef6a6760`** |
+| Build commit | **`0ec17087fbd4866c361ebd65fdf4a3485c447efa`** |
+
 Procedure: `docs/milestones/M1A_E06B1_PHYSICAL_VALIDATION.md`
 Record: `docs/milestones/M1A_E06B1_INTEGRATION.md`
 
