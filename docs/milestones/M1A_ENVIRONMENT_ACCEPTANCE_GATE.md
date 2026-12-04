@@ -2,8 +2,8 @@
 
 **PROPOSED, not in force. The owner's to approve, amend or reject.**
 
-**Updated 2026-12-04**, after the owner's **partial** E05 review and the first
-substantial quantitative telemetry session (`M1A_E05_TELEMETRY.md`).
+**Updated 2026-12-04**, after E06-A integration. The element set is now
+**fourteen**, and the canopy the owner rejected is retired.
 
 Nine environmental animations are physically accepted and **three more are
 integrated and awaiting physical validation**. E05 was the final planned
@@ -39,6 +39,7 @@ The gate is not attempted until all of these hold.
 | # | Condition | Status today |
 |---|---|---|
 | 1 | E01, E02-A, E02-B, E03-A1/A2/A3, E03-B, E03-C, E04 physically accepted | **MET** — 2026-12-03 and 2026-12-04, re-confirmed by the E05 review |
+| 1b | **E06-A Variation C integrated** | **MET** — `v0.2.6-m1a-e06a`. Physical validation **PENDING** |
 | 2 | E05 artwork approved by the owner and integrated | **MET** — approved for integration 2026-12-04, integrated in `v0.2.5-m1a-e05` |
 | 3 | Every approved production frame byte-identical to its approved delivery | **MET** — **123** source frames (82 earlier, byte-identical, plus 41 new) |
 | 4 | All rectangle pairs disjoint, asserted at compile time | **MET** — **66 pairs**, twelve elements |
@@ -47,7 +48,7 @@ The gate is not attempted until all of these hold.
 | 7 | 16 KiB SRAM reserve preserved, measured in the build report | **MET** — 35,472 B free |
 | 8 | **One telemetry session completed on hardware** | **SUBSTANTIALLY MET 2026-12-04** — `M1A_E05_TELEMETRY.md`. Every metric in §3 below has a measured value except the application rate and four simultaneity counters |
 | 9 | **E05 physically validated** | **PARTLY MET.** Nine checks passed; the **canopy's functional check and the 30-minute soak are UNCONFIRMED** — `M1A_E05_PARTIAL_ACCEPTANCE.md` |
-| 10 | **Movement intensity artistically accepted** | **NOT MET, and now specific.** Willow **appropriate**, flowers **appropriate**, **canopy TOO SUBTLE**, overall **more life needed**. E06-A exists to close this row — `docs/art/M1A_E06A_CANOPY_REFINEMENT.md` |
+| 10 | **Movement intensity artistically accepted** | **PARTLY MET.** Willow **appropriate**, flowers **appropriate**. The canopy was rejected at 195 moving px and **E06-A replaces it with 2,363** — awaiting the owner's verdict on the new artwork |
 | 11 | **A soak covering the sequence mechanism** | **NOT MET.** The twelve-element build has run **733 s — 12.2 minutes.** That is not a soak, and 0 DMA errors over 42,312 frames does not make it one |
 
 > **Condition 8 slipped six times and is now substantially met.** It took three
@@ -155,8 +156,8 @@ candidates A and C; M1-B asset architecture; the enclosure.
 | | |
 |---|---|
 | **1. The outstanding telemetry block and the soak** | `M1A_E05_PHYSICAL_VALIDATION.md` §4.10 and §4.11. Satisfies conditions 8 and 11, and closes the canopy's functional check at the same time. **No new build needed** |
-| **2. E06-A canopy refinement**, A1 alone, as a selectable variant | Condition 10's remaining half. Needs **no new renderer mechanism** — `M1A_E06A_CANOPY_REFINEMENT.md` §8 |
-| 3. Measure again | 15.76% → 17.10%. The first measurement-against-measurement comparison this project would have |
+| ~~2~~ | ~~E06-A, A1 alone~~ | **SUPERSEDED.** The owner approved **Variation C** - all three regions - and excluded A and B as standalone configurations. Integrated in `v0.2.6` |
+| **3. Measure again** | 15.76% → **19.30%**, and `env brief` makes the capture survivable. **The first measurement-against-measurement comparison this project would have** |
 | **4. This gate, run once**, on the accepted element set | |
 | 5. E06-B…E, if the owner approves the scope | **After** this gate, not before — they need a shared commit loop that does not exist, `docs/architecture/MOVING_OBJECTS.md` §1 |
 

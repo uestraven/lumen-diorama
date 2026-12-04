@@ -9,7 +9,8 @@ change, or simply never performed. Those three are different and must not blur.
 **Rule: evidence supplied, or not supplied. Nothing is marked passed because a
 later review went well.**
 
-Last updated **2026-12-04**, after the owner's **partial** E05 review
+Last updated **2026-12-04**, after E06-A integration. Previously updated after
+the owner's **partial** E05 review
 (`M1A_E05_PARTIAL_ACCEPTANCE.md`): nine checks passed, **two unconfirmed**, and
 the canopy's intensity rejected.
 
@@ -69,7 +70,8 @@ review actually exercises the same thing.**
 | **E04 §4.2 cap occlusion, frame-stepped** | E04 | **NO.** "Emergence from the vents is natural" observes the running animation. Whether the cap occludes smoke passing *behind* it was not separately reported. The cap's **geometry** is build-proven byte-identical in all 82 frames, so only its visual read is open |
 | **E04 §4.4 visibility from across the room** | E04 | **PARTLY.** "Sufficiently visible at native resolution" is reported; the across-the-room distance was not called out |
 | **E05 §4.2 canopy alone** | E05 | **FUNCTIONALLY ANSWERED by telemetry**: 795 frame changes, 0 skipped, against 797 predicted. **The clock is correct; the artwork is too subtle.** The *visual* check at native size remains unperformed |
-| **E05 §4.11 thirty-minute soak** | E05 | **UNCONFIRMED.** Would have been the first soak covering the sequence mechanism, the resting holds and the twelve-element workload. **Long-run behaviour of the new mechanism is unproven** |
+| **Every E06-A check** | E06A | **NOT PERFORMED.** The build is packaged and unflashed - `M1A_E06A_PHYSICAL_VALIDATION.md` |
+| **E05 §4.11 thirty-minute soak** | E05 | **UNCONFIRMED, and carried forward to E06-A.** Would have been the first soak covering the sequence mechanism, the resting holds and the twelve-element workload. **Long-run behaviour of the new mechanism is unproven** |
 | **E05 §4.5 fixed-frame stepping** | E05 | **NOT PERFORMED** for any of the three elements |
 | **E05 §4.6 rest costs nothing** | E05 | **CLOSED. 1,699 avoided redraws against 1,703 predicted** - 0.2%. The sequence mechanism confirmed on hardware |
 | **E05 §4.4 three elements reading as independent** | E05 | **PARTLY.** Willow and flowers confirmed working and all nine earlier elements satisfactory; whether the three read as *independent* was not reported |
@@ -118,14 +120,14 @@ elements. The first substantial quantitative session this project has had.**
 |---|---|
 | **Application update rate** | **NOT SUPPLIED — but it IS measured and printed.** Verified in `visual.cpp`: `g_frames` increments once per update in the environment branch and `visual status` prints the derived rate. **So R25 is a capture problem.** Two cautions: environment mode is **unpaced**, so the figure is a free-running tick rate, and the number worth quoting is **`drawn / elapsed`** |
 | `env updates` / `with a redraw` | **NOT SUPPLIED.** Without it the per-element counts are not rates and 4,065 beam waits is not a per-update figure |
-| `two or more changed` / **`every element changed`** / **`most in one update`** | **NOT SUPPLIED, and all three are printed by `env status`.** So the 36,308 px observation **cannot be attributed** to a natural twelve-way alignment rather than to `env on`, which forces all twelve to commit at once. **This is truncation, not a missing counter** |
+| `two or more changed` / **`every element changed`** / **`most in one update`** | **NOT SUPPLIED, and all three are printed by `env status` - and now by `env brief` in ~25 lines.** A **forced / natural** split was added in `v0.2.6`, so the next capture can attribute a worst-case observation rather than merely record it. So the 36,308 px observation **cannot be attributed** to a natural twelve-way alignment rather than to `env on`, which forces all twelve to commit at once. **This is truncation, not a missing counter** |
 | **Per-element changes and skipped poses, E01–E04** | **NOT SUPPLIED.** **Skipped 0 is established for the three vegetation elements only. Do not claim it for the other nine** |
 | `regions, last` / `bands, last` | **NOT SUPPLIED** |
 | Dirty-list overflow flag | **NOT SUPPLIED.** Twelve regions against a limit of 40 makes it very unlikely, but it is reported and was not read back |
 | Heap base and limit addresses | **NOT SUPPLIED** — though **R26 is closed anyway**, from the linker map |
-| Per-region framebuffer write duration | **NOT AVAILABLE from the firmware** (R46). Only the per-update sum exists, which is why 873 µs < 986 µs is **not** proof of blanking containment. Fix proposed: `docs/architecture/INSTRUMENTATION_PROPOSAL.md` §3a |
-| **Total beam-wait time** | **TRACKED AND NEVER PRINTED.** `EnvStats::beam_wait_us` is accumulated by the firmware and `env status` prints only the count and the worst, so the **mean** wait is unknown. **One `print_kv_u32` call** — proposal §3c |
-| **Forced redraws distinguished from natural phase changes** | **NOT MEASURED.** `env on` forces all twelve to commit, producing the identical 36,308 px figure a natural alignment would. Proposal §3b |
+| Per-region framebuffer write duration | **NOW AVAILABLE** (R46 closed in `v0.2.6`): per-band and per-region maxima alongside the sum. Previously Only the per-update sum exists, which is why 873 µs < 986 µs is **not** proof of blanking containment. Fix proposed: `docs/architecture/INSTRUMENTATION_PROPOSAL.md` §3a |
+| **Total beam-wait time** | **NOW PRINTED** by `env brief` (`beam n / tot / band / upd`), and the worst single band wait is now separated from the worst per-update total - the 1,874 us figure was the latter. Previously `EnvStats::beam_wait_us` is accumulated by the firmware and `env status` prints only the count and the worst, so the **mean** wait is unknown. **One `print_kv_u32` call** — proposal §3c |
+| **Forced redraws distinguished from natural phase changes** | **NOW MEASURED** in `v0.2.6`. Previously `env on` forces all twelve to commit, producing the identical 36,308 px figure a natural alignment would. Proposal §3b |
 | **Any post-soak figure** | **NOT SUPPLIED** |
 
 ### The three that mattered most, revisited

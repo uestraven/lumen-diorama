@@ -1689,7 +1689,21 @@ because under a shared commit something else can make its rectangle dirty.
 | | |
 |---|---|
 | **Severity** | Low for correctness, **medium for how the figure gets cited** |
-| **Status** | Open. Identified 2026-12-04 while interpreting the first real telemetry |
+| **Status** | **CLOSED 2026-12-04** in `v0.2.6-m1a-e06a`. Three durations are now reported, and a fourth conflation was found and fixed in the same place |
+
+### What was implemented
+
+| | |
+|---|---|
+| `CommitStats::max_band_commit_us` | **worst SINGLE band write** - the only one of the three that can be compared against the window it actually used |
+| `CommitStats::max_region_commit_us` | **worst SINGLE region**, summed over its own bands |
+| `commit_us` | the per-update **sum**, retained - it is a real quantity, just not a containment test |
+| **And a second conflation, found while fixing the first** | `EnvStats::max_beam_wait_us` held the per-update **TOTAL** beam wait, not the worst single wait. **The 1,874 us reported at twelve elements was the per-update total.** Both are now kept and labelled apart |
+| `env brief` prints | `bandfits yes SUMISNOTCONTAINMENT` - the comparison and its caveat on one line, so the line cannot be quoted without the caveat |
+
+**Blanking containment is still not claimed from the aggregate.** It rests on the
+architecture and on no tearing being reported across five owner reviews. What
+changed is that the per-band figure now exists to be compared.
 
 `EnvStats::max_commit_us` is the **sum** of framebuffer-write time across every
 commit in one update — up to twelve separate regions. Each of those regions is
@@ -1722,7 +1736,20 @@ ever been reported. It bounds what the measurement proves.
 | | |
 |---|---|
 | **Severity** | **Medium, and it has already cost this project five milestones of telemetry** |
-| **Status** | Open. Identified 2026-12-04, fix specified and not implemented |
+| **Status** | **CLOSED IN THE FIRMWARE 2026-12-04** by `env brief`. **Not yet proven by a capture** - the first owner session using it will settle that |
+
+### What was implemented
+
+`env brief`: about **25 lines** against `env status`'s ~150, abbreviated keys,
+**two elements per line**, no prose, no section rules, a fixed field order so a
+partial capture still reads positionally - and a terminating **`END`** marker.
+
+> **The `END` marker is the point.** Every other item recovers a figure; that
+> one recovers the ability to know whether a figure is missing. The physical
+> procedure asks the owner to confirm they saw it.
+
+`env status` is unchanged and remains the readable report. **Two audiences, two
+formats.**
 
 The diagnostic reports were written to be **read**, with explanatory prose,
 section rules and per-element detail. Counted from

@@ -3,48 +3,48 @@ Section sizes
 -------------
 build/firmware/firmware/lumen_m0_diagnostics.elf  :
 section                  size        addr
-.text                   97568   268435456
-.rodata               1721904   268533024
-.ARM.exidx                  8   270254928
-.binary_info               32   270254936
+.text                   99848   268435456
+.rodata               1887736   268535304
+.ARM.exidx                  8   270423040
+.binary_info               32   270423048
 .psram_load                 0   285212672
 .psram_noload               0   285212672
 .xip_ram                    0   335527936
 .ram_vector_table         272   536870912
 .uninitialized_data         0   536871184
-.data                    8616   536871184
-.tdata                      0   536879800
-.tbss                       0   536879800
-.tbss_space                 0   536879800
-.bss                   477880   536879808
-.tls0                       0   537357688
-.tls1                       0   537357688
-.persistent_data            0   537357688
-.dummy_pre_heap             0   537357688
-.heap                    2048   537357688
+.data                    8840   536871184
+.tdata                      0   536880024
+.tbss                       0   536880024
+.tbss_space                 0   536880024
+.bss                   477920   536880032
+.tls0                       0   537357952
+.tls1                       0   537357952
+.persistent_data            0   537357952
+.dummy_pre_heap             0   537357952
+.heap                    2048   537357952
 .scratch_x                  0   537395200
 .scratch_y                  0   537399296
 .stack_dummy             4096   537399296
-.flash_end                 20   270263584
+.flash_end                 20   270431920
 .ARM.attributes            52           0
 .comment                   69           0
-.debug_info            595841           0
-.debug_abbrev           84778           0
-.debug_loclists        243052           0
-.debug_aranges           9320           0
-.debug_rnglists         51082           0
-.debug_line            341248           0
-.debug_str              89525           0
-.debug_frame            27572           0
+.debug_info            599874           0
+.debug_abbrev           84864           0
+.debug_loclists        247838           0
+.debug_aranges           9344           0
+.debug_rnglists         52177           0
+.debug_line            347170           0
+.debug_str              90188           0
+.debug_frame            27672           0
 .debug_line_str           673           0
-Total                 3755656
+Total                 3940741
 
 
 
 Berkeley summary
 ----------------
    text	   data	    bss	    dec	    hex	filename
-1834292	      0	 478152	2312444	 2348fc	build/firmware/firmware/lumen_m0_diagnostics.elf
+2002628	      0	 478192	2480820	 25dab4	build/firmware/firmware/lumen_m0_diagnostics.elf
 
 LUMEN memory budget, derived from the build output
 ==============================================================
@@ -52,21 +52,21 @@ ELF: build/firmware/firmware/lumen_m0_diagnostics.elf
 Map: build/firmware/firmware/lumen_m0_diagnostics.elf.map
 
 FLASH (16 MB, XIP)
-  used                        1,819,532 B (1.74 MiB)
-  free                        14,957,684 B (14.26 MiB)
-  utilisation                 10.85%
+  used                        1,987,644 B (1.90 MiB)
+  free                        14,789,572 B (14.10 MiB)
+  utilisation                 11.85%
 
 SRAM: main striped region (512 KiB, 0x20000000)
-  .bss                        477,880 B (466.7 KiB)
-  .data                       8,616 B (8.4 KiB)
+  .bss                        477,920 B (466.7 KiB)
+  .data                       8,840 B (8.6 KiB)
   .heap                       2,048 B (2.0 KiB)
   .ram_vector_table           272 B
   --------------------------------------------------------
-  total static                488,816 B (477.4 KiB)
+  total static                489,080 B (477.6 KiB)
   of which framebuffer        460,800 B (450.0 KiB)
-  of which everything else    28,016 B (27.4 KiB)
-  free (heap + margin)        35,472 B (34.6 KiB)
-  utilisation                 93.23%
+  of which everything else    28,280 B (27.6 KiB)
+  free (heap + margin)        35,208 B (34.4 KiB)
+  utilisation                 93.28%
 
 SRAM: non-striped scratch banks (2 x 4 KiB) - the stacks
   .stack_dummy                4,096 B (4.0 KiB) @ 0x20081000
@@ -91,7 +91,7 @@ Largest statically allocated objects
 
 Checks
   framebuffer size            OK (460,800 B (450.0 KiB))
-  safety margin >= 16,384 B (16.0 KiB)  OK (actual free 35,472 B (34.6 KiB))
+  safety margin >= 16,384 B (16.0 KiB)  OK (actual free 35,208 B (34.4 KiB))
 
 RESULT: within budget.
 
@@ -101,16 +101,16 @@ firmware reports them through the `memory` serial command.
 
 Artifacts
 ---------
-  lumen-m0.uf2                          3657216 bytes
-  lumen_m0_diagnostics.uf2              3657216 bytes
-  lumen_m0_diagnostics.elf              3358140 bytes
-  lumen_m0_diagnostics.elf.map          1127728 bytes
-  lumen_m0_diagnostics.bin              1828148 bytes
-  lumen_m0_diagnostics.hex              5142199 bytes
-  lumen_m0_diagnostics.dis              1851413 bytes
+  lumen-m0.uf2                          3993600 bytes
+  lumen_m0_diagnostics.uf2              3993600 bytes
+  lumen_m0_diagnostics.elf              3543596 bytes
+  lumen_m0_diagnostics.elf.map          1129192 bytes
+  lumen_m0_diagnostics.bin              1996484 bytes
+  lumen_m0_diagnostics.hex              5615708 bytes
+  lumen_m0_diagnostics.dis              1894940 bytes
 
 SHA-256
 -------
-  4df7d3f9159d109a7891ac2fce1760a8c86b5af905553c9bdc69615327758d85  lumen-m0.uf2
-  053d6967dd901a67d830bc17d59e6b810b8a4d73131f356fac1e7964133a3fd7  lumen_m0_diagnostics.elf
+  5dc7622f7c8cbb6607b0f43f07a635387f76a3fac7a026563dad7e7036153a73  lumen-m0.uf2
+  be8d786aa40afe44dc939d33c0a1f1810af916621f23c282752a4f84ad2d65f5  lumen_m0_diagnostics.elf
 

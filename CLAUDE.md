@@ -105,7 +105,7 @@ implementation detail, and needs the owner's agreement.
 | Milestone | Scope |
 |---|---|
 | **M0** | Dev environment, hardware investigation, diagnostic firmware, host tests, physical validation package. **COMPLETE — Gate B passed 2026-12-03. `docs/milestones/M0_FINAL_REPORT.md`.** |
-| M1 | Rendering engine and first Willowbrook scene. **Current milestone.** M1-A **twelve environmental animations implemented** — nine physically accepted (`docs/milestones/M1A_E04_ACCEPTANCE.md`), **E05 PARTIALLY accepted: willow and flowers approved, canopy rejected as too subtle, canopy function and the soak UNCONFIRMED** (`docs/milestones/M1A_E05_PARTIAL_ACCEPTANCE.md`); **E06 vitality prepared, not commissioned** (`docs/art/M1A_E06_SCOPE.md`); static comparison validated on hardware (`docs/milestones/M1A_PHYSICAL_VALIDATION.md`), **artistic selection pending**, animation formats confirmed (`docs/art/M1A_ANIMATION_SPEC.md`); then M1-B asset architecture, M1-C production renderer, M1-D artistic proof of concept. |
+| M1 | Rendering engine and first Willowbrook scene. **Current milestone.** M1-A **twelve environmental animations implemented** — nine physically accepted (`docs/milestones/M1A_E04_ACCEPTANCE.md`), **E05 PARTIALLY accepted: willow and flowers approved, canopy rejected as too subtle, canopy function and the soak UNCONFIRMED** (`docs/milestones/M1A_E05_PARTIAL_ACCEPTANCE.md`); **E06-A Variation C INTEGRATED - fourteen elements, awaiting physical validation** (`docs/milestones/M1A_E06A_PHYSICAL_VALIDATION.md`); static comparison validated on hardware (`docs/milestones/M1A_PHYSICAL_VALIDATION.md`), **artistic selection pending**, animation formats confirmed (`docs/art/M1A_ANIMATION_SPEC.md`); then M1-B asset architecture, M1-C production renderer, M1-D artistic proof of concept. |
 | M2 | Village construction and environment art. |
 | M3 | Inhabitant simulation: occupations, routines, needs. |
 | M4 | Time, weather, seasons, events. |
@@ -113,7 +113,7 @@ implementation detail, and needs the owner's agreement.
 | M6 | Enclosure design and fabrication. |
 | M7 | Battery-operation evaluation and the production configuration mechanism. `docs/architecture/POWER_AND_TIME.md`. |
 
-**M0 is closed. M1-A stops after the E06 technical preparation report.**
+**M0 is closed. M1-A stops at the E06-A physical validation handoff.**
 Do not begin M1-B, M1-C or M1-D, and do not make the artistic selection — that
 is the owner's.
 
@@ -282,6 +282,14 @@ alternatives rejected. The existing ones:
 | **Quiet intervals need a phase-to-frame SEQUENCE, not duplicate frames** - one array index in the engine; rest costs zero redraws, repetition costs zero flash, and it is neither deformation nor procedural geometry | `M1A_E05_CONTRACT.md` §6c |
 | **Vegetation already inside a locked rectangle is unavailable** - 444 foliage px sit inside the nine accepted rectangles and every one is already proven stationary. Disjointness forbids claiming them, and two elements writing one pixel on two clocks flickers at the beat frequency | `M1A_E05_CONTRACT.md` §3a |
 | **A wind state SELECTS between authored sequences; it never scales, shears or deforms a frame at run time** | `docs/architecture/M4_WIND_STATE.md` |
+| **A LARGER `phase_offset_ms` LEADS, not trails** - it is added before the modulo, so the element sits further along its cycle. That is what makes the E06-A gust travel A3 -> A1 -> A2, outward from the trunk | `engine/src/anim_phase.cpp`, `M1A_E06A_INTEGRATION.md` §3 |
+| **Offset spacing is not departure spacing.** E06-A's offsets are exactly 500 ms apart but the visible departures are 700 then 300 ms, because A1's sequence carries one more leading rest step. Report the order as approved and the spacing as the artwork's | `M1A_E06A_INTEGRATION.md` §3 |
+| **Coordinated motion across elements is STRUCTURAL, not maintained** - phases derive from absolute elapsed time plus a fixed offset, so no operation stores a start instant that could drift. Pause, resume, hold, reconfigure and reset cannot break it | `firmware/renderer/environment.h`, `env_breeze_coordinated()` |
+| **A superseded element is REMOVED from the firmware, not disabled**, when its rectangle is contained by its replacement - and a `constexpr` scan asserts nothing sits at the retired rectangle | `firmware/renderer/environment.cpp`, `retired_canopy_absent()` |
+| **"Changed pixels beyond the resting leaf extent" is the WRONG silhouette metric** - a leaf arriving in sky is the intended behaviour. Measure each frame's own foliage extent against the resting frame's | `M1A_E06A_INTEGRATION.md` §2 |
+| **Three framebuffer-write durations, not one**: worst single BAND (the only one comparable to its window), worst single REGION, and the per-update SUM. And the worst beam wait is per-BAND, separate from the worst per-UPDATE total - the 1,874 us figure was the latter | `firmware/renderer/staging.h`, risk R46 closed |
+| **`env brief` is the capturable report; `env status` is the readable one** - ~25 lines against ~150, and a terminating `END` marker so truncation is detectable rather than silent | `firmware/diagnostics/console.cpp`, risk R47 |
+| **FORCED draws are not NATURAL phase changes.** `env on` forces every element and produces the identical dirty-area figure a natural alignment would; `max_natural_dirty_px` is the figure the performance analysis wants | `engine/include/lumen/anim_phase.h` `Advance`, `EnvStats` |
 | **LOGICAL PHASE, PHASE DURATION, RUNTIME FRAME, RESTING HOLD and DISPLAYED FRAME are five different things.** They collapse into one number only because water and smoke never rest and every frame is distinct | `engine/include/lumen/anim_phase.h` |
 | **The dirty test compares the DISPLAYED FRAME, not the logical phase** - so a phase transition resolving to the frame already shown writes nothing, and resting costs zero | `anim_phase.h`, `PhaseTracker::advance()` |
 | **A resting hold is a DURATION, not a frame count** - the canopy's 3,100 ms at a 220 ms phase is 14.09 phases, and a uniform-period atlas cannot express it without rounding an approved timing | `anim_phase.h`, `M1A_E05_INTEGRATION.md` §3 |
@@ -303,7 +311,7 @@ alternatives rejected. The existing ones:
 | **Nothing in the vegetation path may consult the RTC either** - same reason as smoke | `M4_WIND_STATE.md` §4 |
 | **The cottage chimney is CAPPED** - vent slots beneath the cap, not an open flue. Smoke must leave the vents, not materialise above the cap | `M1A_E04_CONTRACT.md` §1 |
 | **Evidence supplied or not supplied; nothing is marked passed because a later review went well** | `docs/milestones/M1A_OUTSTANDING_VALIDATION.md` |
-| **Each element has its OWN clock.** With nine elements the combined pattern repeated at 4,800 ms; with twelve it is **951,720,000 ms - 11.0 days**, because no vegetation cycle divides 4,800 and 6,180 contributes a factor of 103. A shared clock would make the water pulse in time with the wheel | `firmware/renderer/environment.h` |
+| **Each element has its OWN clock.** Nine elements repeated at 4,800 ms; twelve at 951,720,000 ms (11.0 days) because the E05 canopy's 6,180 ms carried a factor of 103; **fourteen at 9,240,000 ms - 2.57 hours**, because that canopy is retired and the E06-A 6,000 ms cycles divide the rest. **The 11 days was an accident of one cycle length, not a design property.** A shared clock would make the water pulse in time with the wheel | `firmware/renderer/environment.h` |
 | **Skipped poses are counted, modulo-aware** - a pose passed over without being drawn is a stutter the average rate hides | `engine/include/lumen/anim_phase.h` |
 | **The heap report prints base and limit, not only the free total** | `firmware/diagnostics/console.cpp`, risk R26 **closed** |
 | **The budget script and the firmware disagree about static SRAM by design** - the script sums section sizes and so counts the SDK's 2,048-byte `.heap` section; the firmware measures to `__end__`, which sits below it. Plus 8 B of inter-section padding the sum misses. **+2,048 - 8 = 2,040 B.** Both are right; the script's is conservative | `docs/milestones/M1A_E05_TELEMETRY.md` §4, risk R26 |

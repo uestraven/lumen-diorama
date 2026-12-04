@@ -1297,3 +1297,33 @@ LUMEN_TEST(anim_phase, fourteen_elements_and_the_retired_canopy_is_gone) {
     // And the three canopy cycles divide it, which is why they add nothing.
     CHECK_EQ(static_cast<int>(acc % 6000u), 0);
 }
+
+LUMEN_TEST(anim_phase, one_breeze_cycle_costs_ten_eleven_and_eleven_redraws) {
+    // Pinned so the physical procedure's expected counts cannot drift from the
+    // artwork. A1 has one fewer change than A2 and A3 because its sequence
+    // carries three leading rest steps rather than two - which is also why the
+    // departure spacing is 700 / 300 ms rather than 500 / 500.
+    struct Case { AnimPhase a; int redraws; int avoided; };
+    const Case cases[] = {{a1(), 10, 6}, {a2(), 11, 5}, {a3(), 11, 5}};
+    for (const Case& c : cases) {
+        PhaseTracker t(c.a);
+        const std::uint64_t cycle = c.a.loop_ms();
+        const std::uint64_t start = cycle - c.a.offset_ms;
+        t.advance(start);
+        CHECK_EQ(t.phase(), 0);
+        CHECK_EQ(t.frame(), 0);
+        const int avoided_before = static_cast<int>(t.avoided());
+        int redraws = 0;
+        for (std::uint64_t ms = start + 1; ms <= start + cycle; ++ms) {
+            if (t.advance(ms)) {
+                ++redraws;
+            }
+        }
+        CHECK_EQ(redraws, c.redraws);
+        CHECK_EQ(static_cast<int>(t.avoided()) - avoided_before, c.avoided);
+        CHECK_EQ(redraws + c.avoided, 16);  // one per logical step
+        CHECK_EQ(static_cast<int>(t.skips()), 0);
+        CHECK_EQ(t.frame(), 0);
+        CHECK_EQ(t.phase(), 0);
+    }
+}
