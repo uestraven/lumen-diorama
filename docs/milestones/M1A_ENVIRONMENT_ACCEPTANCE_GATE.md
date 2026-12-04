@@ -2,7 +2,7 @@
 
 **PROPOSED, not in force. The owner's to approve, amend or reject.**
 
-**Updated 2026-12-04**, after E05 vegetation was integrated and packaged.
+**Updated 2026-12-04**, after the owner's **partial** E05 review.
 
 Nine environmental animations are physically accepted and **three more are
 integrated and awaiting physical validation**. E05 was the final planned
@@ -37,7 +37,7 @@ The gate is not attempted until all of these hold.
 
 | # | Condition | Status today |
 |---|---|---|
-| 1 | E01, E02-A, E02-B, E03-A1/A2/A3, E03-B, E03-C, E04 physically accepted | **MET** — 2026-12-03 and 2026-12-04 |
+| 1 | E01, E02-A, E02-B, E03-A1/A2/A3, E03-B, E03-C, E04 physically accepted | **MET** — 2026-12-03 and 2026-12-04, re-confirmed by the E05 review |
 | 2 | E05 artwork approved by the owner and integrated | **MET** — approved for integration 2026-12-04, integrated in `v0.2.5-m1a-e05` |
 | 3 | Every approved production frame byte-identical to its approved delivery | **MET** — **123** source frames (82 earlier, byte-identical, plus 41 new) |
 | 4 | All rectangle pairs disjoint, asserted at compile time | **MET** — **66 pairs**, twelve elements |
@@ -45,17 +45,23 @@ The gate is not attempted until all of these hold.
 | 6 | Host tests, sanitizers, zero firmware warnings, importer self-test, hygiene | **MET** on every build |
 | 7 | 16 KiB SRAM reserve preserved, measured in the build report | **MET** — 35,472 B free |
 | 8 | **One telemetry session completed on hardware** | **NOT MET.** §3 |
-| 9 | **E05 physically validated** | **NOT MET** — `M1A_E05_PHYSICAL_VALIDATION.md` |
-| 10 | **Movement intensity artistically accepted** | **NOT MET.** The owner's own assessment is that E05 is "on the subtler side"; recorded as an open refinement direction, `docs/art/M1A_ENVIRONMENTAL_VITALITY.md` |
+| 9 | **E05 physically validated** | **PARTLY MET.** Nine checks passed; the **canopy's functional check and the 30-minute soak are UNCONFIRMED** — `M1A_E05_PARTIAL_ACCEPTANCE.md` |
+| 10 | **Movement intensity artistically accepted** | **NOT MET, and now specific.** Willow **appropriate**, flowers **appropriate**, **canopy TOO SUBTLE**, overall **more life needed**. E06-A exists to close this row — `docs/art/M1A_E06A_CANOPY_REFINEMENT.md` |
+| 11 | **A soak covering the sequence mechanism** | **NOT MET.** Three soaks have run on this project; none covered the resting holds, the deduplicated atlases or the twelve-element workload |
 
 > **Condition 8 is the one that has slipped six times**, and it is the only
 > condition that cannot be satisfied by a coding session. It needs three
 > commands and three minutes on the board.
 >
-> **Condition 10 is new, and it is the reason this gate is not simply "E05
-> passed".** A clean telemetry block and a stable 30-minute soak would say
-> nothing about whether the vegetation moves enough. The two must be answered
-> separately, and the E05 procedure asks them that way.
+> **Condition 10 is why this gate is not simply "E05 passed".** A clean
+> telemetry block and a stable soak would say nothing about whether the
+> vegetation moves enough — and the owner's review proved the point by passing
+> nine functional checks while rejecting one element's intensity.
+>
+> **It also showed that intensity is per-element, not global.** Two of three
+> were approved. A gate that asked "is the vegetation right?" as one question
+> would have had no way to record that, and the owner explicitly does not want
+> a global increase.
 
 ---
 
@@ -102,7 +108,7 @@ room.
 | # | | |
 |---|---|---|
 | 1 | **Would you be happy glancing at this for a year?** | **The gate's real question.** Everything else is a precondition for being allowed to ask it |
-| 1b | **Does the vegetation move enough?** | A separate question from 1, and the one the owner has already flagged. `docs/art/M1A_ENVIRONMENTAL_VITALITY.md` |
+| 1b | **Does each animated element move enough?** | **Per element, not globally.** The E05 review approved the willow and the flowers and rejected the canopy, so this must be asked element by element. `docs/art/M1A_E06_SCOPE.md` |
 | 2 | Does the scene feel **alive, inhabited and touched by air** — rather than busy? | The three things the environment set out to do: water, smoke, vegetation |
 | 3 | Is there somewhere for the eye to **rest**? | |
 | 4 | Does any single element **compete** for attention? | |
@@ -141,10 +147,11 @@ candidates A and C; M1-B asset architecture; the enclosure.
 
 | | |
 |---|---|
-| **1. E05 physical validation, with the telemetry block** | `M1A_E05_PHYSICAL_VALIDATION.md` §4.10. **This single session satisfies both condition 8 and condition 9** — the procedure was written so the telemetry the register has waited for comes free with the vegetation review |
-| 2. The owner's answer on **movement intensity** | §5b of that procedure. Condition 10 |
-| 3. If intensity is accepted: **this gate, run once** | On the twelve-element build |
-| 4. If not: a stronger-sway iteration, then back to step 1 | `M1A_ENVIRONMENTAL_VITALITY.md` §3a. The two cheapest interventions need **no renderer change at all** |
+| **1. The outstanding telemetry block and the soak** | `M1A_E05_PHYSICAL_VALIDATION.md` §4.10 and §4.11. Satisfies conditions 8 and 11, and closes the canopy's functional check at the same time. **No new build needed** |
+| **2. E06-A canopy refinement**, A1 alone, as a selectable variant | Condition 10's remaining half. Needs **no new renderer mechanism** — `M1A_E06A_CANOPY_REFINEMENT.md` §8 |
+| 3. Measure again | 15.76% → 17.10%. The first measurement-against-measurement comparison this project would have |
+| **4. This gate, run once**, on the accepted element set | |
+| 5. E06-B…E, if the owner approves the scope | **After** this gate, not before — they need a shared commit loop that does not exist, `docs/architecture/MOVING_OBJECTS.md` §1 |
 
 > **Step 1 no longer needs a separate session.** Earlier revisions of this gate
 > proposed a telemetry run on the nine-element build before E05 existed; E05 now
@@ -162,7 +169,10 @@ candidates A and C; M1-B asset architecture; the enclosure.
 | This gate | **PROPOSED.** Not in force, not met, not a requirement until the owner says so |
 | The nine-element environment | **PHYSICALLY ACCEPTED** |
 | **E05 vegetation** | **INTEGRATED AND PACKAGED**, `v0.2.5-m1a-e05`; physical validation **PENDING** |
-| **E05 movement intensity** | **OPEN.** The owner's own assessment, recorded as a refinement direction |
+| **E05 movement intensity** | **PER ELEMENT:** willow and flowers **accepted**, canopy **rejected as too subtle** |
+| **E05-B canopy functional check, and the soak** | **UNCONFIRMED** |
+| E06-A canopy refinement | **PREPARED, not commissioned** |
+| E06-B…E wildlife, leaves, aquatic life | **EXPLORATORY, awaiting scope approval** |
 | Quantitative telemetry | **NOT SUPPLIED** — `M1A_OUTSTANDING_VALIDATION.md` |
 | The artistic selection | **THE OWNER'S, and not part of this gate** |
 | M1-B, M1-C, M1-D | **NOT STARTED** |

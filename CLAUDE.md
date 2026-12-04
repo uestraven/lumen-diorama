@@ -105,7 +105,7 @@ implementation detail, and needs the owner's agreement.
 | Milestone | Scope |
 |---|---|
 | **M0** | Dev environment, hardware investigation, diagnostic firmware, host tests, physical validation package. **COMPLETE — Gate B passed 2026-12-03. `docs/milestones/M0_FINAL_REPORT.md`.** |
-| M1 | Rendering engine and first Willowbrook scene. **Current milestone.** M1-A **twelve environmental animations implemented** — nine physically accepted (`docs/milestones/M1A_E04_ACCEPTANCE.md`), **three E05 vegetation elements integrated and awaiting physical validation** (`docs/milestones/M1A_E05_PHYSICAL_VALIDATION.md`), with **movement intensity an open artistic question** (`docs/art/M1A_ENVIRONMENTAL_VITALITY.md`); static comparison validated on hardware (`docs/milestones/M1A_PHYSICAL_VALIDATION.md`), **artistic selection pending**, animation formats confirmed (`docs/art/M1A_ANIMATION_SPEC.md`); then M1-B asset architecture, M1-C production renderer, M1-D artistic proof of concept. |
+| M1 | Rendering engine and first Willowbrook scene. **Current milestone.** M1-A **twelve environmental animations implemented** — nine physically accepted (`docs/milestones/M1A_E04_ACCEPTANCE.md`), **E05 PARTIALLY accepted: willow and flowers approved, canopy rejected as too subtle, canopy function and the soak UNCONFIRMED** (`docs/milestones/M1A_E05_PARTIAL_ACCEPTANCE.md`); **E06 vitality prepared, not commissioned** (`docs/art/M1A_E06_SCOPE.md`); static comparison validated on hardware (`docs/milestones/M1A_PHYSICAL_VALIDATION.md`), **artistic selection pending**, animation formats confirmed (`docs/art/M1A_ANIMATION_SPEC.md`); then M1-B asset architecture, M1-C production renderer, M1-D artistic proof of concept. |
 | M2 | Village construction and environment art. |
 | M3 | Inhabitant simulation: occupations, routines, needs. |
 | M4 | Time, weather, seasons, events. |
@@ -113,7 +113,7 @@ implementation detail, and needs the owner's agreement.
 | M6 | Enclosure design and fabrication. |
 | M7 | Battery-operation evaluation and the production configuration mechanism. `docs/architecture/POWER_AND_TIME.md`. |
 
-**M0 is closed. M1-A stops at the E05 physical validation handoff.**
+**M0 is closed. M1-A stops after the E06 technical preparation report.**
 Do not begin M1-B, M1-C or M1-D, and do not make the artistic selection — that
 is the owner's.
 
@@ -289,7 +289,13 @@ alternatives rejected. The existing ones:
 | **`frames` in a built record means FRAMES IN THE BLOB; `source_frames` is what the artwork was authored as** - conflating them makes the renderer read past the payload | `tools/asset_import.py` `build()` |
 | **A sequenced element must END its cycle on runtime frame 0** - that is what lets the hold be "keep showing the last step" with no extra state | `firmware/renderer/environment.cpp`, `sequences_end_at_rest()` |
 | **Skips count DISPLAYED POSES, not logical phases, and the first advance after enable/resume/hold charges none** - an element switched on mid-cycle had been inflating the one telemetry figure the gate requires to be zero | `anim_phase.h`, fixed in v0.2.5 |
-| **Vegetation movement intensity is OPEN, not accepted** - "approved for integration" and "the amplitude is right" are different claims, and the owner made only the first | `docs/art/M1A_ENVIRONMENTAL_VITALITY.md` |
+| **Vegetation movement intensity is judged PER ELEMENT, not globally** - the owner approved the willow and the flowers and rejected the canopy. A global increase is explicitly not wanted | `docs/milestones/M1A_E05_PARTIAL_ACCEPTANCE.md` §3 |
+| **FOOTPRINT, not displacement, is what makes vegetation read** - the canopy's 1.95 px over 195 px failed; the flowers' 2.05 px over 404 px passed. 0.1 px of travel is not the difference; a factor of two in moving area is | `M1A_E05_PARTIAL_ACCEPTANCE.md` §3, `M1A_E06A_CANOPY_REFINEMENT.md` §1 |
+| **MOVING OBJECTS BREAK THE PER-ELEMENT COMMIT.** Twelve elements commit independently only because all 66 rectangle pairs are disjoint. A butterfly over the waterwheel puts two owners in one region, which must then be composed COMPLETE and written ONCE - environmental and moving-object rendering must share one dirty list and one composer, or the M0-F blink defect returns | `docs/architecture/MOVING_OBJECTS.md` §1 |
+| **An environmental element must be able to draw its current frame ON DEMAND, not only when its phase changes** - under a shared commit something else can make its rectangle dirty | `MOVING_OBJECTS.md` §5 |
+| **Inhabitants, wildlife and particles are ONE mechanism with different behaviours** - an inhabitant is a moving object with no lifetime. A wildlife-only sprite path would duplicate the character renderer | `MOVING_OBJECTS.md` §3 |
+| **Draw order needs a LAYER BYTE as well as y** - a bird is not behind a character merely by being higher on screen, and an integer class cannot drift between frames | `MOVING_OBJECTS.md` §3 |
+| **A full object pool drops a spawn SILENTLY** - an invisible butterfly is nothing; a heap allocation in the render path is forbidden | `MOVING_OBJECTS.md` §6 |
 | **Nothing in the vegetation path may consult the RTC either** - same reason as smoke | `M4_WIND_STATE.md` §4 |
 | **The cottage chimney is CAPPED** - vent slots beneath the cap, not an open flue. Smoke must leave the vents, not materialise above the cap | `M1A_E04_CONTRACT.md` §1 |
 | **Evidence supplied or not supplied; nothing is marked passed because a later review went well** | `docs/milestones/M1A_OUTSTANDING_VALIDATION.md` |
@@ -455,11 +461,13 @@ When you make a new one, add a row and write the rationale next to the code.
   still - the M0-F defect class. Animate water as a **masked** overlay
   (`opaque: false`) so the background supplies the still parts and a phase change
   cannot touch them.
-- **`kMaxDirtyRegions` is 40** (+256 B of STACK - the list is a local in
-  `visual_tick()`, not a global), raised from 24 before the combined workload
-  existed. Twelve environmental elements plus ten characters is **22**, which
-  retires R38's arithmetic - but the capacity is **unexercised on hardware**,
-  and overflow would silently widen regions and inflate every measurement.
+- **`kMaxDirtyRegions` is 40 and the full planned workload needs 58.** Twelve
+  environmental elements plus ten characters is 22 and fits; add the canopy
+  refinement (14) and twelve wildlife objects at two rectangles each (24) and
+  it does not. Overflow does not fail, it **widens** regions - doing more work
+  and inflating every measurement. Raise to 64 (+384 B of STACK, not static
+  SRAM) and bound the object pool at 8 before the combined workload exists
+  (risk R38, reopened). The capacity is **unexercised on hardware**.
 - **Dirty-area coverage is not comparable to a flash-bandwidth figure.** The
   plan's "25% of the panel = 3.5 MB/s" assumed 2 B/px, background reads only.
   The real workload reads background **plus** an indexed source byte over most of

@@ -9,9 +9,14 @@ change, or simply never performed. Those three are different and must not blur.
 **Rule: evidence supplied, or not supplied. Nothing is marked passed because a
 later review went well.**
 
-Last updated **2026-12-04**, after E05 vegetation was integrated and packaged
-(`M1A_E05_PHYSICAL_VALIDATION.md`). The E04 nine-element acceptance is recorded
-in `M1A_E04_ACCEPTANCE.md`.
+Last updated **2026-12-04**, after the owner's **partial** E05 review
+(`M1A_E05_PARTIAL_ACCEPTANCE.md`): nine checks passed, **two unconfirmed**, and
+the canopy's intensity rejected.
+
+> **Two rows moved from "not performed" to "UNCONFIRMED", which is a third
+> state and not a softer word for either.** The canopy's functional check and
+> the 30-minute soak have **no result**. Nothing in this project may cite one,
+> and "the canopy is too subtle" is not a finding about whether it works.
 
 > **One new row, and it is the important one.** The E05 build adds **avoided
 > redraws** to the metrics worth capturing: it is the only direct evidence that
@@ -60,8 +65,12 @@ review actually exercises the same thing.**
 | **E03 §4.8 fixed-phase stepping of every frame** | E03 | **NO.** 74 frames then; **82** now |
 | **E04 §4.2 cap occlusion, frame-stepped** | E04 | **NO.** "Emergence from the vents is natural" observes the running animation. Whether the cap occludes smoke passing *behind* it was not separately reported. The cap's **geometry** is build-proven byte-identical in all 82 frames, so only its visual read is open |
 | **E04 §4.4 visibility from across the room** | E04 | **PARTLY.** "Sufficiently visible at native resolution" is reported; the across-the-room distance was not called out |
-| **Every E05 check** | E05 | **NOT PERFORMED.** The build is packaged and unflashed |
-| **E05 movement intensity** | E05 | **OPEN, and not a pass/fail check.** The owner's own assessment is "on the subtler side". Recorded as an artistic refinement direction, `docs/art/M1A_ENVIRONMENTAL_VITALITY.md` |
+| **E05 §4.2 canopy alone** | E05 | **UNCONFIRMED.** Not a pass and not a failure. Its *intensity* was rejected; whether it *functions* was not separately reported, and at 195 moving px the two are hard to tell apart by eye |
+| **E05 §4.11 thirty-minute soak** | E05 | **UNCONFIRMED.** Would have been the first soak covering the sequence mechanism, the resting holds and the twelve-element workload. **Long-run behaviour of the new mechanism is unproven** |
+| **E05 §4.5 fixed-frame stepping** | E05 | **NOT PERFORMED** for any of the three elements |
+| **E05 §4.6 rest costs nothing** | E05 | **NOT PERFORMED.** The avoided-redraw counts were not supplied - see §2 |
+| **E05 §4.4 three elements reading as independent** | E05 | **PARTLY.** Willow and flowers confirmed working and all nine earlier elements satisfactory; whether the three read as *independent* was not reported |
+| **E05 movement intensity** | E05 | **ANSWERED, per element.** Willow **appropriate**, flowers **appropriate**, canopy **TOO SUBTLE**, overall **more life needed**. Not a pass/fail check - `M1A_E05_PARTIAL_ACCEPTANCE.md` §3 |
 
 > **The flicker and restoration checks are doing heavy lifting**, and it is worth
 > being precise about what they can carry. "No stationary scenery flicker" with
@@ -95,7 +104,7 @@ workload.** Two successful physical reviews have not changed this.
 | Heap utilisation | all | **NOT SUPPLIED since E01** (38,248 B free) |
 | **Stack high-water lower bound** | all | **NOT SUPPLIED since E01** (2,020 B on the single-element build) |
 | Remaining SRAM reserve, measured | E03, E04, E05 | **NOT SUPPLIED** |
-| **Avoided redraws per vegetation element** | **E05** | **NOT SUPPLIED.** New. The only direct evidence that resting costs nothing on hardware; expected ~144 / 204 / 88 in three minutes |
+| **Avoided redraws per vegetation element** | **E05** | **NOT SUPPLIED.** The only direct evidence that resting costs nothing on hardware; expected ~144 / 204 / 88 in three minutes. **The whole sequence mechanism rests on a claim still supported only by arithmetic and host tests** |
 | **Logical phase against displayed frame, while resting** | **E05** | **NOT SUPPLIED.** New. Confirms the phase advances while the frame does not |
 
 ### The three that matter most
@@ -142,6 +151,10 @@ on the nine, and nothing is lost by the earlier session not having happened.
 **None of these blocked E05 integration.** They do gate the proposed
 complete-environment acceptance gate: entry condition 8 is exactly this
 register's §2, and it is the only condition no coding session can satisfy.
+
+**Step 1 of the E06 sequence is this register.** `docs/art/M1A_E06_SCOPE.md` §9
+puts the outstanding telemetry and soak *before* any new work, because measuring
+before adding is the point of having asked five times.
 
 **None is urgent.** The nine-element environment is physically accepted and
 visually sound; this register exists so that what is *known* stays

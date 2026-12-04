@@ -1165,7 +1165,31 @@ every time and **a character walking diagonally away would face sideways.**
 | | |
 |---|---|
 | **Severity** | Low — found by arithmetic before any artwork exists, and the fix is one constant |
-| **Status** | **CLOSED 2026-12-04** for the arithmetic; the capacity remains **unexercised on hardware**. `kMaxDirtyRegions` is **40**, and the largest planned workload is **23** |
+| **Status** | **REOPENED 2026-12-04.** Closed for the twelve-element environment; **the planned E06 workload needs 58 rectangles against a limit of 40** |
+
+### Reopened by the E06 assessment
+
+| | Rectangles before merging |
+|---|---|
+| Twelve environmental elements, today | **12** |
+| After the E06-A canopy refinement (-1 +3) | **14** |
+| 2 butterflies + 4 birds + 6 leaves, **two rectangles each** | **+24 -> 38** |
+| Ten inhabitants, two rectangles each | **+20 -> 58** |
+| `kMaxDirtyRegions` | **40** |
+
+**Moving objects cost two rectangles each** - the position vacated and the
+position occupied - which is what the environment's twelve static rectangles do
+not. That doubling is the whole of the overrun.
+
+| Fix | |
+|---|---|
+| **Raise to 64** | `DirtyList` grows 648 -> 1,032 B, **+384 B of STACK** (a local in the tick function, not static SRAM) |
+| **Bound the object pool** | With 14 environmental regions and ten inhabitants at 34 rectangles, only **3 concurrent moving objects** fit under 40. **The bound is derived from the list, not guessed** |
+| **Recommendation** | **Both**, so the limit is never the thing that silently absorbs a design change |
+
+**Merging makes the typical case far smaller**, but the list is sized for the
+worst case by design, because overflow does not fail - it degrades.
+`docs/architecture/MOVING_OBJECTS.md` §4.
 
 **As re-counted against the real element set**, 2026-12-04:
 
@@ -1462,7 +1486,27 @@ regress when an element is added.
 | | |
 |---|---|
 | **Severity** | Medium — a wrong amplitude is a re-commission, not a code change |
-| **Status** | Open, and **not closable by any analysis. Materialised as predicted** on 2026-12-04 |
+| **Status** | **ANSWERED by the owner 2026-12-04, per element** - and the answer was not the one the risk predicted |
+
+### The panel's verdict, and the correction it forces
+
+| | Moving footprint | Max tip displacement | Owner |
+|---|---|---|---|
+| willow | 875 px | **2.65 px** | **Appropriate** |
+| flowers | 404 px | **2.05 px** | **Appropriate** |
+| **canopy** | **195 px** | **1.95 px** | **TOO SUBTLE** |
+
+**This risk framed the question as displacement, and displacement is not what
+decided it.** 1.95 px against 2.05 px is not a perceptible difference in how far
+a leaf travels, and one passed while the other failed. **The discriminator is
+moving FOOTPRINT** - 195 px against 404 px, a factor of two in how much of the
+scene moves at all.
+
+So the risk was right that only the panel could decide, and wrong about what it
+would be deciding. The correction matters because it changes the fix: a canopy
+that moves **1,196 foliage pixels by 2.5 px** should read correctly, while one
+that moves 195 pixels by 5 px would probably read as a twitch.
+`docs/art/M1A_E06A_CANOPY_REFINEMENT.md` §1.
 
 ### It happened
 
@@ -1537,3 +1581,47 @@ gate would have read.
 > a metric nobody checks. This defect was found by writing a test that asserted
 > a skip count should be zero — which is the first time anything had asserted
 > that in four milestones of asking the owner for the number.
+
+---
+
+## R45 — Moving objects cannot keep the per-element commit
+
+| | |
+|---|---|
+| **Severity** | **High for correctness, and it reintroduces a defect this project already fixed once** |
+| **Status** | **Identified before any moving object exists**, 2026-12-04. Fix specified, not implemented |
+
+Every environmental element from E01 to E05 commits its own rectangle
+independently: `env_tick()` composes *background + that element's current frame*
+into the staging band and writes it. **That is safe only because all 66
+rectangle pairs are disjoint**, asserted at compile time, so no two elements can
+ever contend for a pixel and no composition order exists.
+
+**A moving object has no such guarantee.** A butterfly over the waterwheel, a
+leaf falling past the mill, a character walking through the millrace — each puts
+**two owners in one region**.
+
+| | |
+|---|---|
+| What the region then needs | To be composed **complete** — background, the wheel's current frame, then the sprite, in that order — and written **once** |
+| What two independent committers do instead | Write it **twice**. The panel is being scanned out continuously, so the intermediate state is **visible on screen** |
+| **What that is** | **The M0-F blink defect**, exactly. `docs/milestones/M0F_BLINK_INVESTIGATION.md` §4 settled that a dirty region is composed complete, never background-then-sprites, and this would walk it back |
+
+**Fix.** `env_tick()` stops being the commit loop and becomes a *contributor* to
+a shared one: it reports which rectangles changed, and composes its tiles on
+request. `DirtyList` already merges transitively and
+`commit_physical_region()` already takes a composer callback, so the pieces
+exist — what does not exist is the single loop that drives both.
+
+**A second requirement falls out of it:** an environmental element must be able
+to draw its current frame **on demand**, not only when its phase changes,
+because under a shared commit something else can make its rectangle dirty.
+`env_redraw()` already does this for the diagnostic commands.
+
+| | |
+|---|---|
+| **Cost now** | One refactor, no artwork, host-testable |
+| **Cost later** | The same refactor, with two callers already depending on the old shape, and a visible defect to diagnose first |
+| **Deferrable until** | The first moving object. Not past it |
+
+`docs/architecture/MOVING_OBJECTS.md` §1 and §5.
