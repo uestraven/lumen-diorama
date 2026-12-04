@@ -31,9 +31,9 @@ Allow about **70 minutes**, plus a 30-minute soak you can leave running.
 | | |
 |---|---|
 | **Filename** | **`lumen-m0.uf2`** |
-| **Size** | *recorded in §12* |
-| **SHA-256** | *recorded in §12* |
-| **Build commit** | *recorded in §12* |
+| **Size** | **4,198,400 bytes** |
+| **SHA-256** | **`cf71554e780c218c0b5cbef37cc45947bdc951b2ece6ffecadc8657febf6961c`** |
+| **Build commit** | **`eba13d1fa8eacaeb98d7d851968eddd83f9216d5`** |
 | Branch | `ch02-traveler-pilot` |
 | Release tag | `v0.2.8-m1a-ch02` — **pre-release, physical validation pending** |
 | Toolchain | arm-none-eabi-gcc 14.2.1, Pico SDK 2.3.1, rp2350-arm-s, 150 MHz, **not overclocked** |
@@ -459,13 +459,22 @@ beam-synchronised commit or stability.** That is this session.
 
 ## 12. The packaged artifact
 
-*Filled in from `dist/SHA256SUMS.txt` when this build is packaged.*
-
 | | |
 |---|---|
-| `lumen-m0.uf2` size | |
-| `lumen-m0.uf2` SHA-256 | |
-| Build commit | |
+| `lumen-m0.uf2` size | **4,198,400 bytes** |
+| `lumen-m0.uf2` SHA-256 | **`cf71554e780c218c0b5cbef37cc45947bdc951b2ece6ffecadc8657febf6961c`** |
+| Build commit | **`eba13d1fa8eacaeb98d7d851968eddd83f9216d5`** |
+| Branch | `ch02-traveler-pilot` |
+| Preserved | `/home/paulcoh/workplace/lumen/art-archives/lumen-m0-v0.2.8-m1a-ch02.uf2` |
+
+**The build commit is one earlier than the commit containing this table**, by
+construction: the firmware embeds its own source commit, so a checksum manifest
+cannot carry the hash of the commit that carries it. Verify the file you flash
+against the checksum here, not against a fresh build at `HEAD`. `CLAUDE.md` §9.
+
+A copy is kept outside `dist/`, because `scripts/package_release.sh` wipes that
+directory on every run — the policy that exists because an archive was lost that
+way.
 
 ---
 

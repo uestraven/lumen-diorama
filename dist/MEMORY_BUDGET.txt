@@ -5,21 +5,21 @@ ELF: build/firmware/firmware/lumen_m0_diagnostics.elf
 Map: build/firmware/firmware/lumen_m0_diagnostics.elf.map
 
 FLASH (16 MB, XIP)
-  used                        2,019,432 B (1.93 MiB)
-  free                        14,757,784 B (14.07 MiB)
-  utilisation                 12.04%
+  used                        2,086,552 B (1.99 MiB)
+  free                        14,690,664 B (14.01 MiB)
+  utilisation                 12.44%
 
 SRAM: main striped region (512 KiB, 0x20000000)
-  .bss                        478,632 B (467.4 KiB)
-  .data                       10,392 B (10.1 KiB)
+  .bss                        478,816 B (467.6 KiB)
+  .data                       12,240 B (12.0 KiB)
   .heap                       2,048 B (2.0 KiB)
   .ram_vector_table           272 B
   --------------------------------------------------------
-  total static                491,344 B (479.8 KiB)
+  total static                493,376 B (481.8 KiB)
   of which framebuffer        460,800 B (450.0 KiB)
-  of which everything else    30,544 B (29.8 KiB)
-  free (heap + margin)        32,944 B (32.2 KiB)
-  utilisation                 93.72%
+  of which everything else    32,576 B (31.8 KiB)
+  free (heap + margin)        30,912 B (30.2 KiB)
+  utilisation                 94.10%
 
 SRAM: non-striped scratch banks (2 x 4 KiB) - the stacks
   .stack_dummy                4,096 B (4.0 KiB) @ 0x20081000
@@ -38,13 +38,13 @@ Largest statically allocated objects
                    384 B  default_alarm_pool_entries
                    312 B  __sf
                    272 B  ram_vector_table
+                   216 B  _ZN5lumen4diag12_GLOBAL__N_17g_statsE
                    200 B  _cdcd_itf
                    192 B  _usbd_qdef_buf
-                   160 B  _ZN5lumen4diag12_GLOBAL__N_112g_prev_moverE
 
 Checks
   framebuffer size            OK (460,800 B (450.0 KiB))
-  safety margin >= 16,384 B (16.0 KiB)  OK (actual free 32,944 B (32.2 KiB))
+  safety margin >= 16,384 B (16.0 KiB)  OK (actual free 30,912 B (30.2 KiB))
 
 RESULT: within budget.
 
