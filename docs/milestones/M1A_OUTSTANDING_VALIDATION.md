@@ -9,13 +9,30 @@ change, or simply never performed. Those three are different and must not blur.
 **Rule: evidence supplied, or not supplied. Nothing is marked passed because a
 later review went well.**
 
-> **Added 2026-12-04, after E06-B.1 implementation.** The fourteen-element
-> `env brief` / `env status` / `memory` capture requested at E06-A acceptance
-> **WAS NOT SUPPLIED**. It is now the highest-value item in the E06-B.1 handoff
-> (`M1A_E06B1_PHYSICAL_VALIDATION.md` §4.2). Until it exists, the only
-> quantitative record in this project is the **twelve**-element E05 session, and
-> every performance statement about the current fourteen-element scene is an
-> extrapolation.
+> **CORRECTED 2026-12-04 by the owner.** An entry added here after E06-B.1
+> implementation said the fourteen-element capture **was not supplied**. That
+> was wrong: a **partial** fourteen-element capture had been supplied, and is
+> archived as `M1A_E06A_TELEMETRY.md` — worst update **18,709 µs**, runtime
+> static **487,040 B**, free heap **37,248 B**, heap used **0**, stack
+> high-water **2,240 B** (lower bound), stall recoveries **0**, breeze
+> coordination **OK**.
+>
+> **There are therefore two quantitative hardware records**, not one: a complete
+> twelve-element session and a partial fourteen-element one. **Neither is
+> complete quantitative acceptance of the current scene.**
+>
+> What remains outstanding at fourteen elements is now specific rather than
+> wholesale: the **worst dirty area**, the **forced/natural attribution**,
+> regions and bands, compose duration, R46's **three write durations**, the beam
+> waits, the **DMA error count** (stall recoveries were reported as 0; DMA
+> errors were not, and one does not imply the other), the **skipped-pose
+> counts**, and the session's **elapsed interval** — without which none of the
+> above could be converted into a rate even if supplied. One `env brief` prints
+> all of it. It is the highest-value item in the E06-B.1 handoff
+> (`M1A_E06B1_PHYSICAL_VALIDATION.md` §4.2).
+>
+> **The raw serial capture for that partial record was not received in this
+> session** and has not been reconstructed.
 >
 > Three further items enter the register with E06-B.1, all **NOT SUPPLIED**:
 >

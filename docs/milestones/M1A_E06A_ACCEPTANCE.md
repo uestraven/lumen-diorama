@@ -116,9 +116,24 @@ completed.**
 > whole claim — and nothing about what the report said. **No post-soak
 > quantitative measurement may be cited from this review.**
 
-**The E05 session (`M1A_E05_TELEMETRY.md`, twelve elements, 733 s) therefore
-remains the project's only quantitative hardware record**, and every
-fourteen-element performance figure is still a calculation.
+**CORRECTED 2026-12-04 by the owner.** This paragraph read: *the E05 session
+remains the project's only quantitative hardware record, and every
+fourteen-element performance figure is still a calculation.* **That was wrong.**
+A **partial** fourteen-element capture had been supplied and is archived as
+`M1A_E06A_TELEMETRY.md`: worst update **18,709 µs**, runtime static
+**487,040 B**, free heap **37,248 B**, heap used **0**, stack **2,240 B**
+(lower bound), stall recoveries **0**, breeze coordination **OK**.
+
+The accurate statement is that **two** quantitative hardware records exist — a
+complete twelve-element session and a partial fourteen-element one — and that
+the fourteen-element figures which remain calculations are the specific ones
+that partial record does not contain: the worst dirty area, the forced/natural
+attribution, regions and bands, compose duration, the three framebuffer-write
+durations, the beam waits, the **DMA error count** (stall recoveries were
+reported; DMA errors were not), the skipped poses, and the elapsed interval.
+
+**Neither record amounts to complete quantitative acceptance**, which is what
+the paragraph above was reaching for and overstated.
 
 ---
 

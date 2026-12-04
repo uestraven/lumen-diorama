@@ -751,7 +751,7 @@ cannot cite a figure that was never taken.
 | | |
 |---|---|
 | **Severity** | Low — no conclusion depends on it, and the reserve is untouched |
-| **Status** | **CLOSED 2026-12-04.** Explained exactly, from the twelve-element telemetry plus the linker map |
+| **Status** | **CLOSED 2026-12-04**, and **independently corroborated** by the partial fourteen-element capture: 487,040 B runtime against 489,080 B from the map is **exactly 2,040 B** again, and 37,248 B runtime free heap against the script's 35,208 B is the same 2,040 B. The offset is a property of the two accounting methods, not of one build. `M1A_E06A_TELEMETRY.md` §3 |
 
 ### The explanation
 

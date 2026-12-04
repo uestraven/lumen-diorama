@@ -25,10 +25,15 @@ Allow about **75 minutes**, plus a 30-minute soak you can leave running.
 > it. That is expected, it is documented, and it is not what you are looking
 > for.
 >
-> **The fourteen-element capture asked for at E06-A acceptance was never
-> supplied.** §4.2 asks for it again, because the project still has no
-> quantitative measurement of the fourteen-element environment at all. If you do
-> only one capture in this session, do that one.
+> **Correction.** An earlier version of this document said the fourteen-element
+> capture had never been supplied. **It had, in part** — worst update 18,709 µs,
+> runtime static 487,040 B, free heap 37,248 B, heap used 0, stack 2,240 B,
+> stall recoveries 0, breeze OK. Archived as
+> `M1A_E06A_TELEMETRY.md`. §4.2 still asks for a capture, because what is
+> missing from that partial record is specific: **the worst dirty area, the
+> forced/natural attribution, the three framebuffer-write durations, the beam
+> waits, the DMA error count and the skipped-pose counts.** If you do only one
+> capture in this session, do that one.
 
 ---
 
@@ -155,10 +160,21 @@ Paste the **whole block**, from the `ENVBRIEF` line to the terminating `END`.
 - [ ] The block ends with `END` on its own line.
 - [ ] Pasted in full.
 
-> **Why this matters more than it looks.** The fourteen-element environment is
-> artistically accepted and has **no quantitative measurement at all**. The only
-> such record in the project is a *twelve*-element session. Every performance
-> statement about the current scene is an extrapolation until this block exists.
+> **Why this matters more than it looks.** There are two quantitative hardware
+> records — a **complete twelve**-element session (`M1A_E05_TELEMETRY.md`) and a
+> **partial fourteen**-element one (`M1A_E06A_TELEMETRY.md`) — and neither
+> amounts to complete quantitative acceptance of the current scene.
+>
+> What the partial record already settles: **18,709 µs worst update** (56.1% of
+> the 33,333 µs period at 30 FPS, though environment mode does not pace itself),
+> **2,240 B stack high-water unchanged from twelve elements**, **0 heap used**,
+> **0 stall recoveries**, breeze coordination **OK**, and runtime static
+> accounting agreeing with the linker map to exactly the documented 2,040 B.
+>
+> What it does **not** contain is the list in §2 of that record — most
+> importantly the **worst dirty area** and the **forced/natural split** that
+> would let a worst case be attributed rather than merely recorded. `env brief`
+> prints all of it in one block.
 >
 > There is one new line in it this time:
 > `shared pre N post N obj N px N lim 64 ovf 0 ndj 0`. With nothing moving,

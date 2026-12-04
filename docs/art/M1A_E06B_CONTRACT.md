@@ -461,5 +461,7 @@ full-screen redraw; the provisional **30 FPS** application target.
 **Related:** `docs/architecture/MOVING_OBJECTS.md` (the architecture, and §1a for
 the composition requirement), `M1A_E06A_ACCEPTANCE.md` (what was just
 accepted), `M1A_ENVIRONMENT_ACCEPTANCE.md` (the fixed environment),
-`M1A_E05_TELEMETRY.md` (the only quantitative record), `docs/RISKS.md` R38 and
-R45.
+`M1A_E05_TELEMETRY.md` (the complete twelve-element record) and
+`M1A_E06A_TELEMETRY.md` (the partial fourteen-element one — supplied as an owner
+correction after this contract was written, which is why the text above cites
+only the former), `docs/RISKS.md` R38 and R45.

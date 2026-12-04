@@ -29,7 +29,7 @@ committed half, and the checksum identifies the exact bytes.
 | `MANIFEST_SCHEMA.md` | The overlay schema, for reference — a sprite is a `sprite_sheet`, not an overlay |
 | `REFERENCE_MOVING_OBJECTS.md` | The architecture, including **§1a: why animated background restoration is the blocking requirement** |
 | `REFERENCE_ENVIRONMENT_ACCEPTANCE.md` | What is already accepted and locked |
-| `REFERENCE_HARDWARE_BASELINE.md` | The only quantitative hardware record |
+| `REFERENCE_HARDWARE_BASELINE.md` | The quantitative hardware record **as it stood when this archive was built** — the twelve-element session. A **partial fourteen-element** record was supplied afterwards (`M1A_E06A_TELEMETRY.md`); the archive was not rebuilt for it, because its contents are an art handoff and none of the artistic guidance changes |
 
 ### Visual references — `02_visual_reference/`
 

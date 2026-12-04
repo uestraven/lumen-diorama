@@ -99,8 +99,8 @@ the two are recorded separately.**
 
 | | |
 |---|---|
-| **The only quantitative hardware record** | `M1A_E05_TELEMETRY.md` — **twelve** elements, 733 s, 2026-12-04 |
-| **Fourteen-element measurements** | **NONE.** Every figure in §1 beyond flash and static SRAM is derived from the build, not from the board |
+| **Quantitative hardware records — TWO** | `M1A_E05_TELEMETRY.md` — **twelve** elements, 733 s, **complete**. And `M1A_E06A_TELEMETRY.md` — **fourteen** elements, **partial**, supplied as an owner correction 2026-12-04 |
+| **Fourteen-element measurements** | **PARTIAL, corrected 2026-12-04.** This row previously read **NONE**, which was wrong. Supplied: worst update **18,709 µs**, runtime static **487,040 B**, free heap **37,248 B**, heap used **0**, stack **2,240 B** (lower bound), stall recoveries **0**, breeze **OK**. **Still from the build rather than the board:** the worst dirty area, regions, bands, compose duration, the three write durations, the beam waits, the **DMA error count**, the skipped poses and the session's elapsed interval |
 | **R25**, the application update rate | **OPEN.** No paced workload measured; `env brief` reports `ticks` and `drawn` separately and labels both `UNPACED notfps` |
 | **R46's new measurements** | Per-band and per-region framebuffer write, and the beam-wait split: **implemented, never read back** |
 | **Forced / natural redraw attribution** | **Implemented, never read back.** So the worst-case dirty area at fourteen elements remains **unattributed** — `env on` alone produces the same figure a natural alignment would |
