@@ -23,8 +23,8 @@ Allow about **90 minutes**, plus a 30-minute soak you can leave running.
 |---|---|
 | **Filename** | **`lumen-m0.uf2`** |
 | **Size** | **3,993,600 bytes** |
-| **SHA-256** | **`5dc7622f7c8cbb6607b0f43f07a635387f76a3fac7a026563dad7e7036153a73`** |
-| **Build commit** | **`2b9212a497f90e831446c6a826b9a4edb32c51af`** |
+| **SHA-256** | **`3c2c6527529e78917d0f40e1b9b01c7692b7e9d17a1fd60f4557a072401316a1`** |
+| **Build commit** | **`0bf7da4c4cb975a45358d970208ef983cfa8d0c7`** |
 | Release tag | `v0.2.6-m1a-e06a` — **pre-release, physical validation pending** |
 | Toolchain | arm-none-eabi-gcc 14.2.1, Pico SDK 2.3.1, rp2350-arm-s, 150 MHz, not overclocked |
 
