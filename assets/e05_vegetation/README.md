@@ -69,8 +69,15 @@ and smoke never rest, so their frame 0 is a motion phase.
 | `annotations/` | A 480×480 permitted-change overlay, a 960-px region diagram, and rest-versus-breeze comparisons |
 | `previews_small/` | Per-element loops at native and enlarged scale |
 
-**The full-scene animated previews are not committed loose** — they are 114 MB of
-the 117 MB package. They remain in `assets/LUMEN_E05_B_review.zip`.
+**The full-scene animated previews are not committed** — they are 114 MB of the
+116 MiB package, and the package itself exceeds GitHub's 100 MiB per-file limit.
+The archive is kept beside the repository at
+`../art-archives/LUMEN_E05_B_review.zip`, SHA-256
+`75d6bc5d3eff836e9059ac6d34dcbfadb6cfaeae7a9abbce3b8ce641ac1a2b87`.
+
+`PACKAGE_SHA256SUMS.txt` here carries all **219** per-file checksums, so every
+committed asset above stays verifiable against the original delivery without
+needing the archive.
 
 ## Measured
 

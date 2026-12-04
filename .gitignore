@@ -100,3 +100,20 @@ venv/
 !/releases/**/*.uf2
 !/releases/**/*.bin
 !/releases/**/*.elf
+
+# --- Art-agent review archives ------------------------------------------
+# The art agent's delivery packages are review material whose useful content is
+# EXTRACTED and committed separately (assets/e01_waterwheel/, e02_water/,
+# e03_water/, e04_smoke/, e05_vegetation/). The archives themselves are mostly
+# full-scene preview animations: E05's was 116.0 MiB of which 114 MB was
+# previews.
+#
+# GitHub refuses any single file over 100 MiB, so the E05 archive could not be
+# pushed at all - it blocked the whole push, and the GUI reported it as
+# "try Pull first", which was a red herring. Archives now live OUTSIDE the
+# repository, at ../art-archives/, and only the extracted assets are committed.
+#
+# The E01-E04 archives predate this rule and remain tracked: they are already
+# in pushed history, and removing them would mean rewriting history the remote
+# has. This rule prevents the NEXT one being added, which is all it can do.
+/assets/*.zip

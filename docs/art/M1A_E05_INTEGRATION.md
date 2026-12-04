@@ -16,8 +16,15 @@
 
 ## 1. What was delivered
 
-`assets/LUMEN_E05_B_review.zip`, extracted and committed under
-`assets/e05_vegetation/`.
+Extracted and committed under `assets/e05_vegetation/`.
+
+**The delivery archive itself is not in the repository.** At 116.0 MiB it
+exceeds GitHub's 100 MiB per-file limit, and 114 MB of it is full-scene preview
+animations. It is kept beside the repository at
+`../art-archives/LUMEN_E05_B_review.zip`, SHA-256
+`75d6bc5d3eff836e9059ac6d34dcbfadb6cfaeae7a9abbce3b8ce641ac1a2b87`, and
+`assets/e05_vegetation/PACKAGE_SHA256SUMS.txt` carries all 219 per-file
+checksums so the committed assets remain verifiable without it.
 
 | | Rect | Area | Source frames | Runtime frames | Phase | Gust | Rest hold | Cycle | Offset |
 |---|---|---|---|---|---|---|---|---|---|
