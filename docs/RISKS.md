@@ -1401,7 +1401,24 @@ backgrounds use it.
 | | |
 |---|---|
 | **Severity** | **Medium-high, and invisible.** The defect is a permanent cost that produces no symptom an observer can see |
-| **Status** | **Identified before implementation**, 2026-12-04. Fix specified, not implemented |
+| **Status** | **CLOSED 2026-12-04.** The sequence mechanism is implemented, and the delivered artwork needed it more than the analysis predicted |
+
+### What the delivered artwork actually cost, measured
+
+| Element | Redraws per cycle | A uniform-period atlas would need | |
+|---|---|---|---|
+| E05-A willow | **10** per 5,000 ms | 25.00 phases | **2.50x** |
+| E05-B canopy | **7** per 6,180 ms | **28.09** phases | **4.01x** |
+| E05-C flowers | **10** per 6,160 ms | 28.00 phases | **2.80x** |
+
+**And for the canopy it was not merely wasteful but inexpressible.** Its 3,100 ms
+hold at a 220 ms phase is 14.09 phases, so no uniform-period atlas can carry the
+owner's approved timing without rounding it. That was NOT foreseen - the original
+analysis assumed a hold would be a whole number of steps - and it is why
+`rest_hold_ms` is a duration rather than a frame count.
+
+A host test asserts the three redraw counts and that a resting element reports
+**zero** changes across a whole hold, so this cannot silently regress.
 
 The owner requires vegetation that *"responds to a gentle breeze rather than
 remaining in perpetual motion"*. The obvious implementation needs no code at all:
@@ -1445,7 +1462,27 @@ regress when an element is added.
 | | |
 |---|---|
 | **Severity** | Medium — a wrong amplitude is a re-commission, not a code change |
-| **Status** | Open, and **not closable by any analysis.** A named physical check |
+| **Status** | Open, and **not closable by any analysis. Materialised as predicted** on 2026-12-04 |
+
+### It happened
+
+| | |
+|---|---|
+| Delivered max tip displacement | **2.65 px** willow, **1.95 px** canopy, **2.05 px** flowers |
+| Moving footprint | 875 / 195 / 404 px - **1,474 px, 0.64% of the panel** |
+| The owner's first impression | *"i think they are on the subtler side and we can add more life"* |
+| What that is | **Approval to integrate, not acceptance of the amplitude.** Two different claims, and only the first was made |
+
+The delivery sits almost exactly in the uncertain band this risk described, and
+the question is now on the panel rather than in a document. **The artwork was not
+retuned** - it is the approved baseline, and
+`docs/art/M1A_ENVIRONMENTAL_VITALITY.md` records the refinement direction with
+the measured figures a future iteration would be compared against.
+
+**One thing the delivery adds to this risk:** the rectangles are tight. The
+willow's is 43x73, so a stronger sway may need a wider rectangle - and a frond
+clipped at the boundary is a hard vertical edge, which is R40's artefact.
+**Amplitude and rectangle size are not independent.**
 
 At native 1×, a willow frond is about 40 px long. The sway amplitude is a choice
 between a small number of whole pixels, and **both failure modes are plausible**:
@@ -1464,3 +1501,39 @@ flash only.
 **Related:** R19 (the shimmer mechanism was never instrumentally established) is
 the standing reminder that a visual judgement is not a measurement, in either
 direction.
+
+---
+
+## R44 — The first advance after enabling an element inflated its skip count
+
+| | |
+|---|---|
+| **Severity** | Medium — it corrupted the one telemetry figure the acceptance gate reads as pass/fail |
+| **Status** | **CLOSED 2026-12-04**, in `v0.2.5-m1a-e05`. Found by a new test, not on hardware |
+
+`PhaseTracker::advance()` compared the frame it was holding against the frame the
+clock implied, and charged the difference as **skipped phases**. For a tracker
+that had just been configured, resumed or held, those two are unrelated: the
+element was not running, so nothing was dropped.
+
+| | |
+|---|---|
+| Symptom | `e01 on` partway through a 2,400 ms loop could report **up to 15 skipped phases** immediately |
+| Why it mattered | **Skipped phases is one of the three headline telemetry figures**, and the proposed acceptance gate requires it to be **0** with "non-zero is a finding, not a tolerance". A count inflated by switching an element on would have read as the renderer falling behind |
+| **Present since** | **E01.** It was invisible for four milestones because no telemetry was ever reported back — the register's §2 is, in this one respect, why the defect survived |
+
+**Fix.** The first `advance()` after `configure()`, `resume()` or `hold()`
+adopts the clock's phase without counting skips. Everything else is unchanged,
+so a tracker that starts where the clock already is still reports no change and
+composes nothing.
+
+**And a second correction in the same place.** Skips now count **displayed
+poses**, not logical phases. Three logical phases that all show a resting frame
+are one pose nobody missed, not three dropped ones — on the approved E05
+artwork the two counts differ by more than 2x, and it is the inflated one the
+gate would have read.
+
+> **The lesson is about the register, not the code.** A metric nobody reports is
+> a metric nobody checks. This defect was found by writing a test that asserted
+> a skip count should be zero — which is the first time anything had asserted
+> that in four milestones of asking the owner for the number.

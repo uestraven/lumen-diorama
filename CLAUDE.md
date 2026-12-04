@@ -105,7 +105,7 @@ implementation detail, and needs the owner's agreement.
 | Milestone | Scope |
 |---|---|
 | **M0** | Dev environment, hardware investigation, diagnostic firmware, host tests, physical validation package. **COMPLETE — Gate B passed 2026-12-03. `docs/milestones/M0_FINAL_REPORT.md`.** |
-| M1 | Rendering engine and first Willowbrook scene. **Current milestone.** M1-A **nine environmental animations PHYSICALLY ACCEPTED** — water system and chimney smoke (`docs/milestones/M1A_E04_ACCEPTANCE.md`); **E05 vegetation prepared and at the art-agent handoff, not commissioned** (`docs/art/M1A_E05_CONTRACT.md`); static comparison validated on hardware (`docs/milestones/M1A_PHYSICAL_VALIDATION.md`), **artistic selection pending**, animation formats confirmed (`docs/art/M1A_ANIMATION_SPEC.md`); then M1-B asset architecture, M1-C production renderer, M1-D artistic proof of concept. |
+| M1 | Rendering engine and first Willowbrook scene. **Current milestone.** M1-A **twelve environmental animations implemented** — nine physically accepted (`docs/milestones/M1A_E04_ACCEPTANCE.md`), **three E05 vegetation elements integrated and awaiting physical validation** (`docs/milestones/M1A_E05_PHYSICAL_VALIDATION.md`), with **movement intensity an open artistic question** (`docs/art/M1A_ENVIRONMENTAL_VITALITY.md`); static comparison validated on hardware (`docs/milestones/M1A_PHYSICAL_VALIDATION.md`), **artistic selection pending**, animation formats confirmed (`docs/art/M1A_ANIMATION_SPEC.md`); then M1-B asset architecture, M1-C production renderer, M1-D artistic proof of concept. |
 | M2 | Village construction and environment art. |
 | M3 | Inhabitant simulation: occupations, routines, needs. |
 | M4 | Time, weather, seasons, events. |
@@ -113,7 +113,7 @@ implementation detail, and needs the owner's agreement.
 | M6 | Enclosure design and fabrication. |
 | M7 | Battery-operation evaluation and the production configuration mechanism. `docs/architecture/POWER_AND_TIME.md`. |
 
-**M0 is closed. M1-A stops at the E05 art-agent handoff.**
+**M0 is closed. M1-A stops at the E05 physical validation handoff.**
 Do not begin M1-B, M1-C or M1-D, and do not make the artistic selection — that
 is the owner's.
 
@@ -282,11 +282,19 @@ alternatives rejected. The existing ones:
 | **Quiet intervals need a phase-to-frame SEQUENCE, not duplicate frames** - one array index in the engine; rest costs zero redraws, repetition costs zero flash, and it is neither deformation nor procedural geometry | `M1A_E05_CONTRACT.md` §6c |
 | **Vegetation already inside a locked rectangle is unavailable** - 444 foliage px sit inside the nine accepted rectangles and every one is already proven stationary. Disjointness forbids claiming them, and two elements writing one pixel on two clocks flickers at the beat frequency | `M1A_E05_CONTRACT.md` §3a |
 | **A wind state SELECTS between authored sequences; it never scales, shears or deforms a frame at run time** | `docs/architecture/M4_WIND_STATE.md` |
+| **LOGICAL PHASE, PHASE DURATION, RUNTIME FRAME, RESTING HOLD and DISPLAYED FRAME are five different things.** They collapse into one number only because water and smoke never rest and every frame is distinct | `engine/include/lumen/anim_phase.h` |
+| **The dirty test compares the DISPLAYED FRAME, not the logical phase** - so a phase transition resolving to the frame already shown writes nothing, and resting costs zero | `anim_phase.h`, `PhaseTracker::advance()` |
+| **A resting hold is a DURATION, not a frame count** - the canopy's 3,100 ms at a 220 ms phase is 14.09 phases, and a uniform-period atlas cannot express it without rounding an approved timing | `anim_phase.h`, `M1A_E05_INTEGRATION.md` §3 |
+| **The frame-dedup sequence is DERIVED from the pixels, in RGB565, first-occurrence order** - never hand-written, so it cannot disagree with the artwork and two builds give the same table and checksum | `tools/asset_import.py` `dedup_rgb565_frames()` |
+| **`frames` in a built record means FRAMES IN THE BLOB; `source_frames` is what the artwork was authored as** - conflating them makes the renderer read past the payload | `tools/asset_import.py` `build()` |
+| **A sequenced element must END its cycle on runtime frame 0** - that is what lets the hold be "keep showing the last step" with no extra state | `firmware/renderer/environment.cpp`, `sequences_end_at_rest()` |
+| **Skips count DISPLAYED POSES, not logical phases, and the first advance after enable/resume/hold charges none** - an element switched on mid-cycle had been inflating the one telemetry figure the gate requires to be zero | `anim_phase.h`, fixed in v0.2.5 |
+| **Vegetation movement intensity is OPEN, not accepted** - "approved for integration" and "the amplitude is right" are different claims, and the owner made only the first | `docs/art/M1A_ENVIRONMENTAL_VITALITY.md` |
 | **Nothing in the vegetation path may consult the RTC either** - same reason as smoke | `M4_WIND_STATE.md` §4 |
 | **The cottage chimney is CAPPED** - vent slots beneath the cap, not an open flue. Smoke must leave the vents, not materialise above the cap | `M1A_E04_CONTRACT.md` §1 |
 | **Evidence supplied or not supplied; nothing is marked passed because a later review went well** | `docs/milestones/M1A_OUTSTANDING_VALIDATION.md` |
-| **Each element has its OWN clock; the combined pattern repeats only at 4,800 ms** - a shared clock would make the water pulse in time with the wheel | `firmware/renderer/environment.h` |
-| **Skipped phases are counted, modulo-aware** - a phase passed over without being drawn is a stutter the average rate hides | `engine/include/lumen/anim_phase.h` |
+| **Each element has its OWN clock.** With nine elements the combined pattern repeated at 4,800 ms; with twelve it is **951,720,000 ms - 11.0 days**, because no vegetation cycle divides 4,800 and 6,180 contributes a factor of 103. A shared clock would make the water pulse in time with the wheel | `firmware/renderer/environment.h` |
+| **Skipped poses are counted, modulo-aware** - a pose passed over without being drawn is a stutter the average rate hides | `engine/include/lumen/anim_phase.h` |
 | **The heap report prints base and limit, not only the free total** | `firmware/diagnostics/console.cpp`, risk R26 |
 | **E03 is CALM river motion, not turbulence** - E02's tailrace is the only agitated water Willowbrook gets. Eddies are NOT REQUIRED, not deferred | `docs/art/M1A_E03_CONTRACT.md` §1 |
 | **Pool reflections are an OPTIONAL reviewable test, separable from the locked E03 scope** - rejecting them must need no change to the other three | `M1A_E03_CONTRACT.md` §8 |
@@ -449,10 +457,9 @@ When you make a new one, add a row and write the rationale next to the code.
   cannot touch them.
 - **`kMaxDirtyRegions` is 40** (+256 B of STACK - the list is a local in
   `visual_tick()`, not a global), raised from 24 before the combined workload
-  existed. Nine environmental elements plus four proposed vegetation elements
-  plus ten characters is **23**, which retires R38's arithmetic - but the
-  capacity is **unexercised on hardware**, and overflow would silently widen
-  regions and inflate every measurement.
+  existed. Twelve environmental elements plus ten characters is **22**, which
+  retires R38's arithmetic - but the capacity is **unexercised on hardware**,
+  and overflow would silently widen regions and inflate every measurement.
 - **Dirty-area coverage is not comparable to a flash-bandwidth figure.** The
   plan's "25% of the panel = 3.5 MB/s" assumed 2 B/px, background reads only.
   The real workload reads background **plus** an indexed source byte over most of

@@ -2,15 +2,21 @@
 
 **Every physical check that has been asked for and not evidenced, in one place.**
 
-Maintained because M1-A has produced five firmware artifacts, each with its own
+Maintained because M1-A has produced six firmware artifacts, each with its own
 procedure, and a check can be satisfied by a later build, superseded by a design
 change, or simply never performed. Those three are different and must not blur.
 
 **Rule: evidence supplied, or not supplied. Nothing is marked passed because a
 later review went well.**
 
-Last updated **2026-12-04**, after the E04 nine-element physical acceptance
-(`M1A_E04_ACCEPTANCE.md`).
+Last updated **2026-12-04**, after E05 vegetation was integrated and packaged
+(`M1A_E05_PHYSICAL_VALIDATION.md`). The E04 nine-element acceptance is recorded
+in `M1A_E04_ACCEPTANCE.md`.
+
+> **One new row, and it is the important one.** The E05 build adds **avoided
+> redraws** to the metrics worth capturing: it is the only direct evidence that
+> resting vegetation costs nothing on real hardware, and the arithmetic says it
+> should be non-zero within seconds of switching an element on.
 
 ---
 
@@ -54,6 +60,8 @@ review actually exercises the same thing.**
 | **E03 §4.8 fixed-phase stepping of every frame** | E03 | **NO.** 74 frames then; **82** now |
 | **E04 §4.2 cap occlusion, frame-stepped** | E04 | **NO.** "Emergence from the vents is natural" observes the running animation. Whether the cap occludes smoke passing *behind* it was not separately reported. The cap's **geometry** is build-proven byte-identical in all 82 frames, so only its visual read is open |
 | **E04 §4.4 visibility from across the room** | E04 | **PARTLY.** "Sufficiently visible at native resolution" is reported; the across-the-room distance was not called out |
+| **Every E05 check** | E05 | **NOT PERFORMED.** The build is packaged and unflashed |
+| **E05 movement intensity** | E05 | **OPEN, and not a pass/fail check.** The owner's own assessment is "on the subtler side". Recorded as an artistic refinement direction, `docs/art/M1A_ENVIRONMENTAL_VITALITY.md` |
 
 > **The flicker and restoration checks are doing heavy lifting**, and it is worth
 > being precise about what they can carry. "No stationary scenery flicker" with
@@ -86,7 +94,9 @@ workload.** Two successful physical reviews have not changed this.
 | Heap base and limit | E02, E03, E04 | **NOT SUPPLIED.** Printed by the firmware since E02; never reported back (risk R26) |
 | Heap utilisation | all | **NOT SUPPLIED since E01** (38,248 B free) |
 | **Stack high-water lower bound** | all | **NOT SUPPLIED since E01** (2,020 B on the single-element build) |
-| Remaining SRAM reserve, measured | E03, E04 | **NOT SUPPLIED** |
+| Remaining SRAM reserve, measured | E03, E04, E05 | **NOT SUPPLIED** |
+| **Avoided redraws per vegetation element** | **E05** | **NOT SUPPLIED.** New. The only direct evidence that resting costs nothing on hardware; expected ~144 / 204 / 88 in three minutes |
+| **Logical phase against displayed frame, while resting** | **E05** | **NOT SUPPLIED.** New. Confirms the phase advances while the frame does not |
 
 ### The three that matter most
 
@@ -94,12 +104,15 @@ workload.** Two successful physical reviews have not changed this.
 |---|---|
 | **Skipped phases** | The only symptom of the renderer falling behind that an observer cannot see. The average rate stays right while poses are dropped. With nine elements and a regular 13.22% redraw, this is where strain appears first |
 | **Worst framebuffer-write duration** | The figure the whole staged architecture exists to keep inside 986 µs. Last measured at 668 µs on a build with *no* animation |
-| **Stack high-water** | Measured at 2,020 B with one element. Nine elements add no recursion, and `kMaxDirtyRegions` was raised to 40 on the stack — so it should have grown a little and bounded. "Should have" is not a measurement |
+| **Stack high-water** | Measured at 2,020 B with one element. Twelve elements add no recursion, and `kMaxDirtyRegions` was raised to 40 on the stack — so it should have grown a little and bounded. "Should have" is not a measurement |
 
-**All of them are recoverable in one short session** with the firmware already
-accepted: `env on`, wait three minutes, then `env status`, `visual status`,
-`memory`. No new build is needed, and the nine-element build in the owner's
-hands is the right one to take them on.
+**All of them are recoverable in one short session**: `env on`, wait three
+minutes, then `env status`, `visual status`, `memory`.
+
+**The E05 procedure asks for exactly that block** (§4.10), so the telemetry the
+register has waited for since E01 now comes free with the vegetation review.
+Doing it on the twelve-element build is strictly more informative than doing it
+on the nine, and nothing is lost by the earlier session not having happened.
 
 ---
 
@@ -111,7 +124,8 @@ hands is the right one to take them on.
 | **R26** | Two unexplained heap discrepancies, 116 B and 8 B. The firmware prints heap base and limit; the addresses have not been reported back |
 | **R10** | Long-run stability beyond 30 minutes is unproven. **Two** successful 30-minute soaks are two first filters, not evidence of weeks |
 | **R19** | The M0-F shimmer mechanism was never instrumentally established |
-| **R39** | The worst-case dirty area. **Partly closed twice**: the owner looked for the alignment artefact at eight elements and at nine, and did not see it. The *quantitative* side is still unmeasured |
+| **R39** | The worst-case dirty area. **Partly closed twice**: the owner looked for the alignment artefact at eight elements and at nine, and did not see it. The *quantitative* side is still unmeasured. At twelve elements the worst case is **36,308 px (15.76%)** and is reached about **once an hour** rather than every 2.4 s |
+| **R43** | Vegetation sway amplitude cannot be judged before hardware. **Materialised as predicted**: the delivery sits at about 2 px of tip displacement and the owner's first impression is "subtler side". Not closable by analysis |
 
 ---
 
@@ -120,13 +134,14 @@ hands is the right one to take them on.
 | | |
 |---|---|
 | One telemetry session | Closes every row of §2 |
-| A frame-by-frame pass over all 82 poses | Closes the frame-stepping rows of §1 |
+| A frame-by-frame pass over all **106 runtime** poses | Closes the frame-stepping rows of §1. `e05a/b/c pause 0` is the cheapest strong check in the project: the resting frame is *proven* byte-identical to the background, so a visible difference from `cand b` means the proof and the panel disagree |
 | A 200 ms / 280 ms side-by-side | Closes the E03 §4.6 row, or confirms the default needs no comparison |
 | An `e01 slow` / `e01 fast` comparison | Closes the E01 §4.3 row |
 | A multi-day soak | R10. M5's work, not M1-A's |
 
-**None of these blocks E05 preparation**, which is documentation and technical
-analysis only.
+**None of these blocked E05 integration.** They do gate the proposed
+complete-environment acceptance gate: entry condition 8 is exactly this
+register's §2, and it is the only condition no coding session can satisfy.
 
 **None is urgent.** The nine-element environment is physically accepted and
 visually sound; this register exists so that what is *known* stays

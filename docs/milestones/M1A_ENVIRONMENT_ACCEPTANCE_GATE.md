@@ -2,10 +2,12 @@
 
 **PROPOSED, not in force. The owner's to approve, amend or reject.**
 
-Nine environmental animations are physically accepted. E05 vegetation is the
-**final planned environmental animation milestone for Candidate B**, so for the
-first time it is possible to say what "the Candidate B environment is finished"
-would mean — and to say it *before* the work rather than after.
+**Updated 2026-12-04**, after E05 vegetation was integrated and packaged.
+
+Nine environmental animations are physically accepted and **three more are
+integrated and awaiting physical validation**. E05 was the final planned
+environmental animation milestone for Candidate B, so the twelve-element build
+in the owner's hands is the one this gate was written for.
 
 **This gate concerns the environment only. It is not the artistic selection, and
 passing it does not choose Candidate B.**
@@ -36,17 +38,24 @@ The gate is not attempted until all of these hold.
 | # | Condition | Status today |
 |---|---|---|
 | 1 | E01, E02-A, E02-B, E03-A1/A2/A3, E03-B, E03-C, E04 physically accepted | **MET** — 2026-12-03 and 2026-12-04 |
-| 2 | E05 artwork approved by the owner and integrated | **NOT MET.** Not commissioned |
-| 3 | Every approved production frame byte-identical to its approved delivery | **MET** — 82 frames |
-| 4 | All rectangle pairs disjoint, asserted at compile time | **MET** — 36 pairs; 78 with four vegetation elements |
-| 5 | Frame-0 rest identity proven for every vegetation element | **NOT MET.** Mechanism specified, not implemented |
+| 2 | E05 artwork approved by the owner and integrated | **MET** — approved for integration 2026-12-04, integrated in `v0.2.5-m1a-e05` |
+| 3 | Every approved production frame byte-identical to its approved delivery | **MET** — **123** source frames (82 earlier, byte-identical, plus 41 new) |
+| 4 | All rectangle pairs disjoint, asserted at compile time | **MET** — **66 pairs**, twelve elements |
+| 5 | Frame-0 rest identity proven for every vegetation element | **MET** — 3/3, and the final logical phase too, over the whole rectangle |
 | 6 | Host tests, sanitizers, zero firmware warnings, importer self-test, hygiene | **MET** on every build |
-| 7 | 16 KiB SRAM reserve preserved, measured in the build report | **MET** — 35,896 B free |
+| 7 | 16 KiB SRAM reserve preserved, measured in the build report | **MET** — 35,472 B free |
 | 8 | **One telemetry session completed on hardware** | **NOT MET.** §3 |
+| 9 | **E05 physically validated** | **NOT MET** — `M1A_E05_PHYSICAL_VALIDATION.md` |
+| 10 | **Movement intensity artistically accepted** | **NOT MET.** The owner's own assessment is that E05 is "on the subtler side"; recorded as an open refinement direction, `docs/art/M1A_ENVIRONMENTAL_VITALITY.md` |
 
-> **Condition 8 is the one that has slipped five times**, and it is the only
+> **Condition 8 is the one that has slipped six times**, and it is the only
 > condition that cannot be satisfied by a coding session. It needs three
 > commands and three minutes on the board.
+>
+> **Condition 10 is new, and it is the reason this gate is not simply "E05
+> passed".** A clean telemetry block and a stable 30-minute soak would say
+> nothing about whether the vegetation moves enough. The two must be answered
+> separately, and the E05 procedure asks them that way.
 
 ---
 
@@ -57,13 +66,15 @@ wait three minutes, then `env status`, `visual status`, `memory`.
 
 | Metric | Proposed requirement | Why that threshold |
 |---|---|---|
-| **Skipped phases, every element** | **0** | A skipped phase is the one symptom of the renderer falling behind that no observer can see. Non-zero is a finding, not a tolerance |
+| **Skipped phases, every element** | **0** | A skipped pose is the one symptom of the renderer falling behind that no observer can see. Non-zero is a finding, not a tolerance. **Counts displayed poses, not logical phases** — and the first advance after an element is switched on no longer charges the clock's distance as skips, a defect fixed in `v0.2.5` |
+| **Avoided redraws, each vegetation element** | **non-zero** | The only direct evidence that resting costs nothing on real hardware. Zero would mean the sequence mechanism is not doing what the arithmetic says |
 | **Worst framebuffer write** | **inside 986 µs** | The blanking interval. This is the number the staged architecture exists to protect; last measured at 668 µs on a build with no animation |
 | **`worst write fits in blanking`** | **yes** | |
 | **DMA errors** | **0** | |
 | **Stall recoveries** | **0** | |
 | Worst dirty area | **matches the compile-time constant** | If the measured figure exceeds `worst_dirty_px()`, dirty-region merging or overflow is widening regions and every other measurement is suspect |
-| `most in one update` | equals the element count | Confirms the alignment arithmetic on hardware |
+| `most in one update` | up to **12** | Confirms the alignment arithmetic on hardware. All twelve coinciding is **rare** — simulated once per hour — so a three-minute window may legitimately never see it |
+| `combined pattern` | **951,720,000 ms** | Computed from the twelve loops, not written down |
 | Application update rate | **reported** — no threshold | The provisional 30 FPS target is a target. R25 |
 | Heap used | **0 bytes** | No dynamic allocation after init |
 | **Heap base and limit** | **reported** | Closes R26's two unexplained discrepancies, 116 B and 8 B |
@@ -91,13 +102,14 @@ room.
 | # | | |
 |---|---|---|
 | 1 | **Would you be happy glancing at this for a year?** | **The gate's real question.** Everything else is a precondition for being allowed to ask it |
+| 1b | **Does the vegetation move enough?** | A separate question from 1, and the one the owner has already flagged. `docs/art/M1A_ENVIRONMENTAL_VITALITY.md` |
 | 2 | Does the scene feel **alive, inhabited and touched by air** — rather than busy? | The three things the environment set out to do: water, smoke, vegetation |
 | 3 | Is there somewhere for the eye to **rest**? | |
 | 4 | Does any single element **compete** for attention? | |
 | 5 | Is any loop **countable** after five minutes of watching? | |
 | 6 | Any stationary scenery change anywhere? | Build-proven for all frames; this checks the read |
 | 7 | Flicker, shimmer, tearing? | |
-| 8 | **Any recurring stutter at the combined period?** | 4,800 ms today; see the computed figure for the final element set |
+| 8 | **Any recurring stutter at the combined period?** | The nine accepted elements still align every **2.40 s**; all twelve align about once an hour. A stutter you could set a watch by would be the surprise |
 | 9 | Background restores exactly — `fbhash` against static Candidate B, before and after the soak | |
 | 10 | 30-minute soak completed | |
 
@@ -105,7 +117,8 @@ room.
 
 | | |
 |---|---|
-| **Frame-by-frame stepping of every production pose** | `e01 pause 0..15`, `e02a pause 0..7`, … for every element. **A single wrong pixel in one pose is obvious when two adjacent frames are alternated and nearly invisible at five to eight frames a second.** It has been asked for three times and never reported, and it is the only check that validates each frame individually rather than the ensemble |
+| **Frame-by-frame stepping of every production pose** | `e01 pause 0..15`, `e02a pause 0..7`, … for every element, now **106 runtime frames**. **A single wrong pixel in one pose is obvious when two adjacent frames are alternated and nearly invisible at five to eight frames a second.** It has been asked for four times and never reported, and it is the only check that validates each frame individually rather than the ensemble |
+| **`e05a/b/c pause 0` against `cand b`** | The cheapest strong check in the project: the resting frame is *proven* byte-identical to the approved background, so if `pause 0` looks different from the still scene, the build-time proof and the panel disagree |
 
 ---
 
@@ -128,15 +141,17 @@ candidates A and C; M1-B asset architecture; the enclosure.
 
 | | |
 |---|---|
-| **1. Telemetry session on the accepted nine-element build** | No new build needed. Closes the whole of the register's §2 and makes entry condition 8 permanently met |
-| 2. E05-A willow commissioned, reviewed, integrated, physically validated | `docs/art/M1A_E05_CONTRACT.md` §12 |
-| 3. Measure again | Worst case rises from 13.22% to 16.69%. The first time a measurement would be compared against a previous one |
-| 4. E05-B, C, D, each on the owner's decision | Worst case 22.62% if all four ship |
-| 5. **This gate, run once, on the final element set** | |
+| **1. E05 physical validation, with the telemetry block** | `M1A_E05_PHYSICAL_VALIDATION.md` §4.10. **This single session satisfies both condition 8 and condition 9** — the procedure was written so the telemetry the register has waited for comes free with the vegetation review |
+| 2. The owner's answer on **movement intensity** | §5b of that procedure. Condition 10 |
+| 3. If intensity is accepted: **this gate, run once** | On the twelve-element build |
+| 4. If not: a stronger-sway iteration, then back to step 1 | `M1A_ENVIRONMENTAL_VITALITY.md` §3a. The two cheapest interventions need **no renderer change at all** |
 
-> **Step 1 does not depend on step 2.** The telemetry session can happen today,
-> on firmware the owner already has, and it would make every later measurement
-> a comparison rather than a first data point.
+> **Step 1 no longer needs a separate session.** Earlier revisions of this gate
+> proposed a telemetry run on the nine-element build before E05 existed; E05 now
+> exists, its procedure asks for the same block, and doing it once on the
+> twelve-element build is strictly more informative. **Nothing is lost by the
+> earlier session not having happened** — but nothing is gained by delaying this
+> one either, and it remains the only condition no coding session can satisfy.
 
 ---
 
@@ -146,7 +161,8 @@ candidates A and C; M1-B asset architecture; the enclosure.
 |---|---|
 | This gate | **PROPOSED.** Not in force, not met, not a requirement until the owner says so |
 | The nine-element environment | **PHYSICALLY ACCEPTED** |
-| E05 | **Technical preparation complete; artwork not commissioned** |
+| **E05 vegetation** | **INTEGRATED AND PACKAGED**, `v0.2.5-m1a-e05`; physical validation **PENDING** |
+| **E05 movement intensity** | **OPEN.** The owner's own assessment, recorded as a refinement direction |
 | Quantitative telemetry | **NOT SUPPLIED** — `M1A_OUTSTANDING_VALIDATION.md` |
 | The artistic selection | **THE OWNER'S, and not part of this gate** |
 | M1-B, M1-C, M1-D | **NOT STARTED** |
